@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.11 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.12 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -11,13 +11,14 @@ Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published 
 | TDK-SEC-01 | P1 | DONE: diagnostic data protection | PR #16, 93 tests per platform, main CI/CodeQL PASS |
 | TDK-SDK-PRIV-01 | P1 | REVIEW: SDK log and telemetry policy | Default unary transport bypasses error-hub setup; loopback tests; independent egress and logging policy remain |
 | TDK-SDK-01 | P1 | BLOCKED: SDK update verification | Issue #20; request-object adapter for 1.49.3 accepted in PR #22; official 1.55.0/1.55.1 tags found; official package index inaccessible for byte verification; digest unconfirmed |
+| TDK-SDK-PROBE | P1 | REVIEW: wheel evidence | Official project registry 238 verification without installation/external fallback; separate diagnostic workflow |
 | TDK-RPC-01 | P1 | REVIEW: deadlines and failures | Unary RPC deadline, gRPC retries disabled; loopback tests; real RPC metrics separately |
 | TDK-ACCT-01 | P1 | BLOCKED: live multi-account acceptance | Authorized read-only token and response verification |
 | TDK-BOOT-01 | P2 | DONE: bootstrap reliability | PR #23; 140 tests per OS, fresh bootstrap and main CI/CodeQL PASS |
 | TDK-PERF-01 | P2 | DONE: instrument lookup | PR #18, main CI/CodeQL PASS; 99 tests per platform; isolated microbenchmark in report |
 | TDK-INSTR-01 | P1 | DONE: actual InstrumentShort contract | PR #21; 115 tests per platform, CodeQL PASS, full card only for unique UID |
 | TDK-PERF-02 | P2 | PARTIAL: RPC metrics | PR #25, 159 tests; loopback P50/P95/P99, CPU and throughput verified; TLS/live, memory and concurrency separate |
-| TDK-SESSION-01 | P2 | REVIEW: explicit read-only session | 0.1.11; sequential RPCs, lifecycle, token/thread guard, retry/deadline and benchmark; acceptance pending |
+| TDK-SESSION-01 | P2 | DONE: explicit read-only session | PR #26; 165 tests in each of four combinations; benchmark and lifecycle PASS |
 | TDK-STACK-01 | P2 | PARTIAL: stack and SCA | PR #24: 152 tests per tested OS/Python 3.11/3.14; SCA 24/26, 24/26, 25/27 without known findings; two source-only packages unverified; 3.12/3.13 not separately tested |
 | TDK-CLOSE-01 | P2 | BLOCKED: local cleanup | Local Git, worktrees, processes, before/after metrics; remove only confirmed unnecessary files |
 

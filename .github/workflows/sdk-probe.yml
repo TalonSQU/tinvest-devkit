@@ -1,0 +1,32 @@
+name: SDK registry probe
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/probe_sdk.py'
+      - 'tests/test_probe_sdk.py'
+      - '.github/workflows/sdk-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry:
+    name: Registry probe (${{ matrix.version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['1.55.1', '1.55.0']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Read registry and verify bytes without installation
+        run: python tools/probe_sdk.py --version ${{ matrix.version }} --report-only
