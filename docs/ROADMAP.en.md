@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.8 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.9 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -10,14 +10,14 @@ Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published 
 | TDK-DOC-01 | P1 | DONE: bilingual documentation | PR #15, 83 tests per platform, 28 documents in sdist, main CI/CodeQL PASS |
 | TDK-SEC-01 | P1 | DONE: diagnostic data protection | PR #16, 93 tests per platform, main CI/CodeQL PASS |
 | TDK-SDK-PRIV-01 | P1 | REVIEW: SDK log and telemetry policy | Default unary transport bypasses error-hub setup; loopback tests; independent egress and logging policy remain |
-| TDK-SDK-01 | P1 | IN_PROGRESS: SDK update verification | Issue #20; request-object adapter for 1.49.3 accepted in PR #22; official 1.55.0/1.55.1 tags found; official package index inaccessible for byte verification; digest unconfirmed |
+| TDK-SDK-01 | P1 | BLOCKED: SDK update verification | Issue #20; request-object adapter for 1.49.3 accepted in PR #22; official 1.55.0/1.55.1 tags found; official package index inaccessible for byte verification; digest unconfirmed |
 | TDK-RPC-01 | P1 | REVIEW: deadlines and failures | Unary RPC deadline, gRPC retries disabled; loopback tests; real RPC metrics separately |
 | TDK-ACCT-01 | P1 | BLOCKED: live multi-account acceptance | Authorized read-only token and response verification |
-| TDK-BOOT-01 | P2 | REVIEW: bootstrap reliability | Single requirements-dev.txt, name validation and actual bootstrap in CI; acceptance pending |
+| TDK-BOOT-01 | P2 | DONE: bootstrap reliability | PR #23; 140 tests per OS, fresh bootstrap and main CI/CodeQL PASS |
 | TDK-PERF-01 | P2 | DONE: instrument lookup | PR #18, main CI/CodeQL PASS; 99 tests per platform; isolated microbenchmark in report |
 | TDK-INSTR-01 | P1 | DONE: actual InstrumentShort contract | PR #21; 115 tests per platform, CodeQL PASS, full card only for unique UID |
 | TDK-PERF-02 | P2 | READY: RPC metrics | Cold/warm latency, P95/P99, throughput, resources, safe connection reuse |
-| TDK-STACK-01 | P2 | READY: stack and SCA | Actual versions, CVE/EOL, compatibility with supported Python |
+| TDK-STACK-01 | P2 | REVIEW: stack and SCA | Separate Stack workflow: Python 3.14 Windows/Linux, SCA 3.11 Linux and 3.14 Windows/Linux; skipped package report; acceptance pending |
 | TDK-CLOSE-01 | P2 | BLOCKED: local cleanup | Local Git, worktrees, processes, before/after metrics; remove only confirmed unnecessary files |
 
 Do not switch goals without recording the result of the current goal. Do not introduce trading operations, UI or strategy into the shared read-only layer. Keep metrics and evidence in reports, not duplicated in AGENTS.md.

@@ -1,0 +1,57 @@
+name: Stack
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stack-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stack:
+    name: Stack (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.11'
+          - os: ubuntu-latest
+            python: '3.14'
+          - os: windows-latest
+            python: '3.14'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install target in isolated environment
+        shell: bash
+        run: |
+          python -m venv "${RUNNER_TEMP}/tdk-stack"
+          if [ "$RUNNER_OS" = Windows ]; then py="${RUNNER_TEMP}/tdk-stack/Scripts/python.exe"; else py="${RUNNER_TEMP}/tdk-stack/bin/python"; fi
+          "$py" -m pip install --upgrade pip
+          "$py" -m pip install -r requirements.txt -r requirements-dev.txt
+          "$py" -m pip install --no-deps .
+          "$py" -m pip check
+          echo "TDK_STACK_PYTHON=$py" >> "$GITHUB_ENV"
+      - name: Verify Python 3.14 compatibility
+        if: matrix.python == '3.14'
+        shell: bash
+        run: |
+          "$TDK_STACK_PYTHON" -m pytest -q
+          "$TDK_STACK_PYTHON" -m compileall -q src tests tools
+      - name: Audit exact installed distributions
+        shell: bash
+        run: python tools/audit_environment.py --target-python "$TDK_STACK_PYTHON"
