@@ -1,6 +1,6 @@
 import pytest
 
-from tinvest_devkit.config import load_settings
+from tinvest_devkit.config import Settings, load_settings
 
 
 def test_load_settings_from_env_file(
@@ -137,3 +137,13 @@ def test_environment_overrides_env_file(
 
     assert settings.token == "environment-token"
     assert settings.account_id == "environment-account"
+
+
+def test_settings_repr_hides_token_and_account_id():
+    settings = Settings(token="synthetic-secret-834", account_id="synthetic-account-834")
+    for value in (repr(settings), str(settings)):
+        assert "synthetic-secret-834" not in value
+        assert "synthetic-account-834" not in value
+    assert settings.token == "synthetic-secret-834"
+    assert settings.account_id == "synthetic-account-834"
+    assert settings == Settings("synthetic-secret-834", "synthetic-account-834")

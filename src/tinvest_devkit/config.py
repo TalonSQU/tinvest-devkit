@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
 @dataclass(frozen=True)
 class Settings:
-    token: str
-    account_id: str | None = None
+    token: str = field(repr=False)
+    account_id: str | None = field(default=None, repr=False)
 
 
 def load_env_file(path: str | Path = ".env") -> None:

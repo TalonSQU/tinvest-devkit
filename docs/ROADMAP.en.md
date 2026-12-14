@@ -2,13 +2,14 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.2 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.3 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
 | TDK-CI-01 | P1 | DONE: synchronized CodeQL | PR #13 and main CI/CodeQL PASS; next grouped updates not yet observed |
-| TDK-DOC-01 | P1 | REVIEW: bilingual documentation | All pairs, links, templates, regression, sdist and required CI; DONE once the corresponding PR is merged |
-| TDK-SEC-01 | P1 | READY: diagnostic data protection | Synthetic tokens absent from repr and error output, useful diagnostics retained |
+| TDK-DOC-01 | P1 | DONE: bilingual documentation | PR #15, 83 tests per platform, 28 documents in sdist, main CI/CodeQL PASS |
+| TDK-SEC-01 | P1 | REVIEW: diagnostic data protection | Synthetic tokens absent from repr and error output, stage and gRPC status retained; DONE after merge and CI |
+| TDK-SDK-PRIV-01 | P1 | READY: SDK log and telemetry policy | Verify pinned SDK and upgrade, actual network destinations and data in isolation; do not claim disclosure without evidence |
 | TDK-SDK-01 | P1 | READY: SDK update verification | Exact upstream diff, compatibility, build, regression and read-only smoke |
 | TDK-RPC-01 | P1 | READY: deadlines and failures | Verified timeout contract, failure/retry without bursts, metrics |
 | TDK-ACCT-01 | P1 | BLOCKED: live multi-account acceptance | Authorized read-only token and response verification |

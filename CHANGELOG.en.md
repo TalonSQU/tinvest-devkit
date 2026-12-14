@@ -4,6 +4,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.3 — candidate
+
+- Excluded token and account ID from Settings repr/str without changing API fields.
+- Doctor excludes raw exceptions and local paths, retains the failure stage and known gRPC status, and sanitizes records from the known SDK logger during the CLI call.
+- Added negative tests with synthetic secrets. Third-party SDK telemetry remains a separate task.
+
 ## 0.1.2 — candidate
 
 - Russian became the primary documentation language; aligned English versions, navigation, roadmap and maintenance guidance were added.
