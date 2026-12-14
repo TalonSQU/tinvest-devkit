@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.21 — candidate
+
+- Added automated synthetic SDK transport observation through Windows Filtering Platform on a disposable GitHub runner, with controls and bounded event classification. SDK pin unchanged; owner's Windows/live acceptance separate.
+
 ## 0.1.20 — candidate
 
 - Added bounded SDK source/wheel comparison without installation; independent Windows acceptance recorded TLS/version divergence and Pillow SCA. Working SDK remains 1.49.3; plan #35 not accepted.
