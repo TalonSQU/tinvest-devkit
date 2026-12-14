@@ -2,7 +2,7 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.1.2 — development candidate** (published release: 0.1.1)
+**Version 0.1.3 — development candidate** (published release: 0.1.1)
 
 Reusable tools for Python projects using the T-Invest API. Broker API access is strictly read-only.
 
@@ -72,7 +72,7 @@ tinvest-devkit doctor
 tinvest-devkit doctor --env "<project-directory>/.env"
 ~~~
 
-Doctor checks Python, SDK, configuration file, broker connectivity, accounts, selected account, positions, portfolio and market data. READY and READY WITH WARNINGS exit 0; NOT READY exits 1. If only one account is available, diagnostics may use it with a warning; multiple accounts require explicit selection. The ordinary configuration message hides the token, but sanitize diagnostic output before sharing.
+Doctor checks Python, SDK, configuration file, broker connectivity, accounts, selected account, positions, portfolio and market data. READY and READY WITH WARNINGS exit 0; NOT READY exits 1. If only one account is available, diagnostics may use it with a warning; multiple accounts require explicit selection. Doctor excludes raw exceptions from its report, retaining the stage and known gRPC status. The CLI sanitizes records from the known SDK logger during diagnostics. Still sanitize output before sharing; other application logs and SDK telemetry require separate verification.
 
 ## Python examples
 

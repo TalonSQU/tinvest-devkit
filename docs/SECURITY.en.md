@@ -18,7 +18,13 @@ TInvestReadClient does not place or cancel orders, create stop orders or modify 
 
 ## Diagnostics and tests
 
-Doctor can issue real read-only requests. The ordinary configuration message reports that the token was loaded without printing it. This does not guarantee safe exception text: sanitize output before sharing, removing real IDs, position counts and other private details. Settings contains a token; do not log its repr. Unit tests use fake SDK/services, fake runners and temporary directories without real tokens. Real connectivity is checked separately through doctor.
+Doctor can issue real read-only requests. The report excludes raw exceptions, local .env paths and RPC metadata; failures retain the stage, known gRPC status and predefined missing-configuration messages. Settings excludes token and account ID from repr/str; direct fields and dataclasses.asdict still contain values and must not be shared. During CLI doctor, records from t_tech.invest.logging are sanitized by a temporary filter removed after the call; application levels and handlers are unchanged. Direct run_doctor callers remain responsible for external loggers. Remove position counts and other private information before sharing. Unit tests use fake SDK/services, fake runners and temporary directories without real tokens. Real connectivity is checked separately through doctor.
+
+## Third-party SDK boundaries
+
+Static inspection of SDK 1.49.3 (pinned commit 5b3bcca6) found raw RPC detail logging in t_tech/invest/_errors.py and Sentry initialization in t_tech/invest/_error_hub.py invoked by Client.__enter__. This is not evidence of disclosure or transmission of specific data. Network behavior and telemetry policy remain a separate verification task; the doctor filter is not third-party SDK isolation.
+
+References: [Python dataclasses](https://docs.python.org/3.11/library/dataclasses.html), [OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html), [SDK errors](https://github.com/Invest-SDK/invest-python/blob/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814/t_tech/invest/_errors.py), [SDK error hub](https://github.com/Invest-SDK/invest-python/blob/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814/t_tech/invest/_error_hub.py).
 
 ## Bootstrap and dependencies
 

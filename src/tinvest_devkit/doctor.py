@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import logging
 import platform
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Callable
+
+import grpc
+from t_tech.invest.exceptions import RequestError
 
 from tinvest_devkit.client import TInvestReadClient
 from tinvest_devkit.config import Settings, load_settings
@@ -55,6 +59,42 @@ def _sdk_version() -> str:
         return "not installed"
 
 
+def _failure_detail(error: Exception, message: str) -> str:
+    """Keep the stage and a typed status; never render remote error text."""
+    if isinstance(error, RequestError):
+        code = getattr(error, "code", None)
+        if isinstance(code, grpc.StatusCode):
+            return f"{message}; gRPC {code.name}"
+    return message
+
+
+def _configuration_failure(error: Exception) -> str:
+    if type(error) is ValueError and len(error.args) == 1:
+        reason = error.args[0]
+        if type(reason) is str and reason in (
+            "TINVEST_TOKEN is required",
+            "TINVEST_ACCOUNT_ID is required",
+        ):
+            return reason
+    return "configuration could not be loaded"
+
+
+class _DoctorSdkLogFilter(logging.Filter):
+    """Sanitize the pinned SDK logger during a CLI doctor invocation only."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.msg = (
+            "T-Invest SDK request failed; see doctor report"
+            if record.levelno >= logging.ERROR
+            else "T-Invest SDK event; see doctor report"
+        )
+        record.args = ()
+        record.exc_info = None
+        record.exc_text = None
+        record.stack_info = None
+        return True
+
+
 def run_doctor(
     env_path: str | Path = ".env",
     *,
@@ -91,23 +131,22 @@ def run_doctor(
         )
     )
 
-    env_file = Path(env_path)
+    try:
+        env_exists = Path(env_path).exists()
+    except (OSError, ValueError, TypeError):
+        checks.append(
+            DoctorCheck(".env", "FAIL", "environment file could not be inspected")
+        )
+        return DoctorReport(checks=tuple(checks))
 
     checks.append(
         DoctorCheck(
             name=".env",
-            status=(
-                "OK"
-                if env_file.exists()
-                else "WARN"
-            ),
+            status="OK" if env_exists else "WARN",
             detail=(
-                str(env_file)
-                if env_file.exists()
-                else (
-                    "file not found; "
-                    "environment variables may still be used"
-                )
+                "file found"
+                if env_exists
+                else "file not found; environment variables may still be used"
             ),
         )
     )
@@ -121,7 +160,7 @@ def run_doctor(
             DoctorCheck(
                 name="Configuration",
                 status="FAIL",
-                detail=str(error),
+                detail=_configuration_failure(error),
             )
         )
 
@@ -140,19 +179,15 @@ def run_doctor(
         )
     )
 
-    client = client_builder(settings)
-
     try:
+        client = client_builder(settings)
         accounts = client.get_accounts()
     except Exception as error:
         checks.append(
             DoctorCheck(
                 name="Broker API",
                 status="FAIL",
-                detail=(
-                    f"{type(error).__name__}: "
-                    f"{error}"
-                ),
+                detail=_failure_detail(error, "connection failed"),
             )
         )
 
@@ -291,10 +326,7 @@ def run_doctor(
             DoctorCheck(
                 name="Positions",
                 status="FAIL",
-                detail=(
-                    f"{type(error).__name__}: "
-                    f"{error}"
-                ),
+                detail=_failure_detail(error, "positions request failed"),
             )
         )
 
@@ -320,10 +352,7 @@ def run_doctor(
             DoctorCheck(
                 name="Portfolio",
                 status="FAIL",
-                detail=(
-                    f"{type(error).__name__}: "
-                    f"{error}"
-                ),
+                detail=_failure_detail(error, "portfolio request failed"),
             )
         )
 
@@ -354,10 +383,7 @@ def run_doctor(
                     DoctorCheck(
                         name="Market data",
                         status="FAIL",
-                        detail=(
-                            f"{type(error).__name__}: "
-                            f"{error}"
-                        ),
+                        detail=_failure_detail(error, "market-data request failed"),
                     )
                 )
         else:
@@ -403,13 +429,18 @@ def render_report(
 def main(
     env_path: str | Path = ".env",
 ) -> int:
-    report = run_doctor(
-        env_path
-    )
+    # The pinned SDK logs raw RPC details to this logger. Sanitize its
+    # records during the CLI operation without changing application-wide
+    # handlers, levels, or logging configuration.
+    sdk_logger = logging.getLogger("t_tech.invest.logging")
+    log_filter = _DoctorSdkLogFilter()
+    sdk_logger.addFilter(log_filter)
+    try:
+        report = run_doctor(env_path)
+    finally:
+        sdk_logger.removeFilter(log_filter)
 
-    print(
-        render_report(report)
-    )
+    print(render_report(report))
 
     return 0 if report.ready else 1
 
