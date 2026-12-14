@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Состояние на 14.12.2026. Продукт — независимый read-only Python devkit. Опубликованный релиз 0.1.1; версия 0.1.24 — кандидат до приёмки и публикации. Исходные доказательства: [отчёт аудита](DAILY_REPORT_2026-12-14.md).
+Состояние на 14.12.2026. Продукт — независимый read-only Python devkit. Опубликованный релиз 0.1.1; версия 0.1.25 — кандидат до приёмки и публикации. Исходные доказательства: [отчёт аудита](DAILY_REPORT_2026-12-14.md).
 
 | ID | Приоритет | Задача | Критерий |
 |---|---|---|---|
@@ -16,7 +16,7 @@
 | TDK-SDK-PLAN | P1 | BLOCKED: безопасность зависимостей | #35, Pillow 12.3.0, fix 13.0.0 вне ограничений SDK; новый SCA gate в REVIEW |
 | TDK-SCA-LOCK | P2 | DONE: фиксация SCA toolchain | #38 принят, main 0.1.22 5/5 PASS; SCA SDK/devkit PARTIAL |
 | TDK-SDK-METADATA | P1 | DONE: сравнение dependency contract | #39 принят, main 0.1.23 5/5 PASS, exact archive run exit 2, 20 contexts |
-| TDK-POETRY-REPRO | P1 | REVIEW: механизм optional drift | #40 Windows/Linux 2/2 reproduced, новый HEAD отдельно; не аттестация издателя |
+| TDK-POETRY-REPRO | P1 | DONE: механизм optional drift | #40 принят; main 0.1.24 PASS, Windows/Linux 2/2 reproduced; не аттестация издателя |
 | TDK-RPC-01 | P1 | REVIEW: дедлайны и сбои | Дедлайн unary RPC, отключены gRPC retries; loopback-тесты; реальные RPC-метрики отдельно |
 | TDK-ACCT-01 | P1 | BLOCKED: реальная приёмка нескольких счетов | Разрешённый read-only токен и сверка ответов |
 | TDK-BOOT-01 | P2 | DONE: надёжность bootstrap | PR #23; 140 тестов на платформу, свежий bootstrap и main CI/CodeQL PASS |
@@ -27,7 +27,7 @@
 | TDK-STACK-01 | P2 | PARTIAL: стек и SCA | PR #29/main PASS, 188 тестов × 8, 24/26 Linux и 25/27 Windows без известных находок; source-only не проверены |
 | TDK-LOCK-01 | P2 | DONE: фиксированные CI версии | PR #30/main PASS, 202 теста × 8, полный целевой инвентарь и ledger; сборка отдельно |
 | TDK-HASH-01 | P2 | DONE: заранее закреплённые SHA-256 целевых wheel | PR #31 PASS, 211 тестов × 8, 196 записей; build-only/SCA и побайтовая сборка отдельно |
-| TDK-BUILD-01 | P2 | PARTIAL: повторяемая сборка | PR #33/main PASS; два идентичных wheel для каждого пакета на каждой ОС, межплатформенные хеши различаются; независимая машина отдельно; #41 pinned wheelhouse REVIEW |
+| TDK-BUILD-01 | P2 | PARTIAL: повторяемая сборка | PR #33/main PASS; два идентичных wheel для каждого пакета на каждой ОС, межплатформенные хеши различаются; независимая машина отдельно; #41 pinned wheelhouse 5/5 PASS на предыдущем HEAD; повтор нового HEAD |
 | TDK-CLOSE-01 | P2 | BLOCKED: локальная очистка | Локальный Git, worktrees, процессы и измерения до/после; удалять только доказанно ненужное |
 
 Статическая проверка кандидата: `python -m tools.audit_sdk_wheel <wheel> --version 1.55.1 --sha256 <digest>` — проверяет внешний pin и RECORD без извлечения/импорта; не является аттестацией происхождения или одобрением безопасности. Реальный wheel и исходники проверены точными инструментами в локальной приёмке владельца. Сравнение: `python -m tools.compare_sdk_source` (см. --help); не аттестация сборки.

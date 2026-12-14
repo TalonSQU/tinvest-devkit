@@ -275,3 +275,8 @@ Sources: https://github.com/advisories/GHSA-4558-3h8r-v8xp ; https://osv.dev/vul
 
 - #40 0.1.24 merged into main `003843161c9d4908041934d291627bf1812df9bf`, candidate `8dfa5cc8a09631ca1bad30f6888e6b5e3b811641` all 6 workflows PASS: CI 49324595721, Stack 49324595609, CodeQL 49324595550, Build 49324595560, WFP 49324595654, experiment 49324595569. Post-merge separate.
 - #41 previous HEAD `d0e95f880f0b165b69d023d3e78cf96543474c33` 5/5 workflows PASS: CI 49324383333, Stack 49324383115, CodeQL 49324383106, Build 49324383206, WFP 49324383150. All eight Stack jobs plus WFP job 151776105305 yielded BUILD_WHEELHOUSE PASS, three matching SHA-256, missing_backend_rejected=true, pinned_backend_build=true. Synchronized without force-push with 0.1.24, fresh checks required; version not assigned yet. SDK pin unchanged, local machine not modified, no release.
+
+## 0.1.25 — build wheelhouse
+
+- Main 0.1.24 `003843161c9d4908041934d291627bf1812df9bf`: CI 49325078436, Stack 49325078458, CodeQL 49325078293, Build 49325078578, WFP 49325078316 PASS.
+- PR #41 `b56449d54e78b39d427bf7f7ce6026aa8be44581`: CI 49325259498, Stack 49325259597, CodeQL 49325259573, Build 49325259469, WFP 49325259520 PASS. Previous 9/9 wheelhouse controls recorded above. Candidate 0.1.25, fresh CI required. SDK 1.49.3 unchanged. Ordinary CI and user bootstrap remain separate. No release.
