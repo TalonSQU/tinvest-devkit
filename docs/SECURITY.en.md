@@ -45,3 +45,7 @@ Remove tokens, IDs, financial data, raw responses and .env contents from logs an
 ## Installed dependency audit
 
 The additional Stack workflow uses [pip-audit 2.10.1](https://pypi.org/project/pip-audit/2.10.1/) in a separate venv. The scanner is not installed into the target environment, does not upgrade target packages, and receives no broker data. PyPI Advisory Database checks known advisories by name/version; matching a version does not attest artifact provenance. Skipped tinvest-devkit and t-tech-investments are not deemed safe: PARTIAL. Unexpected skips, composition/version mismatches, report errors and findings require investigation. pip check verifies dependency consistency, not CVEs. Do not audit private packages or user environments without authorization.
+
+## New SDK verification boundaries
+
+tools/probe_sdk.py rejects links/redirects outside the official origin and project 238, disallows PyPI fallback, requires a digest and exact wheel identity, and bounds index/wheel/METADATA sizes. The external HTTPS registry remains a trust source; matching digest does not attest a source tag or absence of malicious code. Not an installer; no secrets requested. Inspection of 1.49.3: _errors.py forwards raw details() and tracking ID to t_tech.invest.logging, while _error_hub.py contains separate Sentry machinery for legacy Client/streams. Default unary transport does not initialize the error hub, but this is not a global privacy guarantee; custom logging/telemetry and independent egress observation remain open.
