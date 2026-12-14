@@ -2,16 +2,16 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.12 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.13 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
 | TDK-CI-01 | P1 | DONE: synchronized CodeQL | PR #13 and main CI/CodeQL PASS; next grouped updates not yet observed |
 | TDK-DOC-01 | P1 | DONE: bilingual documentation | PR #15, 83 tests per platform, 28 documents in sdist, main CI/CodeQL PASS |
 | TDK-SEC-01 | P1 | DONE: diagnostic data protection | PR #16, 93 tests per platform, main CI/CodeQL PASS |
-| TDK-SDK-PRIV-01 | P1 | REVIEW: SDK log and telemetry policy | Default unary transport bypasses error-hub setup; loopback tests; independent egress and logging policy remain |
+| TDK-SDK-PRIV-01 | P1 | REVIEW: SDK log and telemetry policy | Scoped filter for eight unary methods; Linux namespace/strace and negative control; acceptance pending, live separate |
 | TDK-SDK-01 | P1 | BLOCKED: SDK update verification | Issue #20; request-object adapter for 1.49.3 accepted in PR #22; official 1.55.0/1.55.1 tags found; official package index inaccessible for byte verification; digest unconfirmed |
-| TDK-SDK-PROBE | P1 | REVIEW: wheel evidence | Official project registry 238 verification without installation/external fallback; separate diagnostic workflow |
+| TDK-SDK-PROBE | P1 | BLOCKED: wheel evidence | PR #27 accepted; both versions BLOCKED in GitHub Actions and on user computer; refined diagnostics without installation |
 | TDK-RPC-01 | P1 | REVIEW: deadlines and failures | Unary RPC deadline, gRPC retries disabled; loopback tests; real RPC metrics separately |
 | TDK-ACCT-01 | P1 | BLOCKED: live multi-account acceptance | Authorized read-only token and response verification |
 | TDK-BOOT-01 | P2 | DONE: bootstrap reliability | PR #23; 140 tests per OS, fresh bootstrap and main CI/CodeQL PASS |

@@ -4,6 +4,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.13 — candidate
+
+- Scoped filtering of default unary SDK records hides raw details/tracking ID before handlers; unrelated logger calls, levels and handlers unchanged. Real RPC and overlapping thread tests.
+- Registry diagnostics distinguish DNS, TLS, timeout and connection errors without echoing raw text.
+
 ## 0.1.12 — candidate
 
 - Added a diagnostic official SDK wheel probe without installation: registry URL and SHA-256, byte and METADATA verification, rejection of redirects outside the project. Registry unavailability is recorded separately; SDK pin unchanged.

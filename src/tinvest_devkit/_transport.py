@@ -14,6 +14,8 @@ from t_tech.invest import CandleInterval, GetOperationsByCursorRequest, Instrume
 from t_tech.invest._grpc_helpers import PLACEHOLDER
 from t_tech.invest.grpc import instruments, marketdata, operations, users
 
+from tinvest_devkit._sdk_logging import safe_sdk_call
+
 DEFAULT_RPC_TIMEOUT_SECONDS = 10.0
 
 
@@ -59,6 +61,7 @@ class _UsersRead:
     def __init__(self, channel, metadata):
         self._service = users.UsersService(channel, metadata)
 
+    @safe_sdk_call
     def get_accounts(self):
         return self._service.get_accounts(users.GetAccountsRequest())
 
@@ -67,11 +70,13 @@ class _InstrumentsRead:
     def __init__(self, channel, metadata):
         self._service = instruments.InstrumentsService(channel, metadata)
 
+    @safe_sdk_call
     def get_instrument_by(self, *, id_type: InstrumentIdType, id: str):
         return self._service.get_instrument_by(instruments.InstrumentRequest(
             id_type=instruments.InstrumentIdType(int(id_type)), id=id,
         ))
 
+    @safe_sdk_call
     def find_instrument(self, *, query: str):
         return self._service.find_instrument(instruments.FindInstrumentRequest(query=query))
 
@@ -80,11 +85,13 @@ class _MarketRead:
     def __init__(self, channel, metadata):
         self._service = marketdata.MarketDataService(channel, metadata)
 
+    @safe_sdk_call
     def get_last_prices(self, *, instrument_id: list[str]):
         return self._service.get_last_prices(
             marketdata.GetLastPricesRequest(instrument_id=instrument_id)
         )
 
+    @safe_sdk_call
     def get_candles(self, *, instrument_id: str, from_: datetime, to: datetime,
                     interval: CandleInterval, limit: int | None = None):
         return self._service.get_candles(marketdata.GetCandlesRequest(
@@ -97,6 +104,7 @@ class _OperationsRead:
     def __init__(self, channel, metadata):
         self._service = operations.OperationsService(channel, metadata)
 
+    @safe_sdk_call
     def get_operations_by_cursor(self, request: GetOperationsByCursorRequest):
         # The public custom-factory contract still receives the legacy request.
         # Transfer explicit values into the generated request; do not turn
@@ -116,9 +124,11 @@ class _OperationsRead:
             operations.GetOperationsByCursorRequest(**values)
         )
 
+    @safe_sdk_call
     def get_positions(self, *, account_id: str):
         return self._service.get_positions(operations.PositionsRequest(account_id=account_id))
 
+    @safe_sdk_call
     def get_portfolio(self, *, account_id: str):
         return self._service.get_portfolio(operations.PortfolioRequest(account_id=account_id))
 
@@ -136,7 +146,7 @@ def open_read_services(token: str, *, timeout: float = DEFAULT_RPC_TIMEOUT_SECON
     """Reuse pinned SDK TLS, metadata and unary adapters without global Sentry init.
 
     The default path does not set up SDK streaming or order services. This is
-    not a sandbox for other libraries, SDK logging or externally configured
+    not a sandbox for other libraries, custom logging or externally configured
     telemetry. The channel closes on initialization failure and normal exit.
     """
     deadline = _DeadlineInterceptor(timeout)

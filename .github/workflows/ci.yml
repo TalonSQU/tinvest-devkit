@@ -36,6 +36,18 @@ jobs:
           python -m pip install .
       - name: Run unit tests
         run: python -m pytest -q
+      - name: Independently isolate and observe SDK network calls
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          command -v strace >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends strace; }
+          py="$(command -v python)"
+          hostns="$(readlink /proc/self/ns/net)"
+          sudo -n unshare --net -- /bin/bash -ec '
+            ip link set lo up
+            uid="$1"; gid="$2"; py="$3"; home="$4"; hostns="$5"
+            exec setpriv --reuid "$uid" --regid "$gid" --clear-groups --no-new-privs -- env -i HOME="$home" PATH=/usr/bin:/bin PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 "$py" tools/check_egress.py --host-netns "$hostns"
+          ' _ "$(id -u)" "$(id -g)" "$py" "$HOME" "$hostns"
       - name: Measure loopback RPC baseline
         run: python tools/benchmark_rpc.py --samples 200
       - name: Exercise fresh project bootstrap

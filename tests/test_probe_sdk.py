@@ -88,3 +88,16 @@ def test_malformed_archive_rejected():
     raw = b"not a wheel"
     with pytest.raises(ProbeRejected, match="invalid wheel"):
         inspect_wheel(raw, hashlib.sha256(raw).hexdigest(), VERSION)
+
+
+def test_transport_diagnostics_are_typed_and_do_not_echo_raw_reason():
+    import socket
+    import ssl
+    from urllib.error import URLError
+    from tools.probe_sdk import transport_reason
+
+    assert transport_reason(URLError(socket.gaierror(-2, "private-host"))) == "DNS code=-2"
+    assert transport_reason(URLError(TimeoutError("private-url"))) == "TIMEOUT"
+    assert transport_reason(URLError(ConnectionRefusedError(111, "private-host"))) == "CONNECTION_REFUSED code=111"
+    assert transport_reason(URLError("https://user:private@example.invalid")) == "UNKNOWN_TRANSPORT"
+    assert transport_reason(ssl.SSLError(1, "private-certificate")) == "TLS code=1"

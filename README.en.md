@@ -2,7 +2,7 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.1.12 — development candidate** (published release: 0.1.1)
+**Version 0.1.13 — development candidate** (published release: 0.1.1)
 
 Reusable tools for Python projects using the T-Invest API. Broker API access is strictly read-only.
 
