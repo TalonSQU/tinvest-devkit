@@ -11,4 +11,6 @@
 - Main requires a PR and three checks (Windows, Linux, CodeQL). Do not bypass them. Commit messages are short, natural and describe completed changes. Microversions through .99; do not publish without acceptance.
 - Update the [roadmap](docs/ROADMAP.en.md) and report after substantial progress; distinguish a candidate from a published release. Never delete branches/artifacts without verifying preservation, active worktrees and recovery.
 
+- Before new work and after merge, inspect branches/PRs. Keep at most two active work branches; do not create a third instead of finishing prior work. Enable GitHub Automatically delete head branches; verify ref removal after merge. Move blocked work to an Issue with exact SHA/evidence; archive and close without merge only on explicit owner decision. Clean existing remote branches through `tools/branch_hygiene.py` with verified bundle, exact SHA leases and explicit --apply; local worktrees/tags separately.
+
 Details: [development](docs/DEVELOPMENT.en.md), [architecture](docs/ARCHITECTURE.en.md), [security](docs/SECURITY.en.md), [documentation](docs/INDEX.en.md).

@@ -280,3 +280,19 @@ Sources: https://github.com/advisories/GHSA-4558-3h8r-v8xp ; https://osv.dev/vul
 
 - Main 0.1.24 `003843161c9d4908041934d291627bf1812df9bf`: CI 49325078436, Stack 49325078458, CodeQL 49325078293, Build 49325078578, WFP 49325078316 PASS.
 - PR #41 `b56449d54e78b39d427bf7f7ce6026aa8be44581`: CI 49325259498, Stack 49325259597, CodeQL 49325259573, Build 49325259469, WFP 49325259520 PASS. Previous 9/9 wheelhouse controls recorded above. Candidate 0.1.25, fresh CI required. SDK 1.49.3 unchanged. Ordinary CI and user bootstrap remain separate. No release.
+
+## Unified CI/Stack installation
+
+- Main 0.1.25 `02f93a0973cc333ed1c4dc380c3b21d967aee43f`: #41 merged after 5/5 PASS on exact candidate `ffc750f7fabad489240fdb4be19ccff3b8f055fe`: CI 49329698095, Stack 49329698133, CodeQL 49329698130, Build 49329698123, WFP 49329698218. Main post-merge separate.
+- Next task: common `install_ci_target.py` for CI/Stack, shared hash-lock/PEP517/inventory procedure, wheelhouse SHA checks after SDK/devkit; fresh venvs and required job names preserved. Ordinary bootstrap smoke and WFP separate. No new version reserved; current-head acceptance required. SDK pin unchanged.
+
+## 0.1.26 — common CI/Stack installation
+
+- Main 0.1.25 `02f93a0973cc333ed1c4dc380c3b21d967aee43f`: post-merge CI 49330282794, Stack 49330282988, CodeQL 49330282581, Build 49330282720, WFP 49330283005 PASS.
+- PR #42 `86f40d4c0a3199e7e2997bd80b585b7ce085e156`: CI 49330461597, Stack 49330461672, CodeQL 49330461595, Build 49330461677, WFP 49330461736 PASS. Logs: CI_TARGET_SETUP PASS 10/10 (2 CI + 8 Stack), 350 passed/24 warnings in each of 8 full suites (2800 executions, not unique tests), bootstrap smoke 2/2, Linux egress 30 tests/21 loopback/0 non-loopback, negative control worked. Hash-locked CI/Stack venv, WFP separate, bootstrap smoke retains floating user path. TESSERA work increment 0.1.25 -> 0.1.26; fresh HEAD requires CI.
+- PR #43 `2f64e0b73a6b673d50ef872558390021b3d97ec7`: independent TDK-PERF-02, concurrent GetAccounts loopback with thread-owned session per worker, warmup barrier, latency and aggregate wall throughput, channel cleanup; CI pending. Native memory, TLS/live not measured. SDK pin unchanged, no release.
+
+## Branch hygiene / PR #43
+
+- Main 0.1.26 `1b9f88e500a46b775773f6710191485528c004eb`: #42 merged after 5/5 PASS; post-merge CI 49338209383, Stack 49338209454, CodeQL 49338209384, Build 49338209647, WFP 49338209456 PASS. #43 prior head `2f64e0b73a6b673d50ef872558390021b3d97ec7` 5/5 PASS, rebased without force-push; full benchmark added to CI.
+- Remote inventory: 37 heads, 42 historical PRs, no further pages. 31 exact merged heads at observation, two closed superseded Dependabot #11/#12 (4.39.5 vs main 4.39.6), three open PRs, protected main. Native delete_branch_on_merge=false. #42 merged; #35 closed unmerged/deferred, exact head bff19db18b7563af20de32fcdee872f878bc701c, Issue #20 remains BLOCKED; archive before deletion. #43 last active PR. Connector lacks branch deletion/admin settings write. Owner-run cleanup algorithm and policy added; no remote refs deleted yet, no extra privileged workflow. Atomic lease negative/positive control passed in disposable local Git repository; real apply not run. Local worktrees untouched. SDK 1.49.3 and published release unchanged.

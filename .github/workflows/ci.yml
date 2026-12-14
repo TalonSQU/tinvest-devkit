@@ -25,15 +25,13 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
-      - name: Install SDK and test dependencies
-        run: |
-          python -m pip install --upgrade pip 'setuptools>=84.1.0'
-          python -m pip install -r requirements.txt
-          python -m pip install -r requirements-dev.txt
-          python -m pip install .
+      - name: Install verified target in isolated environment
+        run: python tools/install_ci_target.py --profile ci
       - name: Run unit tests
         run: python -m pytest -q
       - name: Independently isolate and observe SDK network calls
@@ -50,10 +48,12 @@ jobs:
           ' _ "$(id -u)" "$(id -g)" "$py" "$HOME" "$hostns"
       - name: Measure loopback RPC baseline
         run: python tools/benchmark_rpc.py --samples 200
+      - name: Measure concurrent independent read sessions
+        run: python -m tools.benchmark_concurrent_rpc --workers 4 --samples-per-worker 40
       - name: Exercise fresh project bootstrap
         run: python tools/bootstrap_smoke.py
       - name: Compile package and tests
-        run: python -m compileall -q src tests
+        run: python -m compileall -q src tests tools
       - name: Check installed dependency consistency
         run: python -m pip check
       - name: Build wheel

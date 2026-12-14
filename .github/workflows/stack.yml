@@ -31,27 +31,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: ${{ matrix.python }}
-      - name: Install target in isolated environment
-        shell: bash
-        run: |
-          python -m venv "${RUNNER_TEMP}/tdk-stack"
-          if [ "$RUNNER_OS" = Windows ]; then py="${RUNNER_TEMP}/tdk-stack/Scripts/python.exe"; else py="${RUNNER_TEMP}/tdk-stack/bin/python"; fi
-          lock="locks/${{ matrix.os }}-py${{ matrix.python }}.txt"
-          lock="${lock/-latest/}"
-          "$py" -m pip install --no-cache-dir --force-reinstall --only-binary=:all: --require-hashes --no-deps --report "${RUNNER_TEMP}/tdk-wheels.json" -r "$lock"
-          wheelhouse="${RUNNER_TEMP}/tdk-build-wheelhouse"
-          "$py" tools/prepare_build_wheelhouse.py --destination "$wheelhouse"
-          "$py" -m pip --isolated install --no-index --find-links "$wheelhouse" --no-cache-dir --no-deps --require-hashes --build-constraint constraints-build.txt --report "${RUNNER_TEMP}/tdk-sdk.json" -r locks/sdk-source.txt
-          "$py" -m pip --isolated install --no-index --find-links "$wheelhouse" --no-cache-dir --no-deps --build-constraint constraints-build.txt .
-          "$py" tools/check_inventory.py --report "${RUNNER_TEMP}/tdk-wheels.json" --report "${RUNNER_TEMP}/tdk-sdk.json"
-          "$py" -m pip check
-          echo "TDK_STACK_PYTHON=$py" >> "$GITHUB_ENV"
+      - name: Install verified target in isolated environment
+        run: python tools/install_ci_target.py --profile stack
       - name: Verify additional Python compatibility
         if: matrix.python != '3.11'
         shell: bash
         run: |
-          "$TDK_STACK_PYTHON" -m pytest -q
-          "$TDK_STACK_PYTHON" -m compileall -q src tests tools
+          "$TDK_TARGET_PYTHON" -m pytest -q
+          "$TDK_TARGET_PYTHON" -m compileall -q src tests tools
       - name: Audit exact installed distributions
         shell: bash
-        run: python tools/audit_environment.py --target-python "$TDK_STACK_PYTHON"
+        run: python tools/audit_environment.py --target-python "$TDK_TARGET_PYTHON"
