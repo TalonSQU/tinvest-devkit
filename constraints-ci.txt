@@ -18,7 +18,7 @@ proto-schema-parser==2.1.0
 protobuf==6.33.6
 pygments==2.21.0
 pytest==9.2.0
-python-dateutil==2.9.0.post0
+python-dateutil==4.0.0
 sentry-sdk==2.78.0
 setuptools==84.2.1
 six==1.17.0
