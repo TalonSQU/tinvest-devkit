@@ -285,3 +285,9 @@ PR #35: разрешённый набор 32/32 проверен SCA в двух
 
 - Main 0.1.25 `02f93a0973cc333ed1c4dc380c3b21d967aee43f`: #41 принят после 5/5 PASS точного кандидата `ffc750f7fabad489240fdb4be19ccff3b8f055fe`: CI 49329698095, Stack 49329698133, CodeQL 49329698130, Build 49329698123, WFP 49329698218. Main post-merge отдельно.
 - Следующая задача: общий `install_ci_target.py` для CI/Stack, единая hash-lock/PEP517/inventory процедура, проверка SHA wheelhouse после SDK/devkit; чистые venv, сохранение имён обязательных jobs. Обычный bootstrap smoke и WFP отдельно. Кандидат не резервирует новую версию; приёмка текущего HEAD необходима. SDK pin unchanged.
+
+## 0.1.26 — общая установка CI/Stack
+
+- Main 0.1.25 `02f93a0973cc333ed1c4dc380c3b21d967aee43f`: post-merge CI 49330282794, Stack 49330282988, CodeQL 49330282581, Build 49330282720, WFP 49330283005 PASS.
+- PR #42 `86f40d4c0a3199e7e2997bd80b585b7ce085e156`: CI 49330461597, Stack 49330461672, CodeQL 49330461595, Build 49330461677, WFP 49330461736 PASS. Из журналов: CI_TARGET_SETUP PASS 10/10 (2 CI + 8 Stack), 350 passed/24 warnings в каждом из 8 полных suites (2800 выполнений, не уникальные тесты), bootstrap smoke 2/2, Linux egress 30 tests/21 loopback/0 non-loopback, отрицательный контроль сработал. Закреплённый venv CI/Stack, WFP отдельный, bootstrap smoke сохраняет floating user path. TESSERA work increment 0.1.25 -> 0.1.26; новый HEAD требует CI.
+- PR #43 `2f64e0b73a6b673d50ef872558390021b3d97ec7`: независимый TDK-PERF-02, concurrent GetAccounts loopback с отдельной thread-owned session на worker, warmup barrier, latency и aggregate wall throughput, channel cleanup; CI pending. Нативная память, TLS/live не измерены. SDK pin unchanged, no release.

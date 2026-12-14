@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.26 — candidate
+
+- Unified hash-locked CI/Stack target setup in fresh venvs; verified wheelhouse, inventory and pip check. Ordinary bootstrap and WFP remain separate.
+
 ## 0.1.25 — candidate
 
 - Pinned verified build-tool wheelhouse for Stack/WFP with negative and positive PEP517 controls. SDK pin unchanged.
