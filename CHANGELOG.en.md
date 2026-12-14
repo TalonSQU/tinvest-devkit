@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.11 — candidate
+
+- Added explicit read-only session `with client.session() as session`: one transport for sequential requests, context cleanup, rejection after exit, nested sessions, token changes and cross-thread calls. Parent keeps existing behavior; retry/deadline policy unchanged. RPC benchmark measures the new public API.
+
 ## 0.1.10 — candidate
 
 - Added a synthetic gRPC loopback benchmark of the actual read-only SDK adapter: per-call channel versus reused channel, latency median/P95/P99, CPU, sequential throughput, RPC/channel counts and closure checks. Production transport unchanged; CI measurements have no speed threshold.

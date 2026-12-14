@@ -76,3 +76,7 @@ Read-only access; never generate or copy secrets; exclude real .env from Git. Sa
 Future work: read-only API coverage, stable models, SDK compatibility, deterministic tests, reliable bootstrap, diagnostics and documentation. Do not introduce UI or application-specific accounting without a separate goal.
 
 [Contents](INDEX.en.md) | [Security](SECURITY.en.md) | [Development](DEVELOPMENT.en.md)
+
+## Managed session
+
+TInvestReadClient.session() is an explicit context for sequential read-only RPCs. The parent opens one transport via its client_factory, and the child borrows it while retaining retry/deadline and Settings. The borrowing factory checks active state, token, thread and absence of reentrant calls; it is invalidated before the original context closes. AccountReadScope obtained in a session cannot perform RPCs after exit. No global pool, shared state across sessions, response cache or atomicity promise. Ordinary parent methods retain a channel per call. Custom factory cleanup and transport policy depend on its implementation. This is not a sandbox against deliberate Python attribute mutation or a multithreaded API.

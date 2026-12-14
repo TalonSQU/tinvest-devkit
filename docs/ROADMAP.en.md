@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.10 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.11 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -16,7 +16,8 @@ Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published 
 | TDK-BOOT-01 | P2 | DONE: bootstrap reliability | PR #23; 140 tests per OS, fresh bootstrap and main CI/CodeQL PASS |
 | TDK-PERF-01 | P2 | DONE: instrument lookup | PR #18, main CI/CodeQL PASS; 99 tests per platform; isolated microbenchmark in report |
 | TDK-INSTR-01 | P1 | DONE: actual InstrumentShort contract | PR #21; 115 tests per platform, CodeQL PASS, full card only for unique UID |
-| TDK-PERF-02 | P2 | REVIEW: RPC metrics | Actual SDK loopback, 200 samples per mode, P50/P95/P99, sequential throughput, CPU, closure; TLS/live and reuse policy change separate |
+| TDK-PERF-02 | P2 | PARTIAL: RPC metrics | PR #25, 159 tests; loopback P50/P95/P99, CPU and throughput verified; TLS/live, memory and concurrency separate |
+| TDK-SESSION-01 | P2 | REVIEW: explicit read-only session | 0.1.11; sequential RPCs, lifecycle, token/thread guard, retry/deadline and benchmark; acceptance pending |
 | TDK-STACK-01 | P2 | PARTIAL: stack and SCA | PR #24: 152 tests per tested OS/Python 3.11/3.14; SCA 24/26, 24/26, 25/27 without known findings; two source-only packages unverified; 3.12/3.13 not separately tested |
 | TDK-CLOSE-01 | P2 | BLOCKED: local cleanup | Local Git, worktrees, processes, before/after metrics; remove only confirmed unnecessary files |
 
