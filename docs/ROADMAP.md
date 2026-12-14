@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Состояние на 14.12.2026. Продукт — независимый read-only Python devkit. Опубликованный релиз 0.1.1; версия 0.1.22 — кандидат до приёмки и публикации. Исходные доказательства: [отчёт аудита](DAILY_REPORT_2026-12-14.md).
+Состояние на 14.12.2026. Продукт — независимый read-only Python devkit. Опубликованный релиз 0.1.1; версия 0.1.23 — кандидат до приёмки и публикации. Исходные доказательства: [отчёт аудита](DAILY_REPORT_2026-12-14.md).
 
 | ID | Приоритет | Задача | Критерий |
 |---|---|---|---|
@@ -14,8 +14,8 @@
 | TDK-SDK-PROBE | P1 | PARTIAL: доказательства wheel | PR #32 принят; пользовательский Schannel probe подтвердил 326841 байт и SHA-256 5264432718d17b87cb414f164d5c5e33c26cfd024d260e32042aebb465789179; CI TLS остаётся BLOCKED; полный RECORD и независимая проверка приложенных байтов PASS; 130 файлов, 129 хешей; source-build отдельно |
 | TDK-SDK-PROVENANCE | P1 | BLOCKED: происхождение SDK | #36 detector принят, локальный exit 2 SOURCE_CONTENT_MISMATCH; требуется upstream объяснение и аттестация |
 | TDK-SDK-PLAN | P1 | BLOCKED: безопасность зависимостей | #35, Pillow 12.3.0, fix 13.0.0 вне ограничений SDK; новый SCA gate в REVIEW |
-| TDK-SCA-LOCK | P2 | REVIEW: фиксация SCA toolchain | #38 8/8 hash install, OSV/PyPI, Stack integration PASS на предыдущем HEAD; повтор нового HEAD |
-| TDK-SDK-METADATA | P1 | READY: сравнение dependency contract | Optional/extras drift и Python markers, без установки SDK |
+| TDK-SCA-LOCK | P2 | DONE: фиксация SCA toolchain | #38 принят, main 0.1.22 5/5 PASS; SCA SDK/devkit PARTIAL |
+| TDK-SDK-METADATA | P1 | REVIEW: сравнение dependency contract | #39 5/5 PASS предыдущий HEAD, exact archive run exit 2, 20 contexts; новый HEAD отдельно |
 | TDK-RPC-01 | P1 | REVIEW: дедлайны и сбои | Дедлайн unary RPC, отключены gRPC retries; loopback-тесты; реальные RPC-метрики отдельно |
 | TDK-ACCT-01 | P1 | BLOCKED: реальная приёмка нескольких счетов | Разрешённый read-only токен и сверка ответов |
 | TDK-BOOT-01 | P2 | DONE: надёжность bootstrap | PR #23; 140 тестов на платформу, свежий bootstrap и main CI/CodeQL PASS |

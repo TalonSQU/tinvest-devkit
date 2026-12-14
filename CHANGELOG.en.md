@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.23 — candidate
+
+- Added bounded static comparison of legacy Poetry and wheel dependency contracts: Python markers, extras, normalized specifiers, SHA-256 and rejection of unsupported forms. SDK 1.55.1 remains BLOCKED.
+
 ## 0.1.22 — candidate
 
 - Hash-pinned the entire SCA scanner toolchain for eight CI targets; external OSV control before installation and exact inventory. SDK pin unchanged; SDK/devkit SCA remains PARTIAL.
