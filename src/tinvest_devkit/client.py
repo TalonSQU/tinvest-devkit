@@ -211,26 +211,24 @@ class TInvestReadClient:
                     query=normalized_ticker
                 )
             )
-        raw_matches = [
-            value
-            for value in response.instruments
-            if value.ticker.casefold() == normalized_ticker.casefold()
-            and (
-                class_code is None
-                or value.class_code.casefold() == class_code.casefold()
-            )
-        ]
-        matches = [
-            map_instrument(value)
-            for value in raw_matches
-        ]
-        by_uid = {value.uid: value for value in matches}
-        if any(
-            previous != current
-            for uid, current in by_uid.items()
-            for previous in matches
-            if previous.uid == uid
-        ):
+        ticker_key = normalized_ticker.casefold()
+        class_key = class_code.casefold() if class_code is not None else None
+        by_uid: dict[str, Instrument] = {}
+        conflicting = False
+        for value in response.instruments:
+            if value.ticker.casefold() != ticker_key:
+                continue
+            if class_key is not None and value.class_code.casefold() != class_key:
+                continue
+            instrument = map_instrument(value)
+            previous = by_uid.get(instrument.uid)
+            if previous is not None and previous != instrument:
+                conflicting = True
+            by_uid[instrument.uid] = instrument
+
+        # Map every match before reporting conflicts, preserving validation
+        # of malformed matching records even when an earlier UID conflicts.
+        if conflicting:
             raise InstrumentResolutionError(
                 "FindInstrument returned conflicting metadata for one UID"
             )

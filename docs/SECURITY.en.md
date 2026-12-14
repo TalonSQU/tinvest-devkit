@@ -24,6 +24,8 @@ Doctor can issue real read-only requests. The report excludes raw exceptions, lo
 
 Static inspection of SDK 1.49.3 (pinned commit 5b3bcca6) found raw RPC detail logging in t_tech/invest/_errors.py and Sentry initialization in t_tech/invest/_error_hub.py invoked by Client.__enter__. This is not evidence of disclosure or transmission of specific data. Network behavior and telemetry policy remain a separate verification task; the doctor filter is not third-party SDK isolation.
 
+The alternative `t_tech.invest.grpc.Client` in 1.49.3 does not call `init_error_hub` in `__enter__`, but its unary methods accept request objects rather than the current keyword arguments. Stream decorators still call Sentry. A drop-in import replacement is incompatible; a separate adapter and transport verification without real tokens are needed. The current client is retained.
+
 References: [Python dataclasses](https://docs.python.org/3.11/library/dataclasses.html), [OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html), [SDK errors](https://github.com/Invest-SDK/invest-python/blob/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814/t_tech/invest/_errors.py), [SDK error hub](https://github.com/Invest-SDK/invest-python/blob/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814/t_tech/invest/_error_hub.py).
 
 ## Bootstrap and dependencies

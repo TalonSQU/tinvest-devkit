@@ -4,6 +4,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.4 — candidate
+
+- Removed the quadratic scan of matching ticker records: one pass with a UID index, followed by sorting only ambiguous candidates.
+- Preserved conflicting-metadata errors, invalid-record validation precedence and candidate order. Added synthetic regression tests.
+
 ## 0.1.3 — candidate
 
 - Excluded token and account ID from Settings repr/str without changing API fields.
