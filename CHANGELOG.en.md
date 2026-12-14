@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.18 — candidate
+
+- Dedicated CI builder with pinned pip, setuptools and poetry-core hashes. Repeat devkit and current SDK wheel builds from clean copies with fixed SOURCE_DATE_EPOCH and SHA-256 comparison on Windows/Linux Python 3.11. Stack and normal installation unchanged.
+
 ## 0.1.17 — candidate
 
 - Added explicit `--windows-native` registry diagnostic: system curl/Schannel, no TLS bypass, redirects or external fallback; bounded size and time, existing hash/METADATA verification. System certificates and SDK pin unchanged.
