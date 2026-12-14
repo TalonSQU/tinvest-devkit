@@ -2,18 +2,19 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.20 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.21 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
 | TDK-CI-01 | P1 | DONE: synchronized CodeQL | PR #13 and main CI/CodeQL PASS; next grouped updates not yet observed |
 | TDK-DOC-01 | P1 | DONE: bilingual documentation | PR #15, 83 tests per platform, 28 documents in sdist, main CI/CodeQL PASS |
 | TDK-SEC-01 | P1 | DONE: diagnostic data protection | PR #16, 93 tests per platform, main CI/CodeQL PASS |
-| TDK-SDK-PRIV-01 | P1 | PARTIAL: SDK log and telemetry policy | PR #28 and main PASS; Linux namespace/strace: 30 tests, 21 loopback, 0 external destinations; Windows WFP candidate in REVIEW, live separate |
+| TDK-SDK-PRIV-01 | P1 | PARTIAL: SDK log and telemetry policy | PR #28 and main PASS; Linux namespace/strace: 30 tests, 21 loopback, 0 external destinations; Windows WFP #37 candidate PASS: 30 tests, 42 loopback, 0 non-loopback, 1 blocked control; new HEAD REVIEW; owner's Windows/live separate |
 | TDK-SDK-01 | P1 | BLOCKED: SDK update verification | Issue #20; TLS PEM/version divergence and Pillow SCA FAIL; 1.49.3 pin unchanged |
 | TDK-SDK-PROBE | P1 | PARTIAL: wheel evidence | PR #32 accepted; owner Schannel probe verified 326841 bytes and SHA-256 5264432718d17b87cb414f164d5c5e33c26cfd024d260e32042aebb465789179; CI TLS remains BLOCKED; full RECORD and independent uploaded byte checks PASS; 130 files, 129 hashes; source-build separate |
 | TDK-SDK-PROVENANCE | P1 | BLOCKED: SDK provenance | #36 detector merged, local exit 2 SOURCE_CONTENT_MISMATCH; upstream explanation and attestation required |
 | TDK-SDK-PLAN | P1 | BLOCKED: dependency security | #35, Pillow 12.3.0, fix 13.0.0 outside SDK constraints; new SCA gate in REVIEW |
+| TDK-SCA-LOCK | P2 | REVIEW: SCA toolchain pinning | #38 dry-run eight targets; approved lock and scanner SCA separate |
 | TDK-RPC-01 | P1 | REVIEW: deadlines and failures | Unary RPC deadline, gRPC retries disabled; loopback tests; real RPC metrics separately |
 | TDK-ACCT-01 | P1 | BLOCKED: live multi-account acceptance | Authorized read-only token and response verification |
 | TDK-BOOT-01 | P2 | DONE: bootstrap reliability | PR #23; 140 tests per OS, fresh bootstrap and main CI/CodeQL PASS |
