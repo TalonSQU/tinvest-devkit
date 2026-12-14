@@ -63,6 +63,9 @@ def git(*args: str):
 
 def tracked_copy(paths: list[str], destination: Path):
     destination.mkdir()
+    # Windows temporary paths may use short names or directory aliases.
+    # Compare canonical absolute paths on both sides, not resolved vs lexical.
+    destination = destination.resolve(strict=True)
     for name in paths:
         source = ROOT / name
         target = destination / name
@@ -110,7 +113,7 @@ def main():
         raise RuntimeError("invalid tracked source manifest")
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="tdk-repro-") as directory:
-        base = Path(directory)
+        base = Path(directory).resolve(strict=True)
         download = base / "download"
         download.mkdir()
         # Download the exact source once; pip verifies the pinned archive hash.

@@ -57,3 +57,25 @@ def test_build_environment_ignores_external_pip_settings(monkeypatch):
     assert "PIP_INDEX_URL" not in env and "PYTHONPATH" not in env
     assert "SSLKEYLOGFILE" not in env
     assert env["SOURCE_DATE_EPOCH"] == "1700000000" and env["PYTHONHASHSEED"] == "2"
+
+
+def test_tracked_copy_normalizes_destination(tmp_path, monkeypatch):
+    from tools import reproduce_wheel
+    source = tmp_path / "checkout"
+    source.mkdir()
+    (source / "file.py").write_text("value = 1", encoding="utf-8")
+    monkeypatch.setattr(reproduce_wheel, "ROOT", source.resolve())
+    monkeypatch.chdir(tmp_path)
+    reproduce_wheel.tracked_copy(["file.py"], Path("copy"))
+    assert (tmp_path / "copy/file.py").read_text(encoding="utf-8") == "value = 1"
+
+
+def test_tracked_copy_rejects_parent_escape(tmp_path, monkeypatch):
+    from tools import reproduce_wheel
+    root = tmp_path / "checkout"
+    root.mkdir()
+    (tmp_path / "outside.py").write_text("value = 1", encoding="utf-8")
+    monkeypatch.setattr(reproduce_wheel, "ROOT", root.resolve())
+    with pytest.raises(RuntimeError, match="outside checkout"):
+        reproduce_wheel.tracked_copy(["../outside.py"], tmp_path / "copy")
+    assert not (tmp_path / "copy/outside.py").exists()
