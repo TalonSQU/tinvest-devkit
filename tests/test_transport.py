@@ -87,7 +87,22 @@ def local_broker(monkeypatch):
         server.stop(0).wait(timeout=5)
 
 
-def test_pinned_sdk_unary_contract_without_error_hub(local_broker):
+def _capture_forwarded_timeouts(monkeypatch):
+    forwarded = []
+    original = _transport._DeadlineInterceptor.intercept_unary_unary
+
+    def observe(self, continuation, details, request):
+        def record(call_details, value):
+            forwarded.append(call_details.timeout)
+            return continuation(call_details, value)
+        return original(self, record, details, request)
+
+    monkeypatch.setattr(_transport._DeadlineInterceptor, "intercept_unary_unary", observe)
+    return forwarded
+
+
+def test_pinned_sdk_unary_contract_without_error_hub(local_broker, monkeypatch):
+    forwarded = _capture_forwarded_timeouts(monkeypatch)
     calls, channels, _, _, _ = local_broker
     with _transport.open_read_services("synthetic-token", timeout=5.0) as services:
         services.users.get_accounts()
@@ -109,7 +124,11 @@ def test_pinned_sdk_unary_contract_without_error_hub(local_broker):
     ]
     assert all(meta["authorization"] == "Bearer synthetic-token" and
                meta["x-app-name"] for _, _, meta, _ in calls)
-    assert all(0 < deadline <= 5.1 for _, _, _, deadline in calls)
+    assert forwarded == [5.0] * 8
+    # Server time_remaining is a decoded wire timeout, not the exact
+    # client-side argument. gRPC Core rounds timeout encoding upward.
+    remaining = [deadline for _, _, _, deadline in calls]
+    assert all(0 < value <= 6.1 for value in remaining), remaining
     assert calls[1][1].id == "uid"
     assert calls[2][1].query == "SBER"
     assert list(calls[3][1].instrument_id) == ["uid"]
@@ -121,7 +140,8 @@ def test_pinned_sdk_unary_contract_without_error_hub(local_broker):
         channels[0].unary_unary("/unused")(b"", timeout=0.1)
 
 
-def test_default_client_retries_unavailable_only(local_broker):
+def test_default_client_retries_unavailable_only(local_broker, monkeypatch):
+    forwarded = _capture_forwarded_timeouts(monkeypatch)
     calls, _, behavior, _, _ = local_broker
     behavior.extend([grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.UNAVAILABLE])
     delays = []
@@ -130,7 +150,9 @@ def test_default_client_retries_unavailable_only(local_broker):
     assert client.get_accounts() == []
     assert len(calls) == 3
     assert delays == [0.5, 1.0]
-    assert all(0 < deadline <= 10.1 for _, _, _, deadline in calls)
+    assert forwarded == [10.0, 10.0, 10.0]
+    remaining = [deadline for _, _, _, deadline in calls]
+    assert all(0 < value <= 11.1 for value in remaining), remaining
 
 
 def test_default_client_deadline_is_enforced_without_retry(local_broker):
@@ -200,3 +222,98 @@ def test_resolution_from_real_protobuf_short_and_full_card(local_broker):
     assert [name for name, *_ in calls] == ["FindInstrument"]
     assert all(isinstance(item, InstrumentCandidate) for item in error.value.candidates)
     assert [item.uid for item in error.value.candidates] == ["other", "uid"]
+
+
+def test_generated_services_map_populated_financial_responses(local_broker):
+    from decimal import Decimal
+    from t_tech.invest import OperationState
+
+    calls, channels, _, _, responses = local_broker
+    account_id = "synthetic-account"
+    now = datetime(2026, 1, 2, tzinfo=timezone.utc)
+
+    accounts = users_pb2.GetAccountsResponse()
+    accounts.accounts.add(id=account_id, name="Synthetic", type=1, status=2)
+    positions = operations_pb2.PositionsResponse(account_id=account_id)
+    positions.money.add(currency="rub", units=100, nano=500_000_000)
+    positions.securities.add(instrument_uid="uid", ticker="SBER", balance=7, blocked=2)
+    portfolio = operations_pb2.PortfolioResponse(account_id=account_id)
+    portfolio.total_amount_portfolio.currency = "rub"
+    portfolio.total_amount_portfolio.units = 123
+    portfolio.total_amount_portfolio.nano = 125_000_000
+    item = portfolio.positions.add(instrument_uid="uid", ticker="SBER")
+    item.quantity.units = 7
+    item.current_price.currency = "rub"
+    item.current_price.units = 10
+    item.current_price.nano = 250_000_000
+    history = operations_pb2.GetOperationsByCursorResponse()
+    op = history.items.add(id="operation", broker_account_id=account_id,
+                           instrument_uid="uid", state=1, quantity=2, quantity_done=2)
+    op.date.FromDatetime(now)
+    op.payment.currency = "rub"
+    op.payment.units = -20
+    op.payment.nano = -500_000_000
+    op.commission.currency = "rub"
+    op.commission.nano = -25_000_000
+    trade = op.trades_info.trades.add(num="trade", quantity=2)
+    trade.date.FromDatetime(now)
+    trade.price.currency = "rub"
+    trade.price.units = 10
+    trade.price.nano = 250_000_000
+    prices = marketdata_pb2.GetLastPricesResponse()
+    price = prices.last_prices.add(instrument_uid="uid")
+    price.price.units = 10
+    price.price.nano = 250_000_000
+    price.time.FromDatetime(now)
+    candles = marketdata_pb2.GetCandlesResponse()
+    candle = candles.candles.add(volume=15, is_complete=True, candle_source=1)
+    candle.close.units = 10
+    candle.close.nano = 125_000_000
+    candle.time.FromDatetime(now)
+    responses.update(GetAccounts=accounts, GetPositions=positions,
+                     GetPortfolio=portfolio, GetOperationsByCursor=history,
+                     GetLastPrices=prices, GetCandles=candles)
+
+    client = TInvestReadClient(Settings(token="synthetic", account_id=account_id))
+    scope = client.for_account(account_id)
+    assert scope.account.account_type == 1
+    assert scope.account.status == 2
+    snapshot = scope.get_positions()
+    assert snapshot.money[0].amount == Decimal("100.5")
+    assert snapshot.securities[0].balance == Decimal(7)
+    assert snapshot.securities[0].blocked == Decimal(2)
+    pf = scope.get_portfolio()
+    assert pf.total_amount_portfolio == Decimal("123.125")
+    assert pf.positions[0].quantity == Decimal(7)
+    assert pf.positions[0].current_price == Decimal("10.25")
+    operation = scope.get_all_operations()[0]
+    assert operation.payment == Decimal("-20.5")
+    assert operation.commission == Decimal("-0.025")
+    assert operation.trades[0].price == Decimal("10.25")
+    assert client.get_last_prices(["uid"])[0].price == Decimal("10.25")
+    bar = client.get_historical_candles(
+        "uid", from_=datetime(2026, 1, 1, tzinfo=timezone.utc), to=now,
+        interval=CandleInterval.CANDLE_INTERVAL_DAY, limit=1,
+    )[0]
+    assert bar.close == Decimal("10.125")
+    assert bar.timestamp == now
+    assert bar.volume == 15 and bar.is_complete
+    requests = {name: request for name, request, *_ in calls}
+    cursor = requests["GetOperationsByCursor"]
+    assert cursor.account_id == account_id and cursor.limit == 1000
+    assert cursor.state == int(OperationState.OPERATION_STATE_EXECUTED)
+    assert not cursor.without_trades and not cursor.without_commissions
+    assert requests["GetCandles"].limit == 1
+    assert requests["GetCandles"].interval == int(CandleInterval.CANDLE_INTERVAL_DAY)
+    assert requests["GetCandles"].instrument_id == "uid"
+    assert not requests["GetCandles"].figi
+    assert len(channels) == len(calls) == 6
+
+
+def test_generated_transport_exposes_only_read_adapters(local_broker):
+    with _transport.open_read_services("synthetic") as services:
+        assert not hasattr(services, "orders")
+        assert not hasattr(services, "sandbox")
+        assert not hasattr(services, "market_data_stream")
+        assert not hasattr(services.operations, "get_withdraw_limits")
+        assert not hasattr(services.instruments, "get_favorites")

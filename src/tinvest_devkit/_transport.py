@@ -4,17 +4,15 @@ from __future__ import annotations
 import math
 from collections import namedtuple
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
+from datetime import datetime
 
 import grpc
 from t_tech.invest.channels import create_channel
 from t_tech.invest.metadata import get_metadata
-from t_tech.invest.services import (
-    InstrumentsService,
-    MarketDataService,
-    OperationsService,
-    UsersService,
-)
+from t_tech.invest import CandleInterval, GetOperationsByCursorRequest, InstrumentIdType
+from t_tech.invest._grpc_helpers import PLACEHOLDER
+from t_tech.invest.grpc import instruments, marketdata, operations, users
 
 DEFAULT_RPC_TIMEOUT_SECONDS = 10.0
 
@@ -57,12 +55,80 @@ class _DeadlineInterceptor(grpc.UnaryUnaryClientInterceptor):
         ), request)
 
 
+class _UsersRead:
+    def __init__(self, channel, metadata):
+        self._service = users.UsersService(channel, metadata)
+
+    def get_accounts(self):
+        return self._service.get_accounts(users.GetAccountsRequest())
+
+
+class _InstrumentsRead:
+    def __init__(self, channel, metadata):
+        self._service = instruments.InstrumentsService(channel, metadata)
+
+    def get_instrument_by(self, *, id_type: InstrumentIdType, id: str):
+        return self._service.get_instrument_by(instruments.InstrumentRequest(
+            id_type=instruments.InstrumentIdType(int(id_type)), id=id,
+        ))
+
+    def find_instrument(self, *, query: str):
+        return self._service.find_instrument(instruments.FindInstrumentRequest(query=query))
+
+
+class _MarketRead:
+    def __init__(self, channel, metadata):
+        self._service = marketdata.MarketDataService(channel, metadata)
+
+    def get_last_prices(self, *, instrument_id: list[str]):
+        return self._service.get_last_prices(
+            marketdata.GetLastPricesRequest(instrument_id=instrument_id)
+        )
+
+    def get_candles(self, *, instrument_id: str, from_: datetime, to: datetime,
+                    interval: CandleInterval, limit: int | None = None):
+        return self._service.get_candles(marketdata.GetCandlesRequest(
+            instrument_id=instrument_id, from_=from_, to=to,
+            interval=marketdata.CandleInterval(int(interval)), limit=limit,
+        ))
+
+
+class _OperationsRead:
+    def __init__(self, channel, metadata):
+        self._service = operations.OperationsService(channel, metadata)
+
+    def get_operations_by_cursor(self, request: GetOperationsByCursorRequest):
+        # The public custom-factory contract still receives the legacy request.
+        # Transfer explicit values into the generated request; do not turn
+        # absent optional fields into zero/false or serialize PLACEHOLDER.
+        values = {}
+        for field in fields(operations.GetOperationsByCursorRequest):
+            value = getattr(request, field.name, PLACEHOLDER)
+            if value is not PLACEHOLDER:
+                values[field.name] = value
+        if values.get("state") is not None:
+            values["state"] = operations.OperationState(int(values["state"]))
+        if values.get("operation_types") is not None:
+            values["operation_types"] = [
+                operations.OperationType(int(value)) for value in values["operation_types"]
+            ]
+        return self._service.get_operations_by_cursor(
+            operations.GetOperationsByCursorRequest(**values)
+        )
+
+    def get_positions(self, *, account_id: str):
+        return self._service.get_positions(operations.PositionsRequest(account_id=account_id))
+
+    def get_portfolio(self, *, account_id: str):
+        return self._service.get_portfolio(operations.PortfolioRequest(account_id=account_id))
+
+
 @dataclass(frozen=True, repr=False)
 class _ReadServices:
-    users: UsersService
-    instruments: InstrumentsService
-    market_data: MarketDataService
-    operations: OperationsService
+    users: _UsersRead
+    instruments: _InstrumentsRead
+    market_data: _MarketRead
+    operations: _OperationsRead
 
 
 @contextmanager
@@ -79,8 +145,8 @@ def open_read_services(token: str, *, timeout: float = DEFAULT_RPC_TIMEOUT_SECON
         intercepted = grpc.intercept_channel(channel, deadline)
         metadata = get_metadata(token)
         yield _ReadServices(
-            users=UsersService(intercepted, metadata),
-            instruments=InstrumentsService(intercepted, metadata),
-            market_data=MarketDataService(intercepted, metadata),
-            operations=OperationsService(intercepted, metadata),
+            users=_UsersRead(intercepted, metadata),
+            instruments=_InstrumentsRead(intercepted, metadata),
+            market_data=_MarketRead(intercepted, metadata),
+            operations=_OperationsRead(intercepted, metadata),
         )
