@@ -11,6 +11,8 @@ import io
 import json
 import re
 import sys
+import socket
+import ssl
 import zipfile
 from email.parser import BytesParser
 from html.parser import HTMLParser
@@ -121,6 +123,26 @@ def inspect_wheel(raw: bytes, expected_digest: str, version: str) -> dict:
             "requires_dist": parsed.get_all("Requires-Dist", [])}
 
 
+def transport_reason(error: BaseException) -> str:
+    """Return only a fixed category and numeric OS/verification code."""
+    reason = error.reason if isinstance(error, URLError) else error
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        category, number = "TLS_CERTIFICATE", reason.verify_code
+    elif isinstance(reason, ssl.SSLError):
+        category, number = "TLS", reason.errno
+    elif isinstance(reason, socket.gaierror):
+        category, number = "DNS", reason.errno
+    elif isinstance(reason, TimeoutError):
+        category, number = "TIMEOUT", reason.errno
+    elif isinstance(reason, ConnectionRefusedError):
+        category, number = "CONNECTION_REFUSED", reason.errno
+    elif isinstance(reason, OSError):
+        category, number = "OS_ERROR", reason.errno
+    else:
+        category, number = "UNKNOWN_TRANSPORT", None
+    return category + (f" code={number}" if type(number) is int else "")
+
+
 def get_bytes(url: str, limit: int, accept: str) -> bytes:
     url = checked_url(url)
     opener = build_opener(RegistryRedirect())
@@ -133,7 +155,7 @@ def get_bytes(url: str, limit: int, accept: str) -> bytes:
     except HTTPError as exc:
         raise ProbeBlocked(f"registry HTTP {exc.code}") from exc
     except (URLError, TimeoutError, OSError) as exc:
-        raise ProbeBlocked(f"registry transport unavailable: {type(exc).__name__}") from exc
+        raise ProbeBlocked(f"registry transport unavailable: {transport_reason(exc)}") from exc
     if len(result) > limit:
         raise ProbeRejected("registry response exceeds byte limit")
     return result

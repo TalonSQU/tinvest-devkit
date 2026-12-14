@@ -16,7 +16,7 @@ from tinvest_devkit.config import Settings
 
 
 @pytest.fixture
-def local_broker(monkeypatch):
+def local_broker(monkeypatch, request):
     calls = []
     channels = []
     behavior = []
@@ -26,8 +26,9 @@ def local_broker(monkeypatch):
     def forbid(*args, **kwargs):
         pytest.fail("unexpected SDK telemetry initialization or capture")
 
-    monkeypatch.setattr(sentry_sdk, "init", forbid)
-    monkeypatch.setattr(sentry_sdk, "capture_exception", forbid)
+    if getattr(request, "param", True):
+        monkeypatch.setattr(sentry_sdk, "init", forbid)
+        monkeypatch.setattr(sentry_sdk, "capture_exception", forbid)
     monkeypatch.setattr(grpc, "secure_channel", forbid)
 
     def handler(name, response_cls):
@@ -38,6 +39,10 @@ def local_broker(monkeypatch):
                 action = behavior.pop(0)
                 if action == "slow":
                     release.wait(5)
+                elif isinstance(action, tuple):
+                    code, detail, tracking = action
+                    context.set_trailing_metadata((("x-tracking-id", tracking),))
+                    context.abort(code, detail)
                 else:
                     context.abort(action, "synthetic RPC failure")
             return responses.get(name, response_cls())
@@ -428,3 +433,29 @@ def test_read_session_custom_factory_has_one_enter_and_exit():
         child.get_accounts()
     assert parent.get_accounts() == []
     assert len(events) == 4
+
+
+@pytest.mark.parametrize("local_broker", [False], indirect=True)
+def test_real_sdk_logging_does_not_emit_synthetic_secret(local_broker, caplog):
+    """Actual error decorator; no monkeypatch of Sentry or SDK logging."""
+    import logging
+
+    calls, channels, behavior, _, _ = local_broker
+    marker = "synthetic-private-marker-tdk"
+    tracking = "synthetic-tracking-tdk"
+    logger = logging.getLogger("t_tech.invest.logging")
+    initial_filters = tuple(logger.filters)
+    behavior.append((grpc.StatusCode.PERMISSION_DENIED, marker, tracking))
+    client = TInvestReadClient(Settings(token="synthetic-only"), retry_attempts=1)
+    with caplog.at_level(logging.INFO, logger=logger.name):
+        with client.session() as child:
+            with pytest.raises(RequestError) as error:
+                child.get_accounts()
+            assert error.value.code == grpc.StatusCode.PERMISSION_DENIED
+            assert child.get_accounts() == []
+    assert len(calls) == 2 and len(channels) == 1
+    records = [r for r in caplog.records if r.name == logger.name]
+    assert any(r.getMessage() == "T-Invest SDK request failed" for r in records)
+    assert any(r.getMessage() == "T-Invest SDK request event" for r in records)
+    assert all(marker not in r.getMessage() and tracking not in r.getMessage() for r in records)
+    assert tuple(logger.filters) == initial_filters
