@@ -2,19 +2,20 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Состояние на 14.12.2026. Продукт — независимый read-only Python devkit. Опубликованный релиз 0.1.1; версия 0.1.21 — кандидат до приёмки и публикации. Исходные доказательства: [отчёт аудита](DAILY_REPORT_2026-12-14.md).
+Состояние на 14.12.2026. Продукт — независимый read-only Python devkit. Опубликованный релиз 0.1.1; версия 0.1.22 — кандидат до приёмки и публикации. Исходные доказательства: [отчёт аудита](DAILY_REPORT_2026-12-14.md).
 
 | ID | Приоритет | Задача | Критерий |
 |---|---|---|---|
 | TDK-CI-01 | P1 | DONE: согласованный CodeQL | PR #13 и main CI/CodeQL PASS; следующие сгруппированные обновления ещё не наблюдались |
 | TDK-DOC-01 | P1 | DONE: двуязычная документация | PR #15, 83 теста на каждой платформе, 28 документов в sdist, CI/CodeQL PASS на main |
 | TDK-SEC-01 | P1 | DONE: защита диагностических данных | PR #16, 93 теста на каждой платформе, CI/CodeQL PASS на main |
-| TDK-SDK-PRIV-01 | P1 | PARTIAL: политика логов и телеметрии SDK | PR #28 и main PASS; Linux namespace/strace: 30 тестов, 21 loopback, 0 внешних назначений; Windows WFP #37 candidate PASS: 30 тестов, 42 loopback, 0 non-loopback, контроль 1 blocked; новый HEAD REVIEW; Windows владельца/live отдельно |
+| TDK-SDK-PRIV-01 | P1 | PARTIAL: политика логов и телеметрии SDK | PR #28 и main PASS; Linux namespace/strace: 30 тестов, 21 loopback, 0 внешних назначений; Windows WFP #37 candidate PASS: 30 тестов, 42 loopback, 0 non-loopback, контроль 1 blocked; main PASS; Windows владельца/live отдельно |
 | TDK-SDK-01 | P1 | BLOCKED: проверка обновления SDK | Issue #20; TLS PEM/версия расходятся, Pillow SCA FAIL; pin 1.49.3 неизменён |
 | TDK-SDK-PROBE | P1 | PARTIAL: доказательства wheel | PR #32 принят; пользовательский Schannel probe подтвердил 326841 байт и SHA-256 5264432718d17b87cb414f164d5c5e33c26cfd024d260e32042aebb465789179; CI TLS остаётся BLOCKED; полный RECORD и независимая проверка приложенных байтов PASS; 130 файлов, 129 хешей; source-build отдельно |
 | TDK-SDK-PROVENANCE | P1 | BLOCKED: происхождение SDK | #36 detector принят, локальный exit 2 SOURCE_CONTENT_MISMATCH; требуется upstream объяснение и аттестация |
 | TDK-SDK-PLAN | P1 | BLOCKED: безопасность зависимостей | #35, Pillow 12.3.0, fix 13.0.0 вне ограничений SDK; новый SCA gate в REVIEW |
-| TDK-SCA-LOCK | P2 | REVIEW: фиксация SCA toolchain | #38 dry-run 8 targets; утверждение lock и SCA самого сканера отдельно |
+| TDK-SCA-LOCK | P2 | REVIEW: фиксация SCA toolchain | #38 8/8 hash install, OSV/PyPI, Stack integration PASS на предыдущем HEAD; повтор нового HEAD |
+| TDK-SDK-METADATA | P1 | READY: сравнение dependency contract | Optional/extras drift и Python markers, без установки SDK |
 | TDK-RPC-01 | P1 | REVIEW: дедлайны и сбои | Дедлайн unary RPC, отключены gRPC retries; loopback-тесты; реальные RPC-метрики отдельно |
 | TDK-ACCT-01 | P1 | BLOCKED: реальная приёмка нескольких счетов | Разрешённый read-only токен и сверка ответов |
 | TDK-BOOT-01 | P2 | DONE: надёжность bootstrap | PR #23; 140 тестов на платформу, свежий bootstrap и main CI/CodeQL PASS |

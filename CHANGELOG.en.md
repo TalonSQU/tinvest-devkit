@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.22 — candidate
+
+- Hash-pinned the entire SCA scanner toolchain for eight CI targets; external OSV control before installation and exact inventory. SDK pin unchanged; SDK/devkit SCA remains PARTIAL.
+
 ## 0.1.21 — candidate
 
 - Added automated synthetic SDK transport observation through Windows Filtering Platform on a disposable GitHub runner, with controls and bounded event classification. SDK pin unchanged; owner's Windows/live acceptance separate.
