@@ -1,0 +1,4 @@
+# PEP 517 build constraints for CI, distinct from target environment.
+# SDK declares poetry-core>=1.0.0; choose published 2.5.0 and verify in CI.
+poetry-core==2.5.0
+setuptools==84.2.1

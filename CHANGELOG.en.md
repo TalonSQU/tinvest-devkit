@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.15 — candidate
+
+- Pinned CI runtime/test and PEP 517 build dependencies in separate constraints. Added strict installed inventory verification and selected wheel/SDK source SHA-256 ledger from pip --report; not an independently approved hash lock. Public library metadata and bootstrap remain unconstrained by CI pins.
+
 ## 0.1.14 — candidate
 
 - Expanded Stack to eight environments: Windows/Linux × Python 3.11–3.14. Regression on 3.12–3.14, SCA in all eight environments, and SHA-256 of canonical installed name/version inventory; required 3.11 CI unchanged. Inventory is not a lockfile or distribution digest.

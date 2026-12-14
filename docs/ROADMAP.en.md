@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.14 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.15 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -19,7 +19,8 @@ Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published 
 | TDK-INSTR-01 | P1 | DONE: actual InstrumentShort contract | PR #21; 115 tests per platform, CodeQL PASS, full card only for unique UID |
 | TDK-PERF-02 | P2 | PARTIAL: RPC metrics | PR #25, 159 tests; loopback P50/P95/P99, CPU and throughput verified; TLS/live, memory and concurrency separate |
 | TDK-SESSION-01 | P2 | DONE: explicit read-only session | PR #26; 165 tests in each of four combinations; benchmark and lifecycle PASS |
-| TDK-STACK-01 | P2 | REVIEW: stack and SCA | TDK-STACK-02: 8 Python 3.11–3.14 Windows/Linux environments, regression and SCA; canonical inventory digest, acceptance pending; source-only packages and lock separate |
+| TDK-STACK-01 | P2 | PARTIAL: stack and SCA | PR #29/main PASS, 188 tests × 8, 24/26 Linux and 25/27 Windows without known findings; source-only unverified |
+| TDK-LOCK-01 | P2 | REVIEW: fixed CI versions | Runtime/build constraints, strict inventory and pip report; independent hash lock and reproducible wheels separate |
 | TDK-CLOSE-01 | P2 | BLOCKED: local cleanup | Local Git, worktrees, processes, before/after metrics; remove only confirmed unnecessary files |
 
 Do not switch goals without recording the result of the current goal. Do not introduce trading operations, UI or strategy into the shared read-only layer. Keep metrics and evidence in reports, not duplicated in AGENTS.md.
