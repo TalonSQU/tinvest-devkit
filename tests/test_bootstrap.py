@@ -253,6 +253,7 @@ def test_build_bootstrap_commands(
         "install",
         "--upgrade",
         "pip",
+        "setuptools>=84.1.0",
     )
 
     assert commands[2].args == (

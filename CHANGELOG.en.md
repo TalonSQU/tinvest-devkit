@@ -4,6 +4,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.9 — candidate
+
+- Raised setuptools minimum to 84.1.0 across build/runtime/requirements/bootstrap/scaffold after two unique advisories for 79.0.1. Reaudit required.
+- Added separate Windows/Linux Python 3.14 CI and isolated pip-audit scanning of installed distributions. Skipped packages, snapshot mismatch and advisory-service failure are distinguished; no automatic upgrades.
+
 ## 0.1.8 — candidate
 
 - Bootstrap uses requirements-dev.txt instead of a separate pytest pin; missing file and identical roots are rejected before execution.

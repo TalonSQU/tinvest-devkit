@@ -88,3 +88,7 @@ git log --oneline --decorate --graph -10
 Preserve verified state before pushing. Main is protected by PR, successful Windows/Linux CI and CodeQL; do not bypass requirements. Preserve other people's changes rather than enforcing cleanliness through data loss.
 
 [Contents](INDEX.en.md) | [Troubleshooting](TROUBLESHOOTING.en.md)
+
+## Stack and SCA checks
+
+The Stack workflow checks Python 3.14 on Windows/Linux, separately from required 3.11 CI. Python 3.11 and 3.12 are in security-only support; planned EOL is October 2027 and October 2028 respectively ([CPython status](https://devguide.python.org/versions/)). The minimum is unchanged; 3.12/3.13 do not yet have dedicated jobs. Stack creates a fresh target venv, checks pip consistency and runs regression on 3.14. On Linux 3.11 and both OSes on 3.14, tools/audit_environment.py runs pip-audit==2.10.1 in a separate disposable venv. Only metadata of installed distributions in target paths is scanned; the environment snapshot is checked before and after. STACK_SNAPSHOT and STACK_AUDIT are retained in logs. Known findings and unexpected skips fail; skipped source SDK/devkit explicitly produce PARTIAL. No --fix or --ignore-vuln. Unknown or native vulnerabilities are not ruled out; fully pinning transitive dependencies remains separate. Stack is an additional workflow, not a change to Rulesets. Use only a trusted disposable environment without secrets.
