@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.9 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.10 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -16,8 +16,8 @@ Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published 
 | TDK-BOOT-01 | P2 | DONE: bootstrap reliability | PR #23; 140 tests per OS, fresh bootstrap and main CI/CodeQL PASS |
 | TDK-PERF-01 | P2 | DONE: instrument lookup | PR #18, main CI/CodeQL PASS; 99 tests per platform; isolated microbenchmark in report |
 | TDK-INSTR-01 | P1 | DONE: actual InstrumentShort contract | PR #21; 115 tests per platform, CodeQL PASS, full card only for unique UID |
-| TDK-PERF-02 | P2 | READY: RPC metrics | Cold/warm latency, P95/P99, throughput, resources, safe connection reuse |
-| TDK-STACK-01 | P2 | REVIEW: stack and SCA | Separate Stack workflow: Python 3.14 Windows/Linux, SCA 3.11 Linux and 3.14 Windows/Linux; skipped package report; acceptance pending |
+| TDK-PERF-02 | P2 | REVIEW: RPC metrics | Actual SDK loopback, 200 samples per mode, P50/P95/P99, sequential throughput, CPU, closure; TLS/live and reuse policy change separate |
+| TDK-STACK-01 | P2 | PARTIAL: stack and SCA | PR #24: 152 tests per tested OS/Python 3.11/3.14; SCA 24/26, 24/26, 25/27 without known findings; two source-only packages unverified; 3.12/3.13 not separately tested |
 | TDK-CLOSE-01 | P2 | BLOCKED: local cleanup | Local Git, worktrees, processes, before/after metrics; remove only confirmed unnecessary files |
 
 Do not switch goals without recording the result of the current goal. Do not introduce trading operations, UI or strategy into the shared read-only layer. Keep metrics and evidence in reports, not duplicated in AGENTS.md.
