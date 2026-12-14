@@ -62,7 +62,7 @@ READY means no errors or warnings; READY WITH WARNINGS means no blocking failure
 
 Scaffold deterministically creates files only, without network, .venv, secrets or API calls. Use tmp_path. Check a temporary destination, new --no-bootstrap, file tree and pyproject, starter source and absence of real .env; then safely remove the temporary project.
 
-Bootstrap is separate; use BootstrapCommand and fake runners. Bootstrap changes require an independent temporary project: venv, dependencies, editable devkit and generated package, optional Git, pytest and compileall. Do not persist the machine-specific devkit path in generated source. The current bootstrap pytest version is pinned separately from requirements-dev.txt; reconcile it when changing it.
+Bootstrap is separate; use BootstrapCommand and fake runners. Bootstrap changes require an independent temporary project: venv, dependencies, editable devkit and generated package, optional Git, pytest and compileall. Do not persist the machine-specific devkit path in generated source. Bootstrap installs test dependencies from requirements-dev.txt, the single pytest pin. CI runs tools/bootstrap_smoke.py in a disposable directory on Windows and Linux, checking installed versions, pip check, pytest, compileall, Git main and absence of a real .env. This is not a broker smoke.
 
 ~~~powershell
 tinvest-devkit new MyProject --destination "<temporary-directory>"

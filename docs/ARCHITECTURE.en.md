@@ -61,7 +61,7 @@ Doctor checks Python, SDK, .env, configuration, connectivity, accounts, selected
 
 Scaffold creates .env.example, .gitignore, .gitattributes, pyproject.toml, pytest.ini, README and architecture documentation in Russian and English, src package, starter main and tests. It refuses to overwrite an existing directory and never creates a real .env, copies credentials, installs packages or calls the broker.
 
-Bootstrap requires the devkit source checkout and generated project. BootstrapCommand records a sequential runner plan: venv → upgrade pip → SDK dependencies → local editable devkit → pytest → editable generated project → optional git init and git branch -M main → pytest → compileall. The absolute devkit path is used only during bootstrap, not stored in generated source. Fake runners test the plan without execution. CLI new performs both stages by default; --no-bootstrap generates files only, --no-git skips Git.
+Bootstrap requires the devkit source checkout and generated project. BootstrapCommand records a sequential runner plan: venv → upgrade pip → SDK dependencies → local editable devkit → requirements-dev.txt → editable generated project → optional git init and git branch -M main → pytest → compileall. The absolute devkit path is used only during bootstrap, not stored in generated source. Fake runners test the plan without execution. CLI new performs both stages by default; --no-bootstrap generates files only, --no-git skips Git.
 
 ## Acceptance and failure boundaries
 

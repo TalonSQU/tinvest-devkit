@@ -111,6 +111,13 @@ def validate_bootstrap_paths(
             f"not found: {requirements}"
         )
 
+    if not (devkit / "requirements-dev.txt").is_file():
+        raise FileNotFoundError(
+            "tinvest-devkit requirements-dev.txt not found"
+        )
+    if project == devkit:
+        raise ValueError("project directory must differ from devkit directory")
+
     return project, devkit
 
 
@@ -193,7 +200,8 @@ def build_bootstrap_commands(
                 "-m",
                 "pip",
                 "install",
-                "pytest==9.1.1",
+                "-r",
+                str(devkit / "requirements-dev.txt"),
             ),
             cwd=project,
         ),

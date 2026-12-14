@@ -26,6 +26,21 @@ def test_normalize_package_name() -> None:
         "_project",
         "project!",
         "project/path",
+        "123-invest",
+        "class",
+        "Class",
+        "my-project-",
+        "my_project_",
+        "CON",
+        "nul",
+        "COM1",
+        "LPT9",
+        "tinvest-devkit",
+        "tinvest__devkit",
+        "t-tech",
+        "t-tech-investments",
+        "pytest",
+        "json",
     ],
 )
 def test_invalid_project_names_are_rejected(
@@ -452,3 +467,23 @@ def test_cli_new_reports_bootstrap_failure(
         "RuntimeError: bootstrap exploded"
         in output
     )
+
+
+@pytest.mark.parametrize("name", ["My-Invest", "project2", "my_project", "match", "COM10"])
+def test_valid_names_generate_importable_source(tmp_path, name):
+    import ast
+    import tomllib
+
+    result = scaffold_project(name, destination=tmp_path)
+    assert result.package_name.isidentifier()
+    config = tomllib.loads((result.project_path / "pyproject.toml").read_text(encoding="utf-8"))
+    assert config["project"]["name"] == name.lower()
+    for path in result.created_files:
+        if path.suffix == ".py":
+            ast.parse(path.read_text(encoding="utf-8"))
+
+
+def test_invalid_name_does_not_create_directory(tmp_path):
+    with pytest.raises(ValueError, match="identifier"):
+        scaffold_project("class", destination=tmp_path)
+    assert list(tmp_path.iterdir()) == []

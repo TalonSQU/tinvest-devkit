@@ -62,7 +62,7 @@ READY — отсутствие ошибок и предупреждений, REA
 
 Scaffold детерминированно генерирует только файлы, без сети, .venv, секретов и API-вызовов. Используйте tmp_path. Проверка scaffold: временный destination, new --no-bootstrap, структура и pyproject, стартовый код, отсутствие реального .env, затем безопасное удаление временного каталога.
 
-Bootstrap отделён от scaffold; используйте BootstrapCommand и fake runner. Изменения bootstrap требуют независимого временного проекта: venv, зависимости, editable devkit и новый пакет, Git при необходимости, pytest и compileall. Не записывайте абсолютный локальный путь devkit в исходники нового проекта. Текущая установка pytest в bootstrap закреплена отдельно от requirements-dev.txt; сверяйте её перед изменениями.
+Bootstrap отделён от scaffold; используйте BootstrapCommand и fake runner. Изменения bootstrap требуют независимого временного проекта: venv, зависимости, editable devkit и новый пакет, Git при необходимости, pytest и compileall. Не записывайте абсолютный локальный путь devkit в исходники нового проекта. Bootstrap устанавливает тестовые зависимости из requirements-dev.txt — единого источника версии pytest. CI запускает tools/bootstrap_smoke.py в отдельном временном каталоге на Windows и Linux, сверяет версии установленных пакетов, pip check, pytest, compileall, Git main и отсутствие реального .env. Это не брокерский smoke.
 
 ~~~powershell
 tinvest-devkit new MyProject --destination "<temporary-directory>"

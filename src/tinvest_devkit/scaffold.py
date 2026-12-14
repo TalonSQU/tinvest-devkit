@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+import keyword
 import re
 import shutil
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 
-PROJECT_NAME_PATTERN = re.compile(
-    r"^[A-Za-z0-9][A-Za-z0-9_-]*$"
-)
+PROJECT_NAME_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
+WINDOWS_DEVICE_NAME = re.compile(r"(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])", re.I)
+RESERVED_DISTRIBUTIONS = {"tinvest-devkit", "t-tech-investments", "pytest"}
+RESERVED_IMPORTS = {"tinvest_devkit", "t_tech", "pytest"}
 
 
 @dataclass(frozen=True)
@@ -42,8 +45,19 @@ def validate_project_name(
         raise ValueError(
             "project_name may contain only "
             "letters, digits, hyphens and underscores "
-            "and must start with a letter or digit"
+            "and must start with a letter"
         )
+    package_name = normalize_package_name(project_name)
+    if not project_name[-1].isalnum():
+        raise ValueError("project_name must end with a letter or digit")
+    if not package_name.isidentifier() or keyword.iskeyword(package_name):
+        raise ValueError("project_name must normalize to a valid Python identifier")
+    if WINDOWS_DEVICE_NAME.fullmatch(project_name) or WINDOWS_DEVICE_NAME.fullmatch(package_name):
+        raise ValueError("project_name is a reserved Windows device name")
+    distribution_name = re.sub(r"[-_]+", "-", project_name.lower())
+    if (distribution_name in RESERVED_DISTRIBUTIONS or package_name in RESERVED_IMPORTS
+            or package_name in sys.stdlib_module_names):
+        raise ValueError("project_name conflicts with a required Python package")
 
 
 def _write_text(
