@@ -20,6 +20,7 @@ def local_broker(monkeypatch):
     calls = []
     channels = []
     behavior = []
+    responses = {}
     release = Event()
 
     def forbid(*args, **kwargs):
@@ -39,7 +40,7 @@ def local_broker(monkeypatch):
                     release.wait(5)
                 else:
                     context.abort(action, "synthetic RPC failure")
-            return response_cls()
+            return responses.get(name, response_cls())
         return respond
 
     services = (
@@ -78,7 +79,7 @@ def local_broker(monkeypatch):
 
     monkeypatch.setattr(_transport, "create_channel", create_local_channel)
     try:
-        yield calls, channels, behavior, release
+        yield calls, channels, behavior, release, responses
     finally:
         release.set()
         for channel in channels:
@@ -87,7 +88,7 @@ def local_broker(monkeypatch):
 
 
 def test_pinned_sdk_unary_contract_without_error_hub(local_broker):
-    calls, channels, _, _ = local_broker
+    calls, channels, _, _, _ = local_broker
     with _transport.open_read_services("synthetic-token", timeout=5.0) as services:
         services.users.get_accounts()
         services.instruments.get_instrument_by(
@@ -121,7 +122,7 @@ def test_pinned_sdk_unary_contract_without_error_hub(local_broker):
 
 
 def test_default_client_retries_unavailable_only(local_broker):
-    calls, _, behavior, _ = local_broker
+    calls, _, behavior, _, _ = local_broker
     behavior.extend([grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.UNAVAILABLE])
     delays = []
     client = TInvestReadClient(Settings(token="synthetic", account_id=None),
@@ -133,7 +134,7 @@ def test_default_client_retries_unavailable_only(local_broker):
 
 
 def test_default_client_deadline_is_enforced_without_retry(local_broker):
-    calls, _, behavior, release = local_broker
+    calls, _, behavior, release, _ = local_broker
     behavior.append("slow")
     delays = []
     client = TInvestReadClient(Settings(token="synthetic", account_id=None),
@@ -163,3 +164,39 @@ def test_deadline_interceptor_preserves_smaller_deadline_and_call_options():
         lambda call, value: (call, value), details, object())
     assert forwarded == details
     assert request is not None
+
+
+def test_resolution_from_real_protobuf_short_and_full_card(local_broker):
+    from decimal import Decimal
+    from tinvest_devkit.models import InstrumentCandidate
+    from tinvest_devkit.client import InstrumentResolutionError
+
+    calls, channels, _, _, responses = local_broker
+    search = instruments_pb2.FindInstrumentResponse()
+    short = search.instruments.add(uid="uid", ticker="SBER", class_code="TQBR",
+                                   lot=10, name="Synthetic", api_trade_available_flag=True)
+    assert "currency" not in short.DESCRIPTOR.fields_by_name
+    assert "min_price_increment" not in short.DESCRIPTOR.fields_by_name
+    full = instruments_pb2.InstrumentResponse()
+    full.instrument.uid = "uid"
+    full.instrument.ticker = "SBER"
+    full.instrument.class_code = "TQBR"
+    full.instrument.currency = "rub"
+    full.instrument.lot = 10
+    full.instrument.min_price_increment.nano = 10_000_000
+    responses.update(FindInstrument=search, GetInstrumentBy=full)
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    result = client.resolve_instrument("sber")
+    assert result.uid == "uid"
+    assert result.currency == "rub"
+    assert result.min_price_increment == Decimal("0.01")
+    assert [name for name, *_ in calls] == ["FindInstrument", "GetInstrumentBy"]
+    assert len(channels) == 1
+
+    search.instruments.add(uid="other", ticker="SBER", class_code="SPBXM", lot=1)
+    calls.clear()
+    with pytest.raises(InstrumentResolutionError, match="ambiguous") as error:
+        client.resolve_instrument("sber")
+    assert [name for name, *_ in calls] == ["FindInstrument"]
+    assert all(isinstance(item, InstrumentCandidate) for item in error.value.candidates)
+    assert [item.uid for item in error.value.candidates] == ["other", "uid"]

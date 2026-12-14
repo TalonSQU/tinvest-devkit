@@ -21,6 +21,7 @@ from tinvest_devkit.config import Settings
 from tinvest_devkit.mapper import (
     map_historic_candle,
     map_instrument,
+    map_instrument_candidate,
     map_last_price,
     map_operation_item,
     map_portfolio_response,
@@ -30,6 +31,7 @@ from tinvest_devkit.models import (
     Account,
     HistoricCandle,
     Instrument,
+    InstrumentCandidate,
     LastPrice,
     Operation,
     PortfolioSnapshot,
@@ -56,7 +58,7 @@ class InstrumentResolutionError(ValueError):
         self,
         message: str,
         *,
-        candidates: tuple[Instrument, ...] = (),
+        candidates: tuple[InstrumentCandidate, ...] = (),
     ) -> None:
         super().__init__(message)
         self.candidates = candidates
@@ -178,27 +180,29 @@ class TInvestReadClient:
             for account in response.accounts
         ]
 
-    def get_instrument(self, instrument_uid: str) -> Instrument:
-        if not isinstance(instrument_uid, str) or not instrument_uid.strip():
-            raise ValueError("instrument_uid is required")
-        with self.client_factory(self.settings.token) as client:
-            response = self._call_with_retry(
-                lambda: client.instruments.get_instrument_by(
-                    id_type=InstrumentIdType.INSTRUMENT_ID_TYPE_UID,
-                    id=instrument_uid,
-                )
+    def _get_instrument_on(self, client: Any, instrument_uid: str) -> Instrument:
+        response = self._call_with_retry(
+            lambda: client.instruments.get_instrument_by(
+                id_type=InstrumentIdType.INSTRUMENT_ID_TYPE_UID,
+                id=instrument_uid,
             )
+        )
         raw_instrument = getattr(response, "instrument", None)
         if raw_instrument is None:
             raise InstrumentResolutionError(
                 "GetInstrumentBy response has no instrument"
             )
-        instrument = map_instrument(raw_instrument)
-        if instrument.uid != instrument_uid:
+        if raw_instrument.uid != instrument_uid:
             raise InstrumentResolutionError(
                 "GetInstrumentBy returned a different instrument UID"
             )
-        return instrument
+        return map_instrument(raw_instrument)
+
+    def get_instrument(self, instrument_uid: str) -> Instrument:
+        if not isinstance(instrument_uid, str) or not instrument_uid.strip():
+            raise ValueError("instrument_uid is required")
+        with self.client_factory(self.settings.token) as client:
+            return self._get_instrument_on(client, instrument_uid)
 
     def resolve_instrument(
         self,
@@ -209,47 +213,54 @@ class TInvestReadClient:
         normalized_ticker = ticker.strip()
         if not normalized_ticker:
             raise ValueError("ticker is required")
-        with self.client_factory(self.settings.token) as client:
-            response = self._call_with_retry(
-                lambda: client.instruments.find_instrument(
-                    query=normalized_ticker
-                )
-            )
         ticker_key = normalized_ticker.casefold()
         class_key = class_code.casefold() if class_code is not None else None
-        by_uid: dict[str, Instrument] = {}
-        conflicting = False
-        for value in response.instruments:
-            if value.ticker.casefold() != ticker_key:
-                continue
-            if class_key is not None and value.class_code.casefold() != class_key:
-                continue
-            instrument = map_instrument(value)
-            previous = by_uid.get(instrument.uid)
-            if previous is not None and previous != instrument:
-                conflicting = True
-            by_uid[instrument.uid] = instrument
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.instruments.find_instrument(query=normalized_ticker)
+            )
+            by_uid: dict[str, InstrumentCandidate] = {}
+            conflicting = False
+            for value in response.instruments:
+                if value.ticker.casefold() != ticker_key:
+                    continue
+                if class_key is not None and value.class_code.casefold() != class_key:
+                    continue
+                candidate = map_instrument_candidate(value)
+                previous = by_uid.get(candidate.uid)
+                if previous is not None and previous != candidate:
+                    conflicting = True
+                by_uid[candidate.uid] = candidate
 
-        # Map every match before reporting conflicts, preserving validation
-        # of malformed matching records even when an earlier UID conflicts.
-        if conflicting:
-            raise InstrumentResolutionError(
-                "FindInstrument returned conflicting metadata for one UID"
-            )
-        if not by_uid:
-            suffix = f" in class {class_code!r}" if class_code else ""
-            raise InstrumentResolutionError(
-                f"No T-Invest instrument found for ticker {normalized_ticker!r}{suffix}."
-            )
-        if len(by_uid) > 1:
-            candidates = tuple(
-                sorted(by_uid.values(), key=lambda item: (item.class_code, item.uid))
-            )
-            raise InstrumentResolutionError(
-                f"Ticker {normalized_ticker!r} is ambiguous; specify class_code.",
-                candidates=candidates,
-            )
-        return next(iter(by_uid.values()))
+            # Validate every matching record before reporting metadata conflicts.
+            if conflicting:
+                raise InstrumentResolutionError(
+                    "FindInstrument returned conflicting metadata for one UID"
+                )
+            if not by_uid:
+                suffix = f" in class {class_code!r}" if class_code else ""
+                raise InstrumentResolutionError(
+                    f"No T-Invest instrument found for ticker {normalized_ticker!r}{suffix}."
+                )
+            if len(by_uid) > 1:
+                candidates = tuple(sorted(
+                    by_uid.values(), key=lambda item: (item.class_code, item.uid)
+                ))
+                raise InstrumentResolutionError(
+                    f"Ticker {normalized_ticker!r} is ambiguous; specify class_code.",
+                    candidates=candidates,
+                )
+
+            # FindInstrument returns InstrumentShort, which has neither
+            # currency nor min_price_increment. Fetch the full card once.
+            candidate = next(iter(by_uid.values()))
+            instrument = self._get_instrument_on(client, candidate.uid)
+            if (instrument.ticker.casefold() != candidate.ticker.casefold()
+                    or instrument.class_code.casefold() != candidate.class_code.casefold()):
+                raise InstrumentResolutionError(
+                    "GetInstrumentBy identity differs from FindInstrument"
+                )
+            return instrument
 
     def for_account(
         self,

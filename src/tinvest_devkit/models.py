@@ -54,6 +54,21 @@ class LastPrice:
 
 
 @dataclass(frozen=True)
+class InstrumentCandidate:
+    """Search metadata from FindInstrument; not a full instrument card."""
+
+    uid: str
+    ticker: str
+    figi: str | None
+    class_code: str
+    instrument_type: str
+    name: str
+    lot: int
+    api_trade_available: bool
+    position_uid: str | None = None
+
+
+@dataclass(frozen=True)
 class Instrument:
     """Application-owned identity and trading metadata for one instrument."""
 
