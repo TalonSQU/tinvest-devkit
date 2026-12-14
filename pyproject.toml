@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=77"]
+requires = ["setuptools>=84.1.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -11,6 +11,7 @@ requires-python = ">=3.11"
 license = "Apache-2.0"
 
 dependencies = [
+    "setuptools>=84.1.0", # security floor for SDK's grpcio-tools dependency
     "t-tech-investments @ https://github.com/Invest-SDK/invest-python/archive/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814.zip#sha256=f2c167158ec3dbf3eff134817d46246c2c6b5df5258383ee2dfb7fb51dba9271",
 ]
 

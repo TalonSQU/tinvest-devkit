@@ -41,7 +41,7 @@ jobs:
         run: |
           python -m venv "${RUNNER_TEMP}/tdk-stack"
           if [ "$RUNNER_OS" = Windows ]; then py="${RUNNER_TEMP}/tdk-stack/Scripts/python.exe"; else py="${RUNNER_TEMP}/tdk-stack/bin/python"; fi
-          "$py" -m pip install --upgrade pip
+          "$py" -m pip install --upgrade pip 'setuptools>=84.1.0'
           "$py" -m pip install -r requirements.txt -r requirements-dev.txt
           "$py" -m pip install --no-deps .
           "$py" -m pip check

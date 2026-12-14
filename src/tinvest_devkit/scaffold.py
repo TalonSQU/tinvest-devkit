@@ -127,7 +127,7 @@ build/
 """,
         "pyproject.toml": f"""
 [build-system]
-requires = ["setuptools>=77"]
+requires = ["setuptools>=84.1.0"]
 build-backend = "setuptools.build_meta"
 
 [project]

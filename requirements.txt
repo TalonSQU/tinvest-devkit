@@ -1,2 +1,3 @@
+setuptools>=84.1.0
 t-tech-investments @ https://github.com/Invest-SDK/invest-python/archive/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814.zip#sha256=f2c167158ec3dbf3eff134817d46246c2c6b5df5258383ee2dfb7fb51dba9271
 

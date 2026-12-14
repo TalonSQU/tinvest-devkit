@@ -44,3 +44,32 @@ def test_vulnerability_fails_even_without_fix():
 def test_bad_audit_evidence_is_rejected(report, code):
     with pytest.raises(ValueError):
         summarize([{"name": "example", "version": "1.0"}], report, code)
+
+
+def test_duplicate_advisory_ids_are_counted_once_without_losing_aliases():
+    snapshot = [{"name": "example", "version": "1.0"}]
+    report = {"dependencies": [{"name": "example", "version": "1.0", "vulns": [
+        {"id": "A", "fix_versions": ["2.0"], "aliases": ["CVE-A"]},
+        {"id": "A", "fix_versions": ["2.1"], "aliases": ["GHSA-A"]},
+    ]}]}
+    result = summarize(snapshot, report, 1)
+    assert result["status"] == "FAIL"
+    assert result["duplicate_advisories"] == 1
+    assert result["findings"] == [{"name": "example", "version": "1.0", "id": "A",
+                                  "fix_versions": ["2.0", "2.1"], "aliases": ["CVE-A", "GHSA-A"]}]
+
+
+def test_security_floor_is_consistent_across_install_routes(tmp_path):
+    import tomllib
+    from pathlib import Path
+    from tinvest_devkit.scaffold import scaffold_project
+
+    root = Path(__file__).resolve().parents[1]
+    expected = "setuptools>=84.1.0"
+    metadata = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    assert expected in metadata["build-system"]["requires"]
+    assert expected in metadata["project"]["dependencies"]
+    assert expected in (root / "requirements.txt").read_text(encoding="utf-8").splitlines()
+    result = scaffold_project("SecurityFloorDemo", destination=tmp_path)
+    generated = tomllib.loads((result.project_path / "pyproject.toml").read_text(encoding="utf-8"))
+    assert expected in generated["build-system"]["requires"]

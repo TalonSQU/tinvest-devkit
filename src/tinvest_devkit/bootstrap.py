@@ -165,6 +165,7 @@ def build_bootstrap_commands(
                 "install",
                 "--upgrade",
                 "pip",
+                "setuptools>=84.1.0",
             ),
             cwd=project,
         ),

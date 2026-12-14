@@ -37,7 +37,8 @@ def summarize(snapshot: list[dict], report: dict, returncode: int) -> dict:
     if expected.keys() != actual.keys():
         raise ValueError(f"dependency coverage mismatch: missing={sorted(expected.keys()-actual.keys())}; extra={sorted(actual.keys()-expected.keys())}")
     skipped = {}
-    findings = []
+    findings = {}
+    duplicates = 0
     for name, row in actual.items():
         if "skip_reason" in row:
             skipped[name] = row["skip_reason"]
@@ -45,8 +46,13 @@ def summarize(snapshot: list[dict], report: dict, returncode: int) -> dict:
             if row["version"] != expected[name]["version"]:
                 raise ValueError(f"version mismatch: {name}")
             for vuln in row["vulns"]:
-                findings.append({"name": name, "version": row["version"], "id": vuln["id"],
-                                 "fix_versions": vuln["fix_versions"], "aliases": vuln.get("aliases", [])})
+                key = (name, row["version"], vuln["id"])
+                if key in findings:
+                    duplicates += 1
+                entry = findings.setdefault(key, {"name": name, "version": row["version"],
+                                                  "id": vuln["id"], "fix_versions": [], "aliases": []})
+                for field in ("fix_versions", "aliases"):
+                    entry[field] = sorted(set(entry[field]) | set(vuln.get(field, [])))
     if returncode not in (0, 1) or (returncode == 1) != bool(findings):
         raise ValueError("auditor exit code inconsistent with report")
     # A missing advisory entry is not a clean bill of health. Unexpected skips
@@ -54,7 +60,8 @@ def summarize(snapshot: list[dict], report: dict, returncode: int) -> dict:
     unexpected = sorted(set(skipped) - EXPECTED_UNINDEXED)
     status = ("FAIL" if findings or unexpected else "PARTIAL" if skipped else "NO_KNOWN_FINDINGS")
     return {"status": status, "installed": len(expected), "audited": len(actual)-len(skipped),
-            "skipped": skipped, "unexpected_skips": unexpected, "findings": findings}
+            "skipped": skipped, "unexpected_skips": unexpected,
+            "duplicate_advisories": duplicates, "findings": list(findings.values())}
 
 
 def run(python: str, *args: str, timeout: int = 180, check: bool = True):
