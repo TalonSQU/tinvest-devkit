@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.25 — candidate
+
+- Pinned verified build-tool wheelhouse for Stack/WFP with negative and positive PEP517 controls. SDK pin unchanged.
+
 ## 0.1.24 — candidate
 
 - Added reproducible Poetry-core 1.9.0/2.1.0 optional dependency experiment on a synthetic fixture without SDK. Mechanism reproduced on Windows/Linux; provenance and SDK upgrade remain BLOCKED.
