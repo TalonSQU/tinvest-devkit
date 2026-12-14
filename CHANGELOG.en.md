@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.20 — candidate
+
+- Added bounded SDK source/wheel comparison without installation; independent Windows acceptance recorded TLS/version divergence and Pillow SCA. Working SDK remains 1.49.3; plan #35 not accepted.
+
 ## 0.1.19 — candidate
 
 - Added bounded static SDK wheel verification using pinned SHA-256 and RECORD without import/installation, negative tests and independent 1.55.1 wheel evidence. Compatibility and provenance remain open; SDK pin unchanged.
