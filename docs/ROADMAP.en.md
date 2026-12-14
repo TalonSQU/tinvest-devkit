@@ -2,19 +2,19 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.3 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.4 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
 | TDK-CI-01 | P1 | DONE: synchronized CodeQL | PR #13 and main CI/CodeQL PASS; next grouped updates not yet observed |
 | TDK-DOC-01 | P1 | DONE: bilingual documentation | PR #15, 83 tests per platform, 28 documents in sdist, main CI/CodeQL PASS |
 | TDK-SEC-01 | P1 | DONE: diagnostic data protection | PR #16, 93 tests per platform, main CI/CodeQL PASS |
-| TDK-SDK-PRIV-01 | P1 | IN_PROGRESS: SDK log and telemetry policy | Static comparison of 1.49.3 and 1.51.0 complete; next isolate actual network destinations and data; do not claim disclosure without evidence |
+| TDK-SDK-PRIV-01 | P1 | IN_PROGRESS: SDK log and telemetry policy | Static comparison of 1.49.3 and 1.51.0 complete; alternative client needs a request adapter; isolated telemetry verification remains pending |
 | TDK-SDK-01 | P1 | READY: SDK update verification | Exact upstream diff, compatibility, build, regression and read-only smoke |
 | TDK-RPC-01 | P1 | READY: deadlines and failures | Verified timeout contract, failure/retry without bursts, metrics |
 | TDK-ACCT-01 | P1 | BLOCKED: live multi-account acceptance | Authorized read-only token and response verification |
 | TDK-BOOT-01 | P2 | READY: bootstrap reliability | Aligned pytest (9.1.1 in bootstrap, 9.2.0 in requirements-dev), valid Python package name, fresh real bootstrap |
-| TDK-PERF-01 | P2 | READY: instrument lookup | Preserve UID conflict semantics, compare one-pass algorithm against baseline |
+| TDK-PERF-01 | P2 | REVIEW: instrument lookup | One-pass UID index and baseline regression; CI and measurements pending |
 | TDK-PERF-02 | P2 | READY: RPC metrics | Cold/warm latency, P95/P99, throughput, resources, safe connection reuse |
 | TDK-STACK-01 | P2 | READY: stack and SCA | Actual versions, CVE/EOL, compatibility with supported Python |
 | TDK-CLOSE-01 | P2 | BLOCKED: local cleanup | Local Git, worktrees, processes, before/after metrics; remove only confirmed unnecessary files |

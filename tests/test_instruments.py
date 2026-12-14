@@ -125,3 +125,93 @@ def test_resolve_instrument_requires_nonempty_ticker():
 
     with pytest.raises(ValueError, match="ticker is required"):
         client_for(service).resolve_instrument("  ")
+
+
+def test_resolve_instrument_collapses_identical_duplicates():
+    service = FakeInstrumentsService(instruments=[
+        sdk_instrument(), sdk_instrument(), sdk_instrument(ticker="OTHER"),
+    ])
+    assert client_for(service).resolve_instrument(" sber ", class_code="tqbr").uid == "uid-1"
+
+
+def test_resolve_instrument_rejects_conflict_even_if_last_matches_first():
+    first = sdk_instrument()
+    conflict = sdk_instrument()
+    conflict.lot = 20
+    service = FakeInstrumentsService(instruments=[first, conflict, sdk_instrument()])
+    with pytest.raises(InstrumentResolutionError, match="conflicting metadata"):
+        client_for(service).resolve_instrument("SBER")
+
+
+def test_resolve_instrument_preserves_invalid_record_precedence():
+    conflict = sdk_instrument()
+    conflict.lot = 20
+    service = FakeInstrumentsService(instruments=[
+        sdk_instrument(), conflict, sdk_instrument(uid=""),
+    ])
+    with pytest.raises(ValueError, match="canonical UID"):
+        client_for(service).resolve_instrument("SBER")
+
+
+def test_resolve_instrument_sorts_unique_ambiguous_candidates():
+    service = FakeInstrumentsService(instruments=[
+        sdk_instrument(uid="z"), sdk_instrument(uid="b", class_code="SPBXM"),
+        sdk_instrument(uid="a"), sdk_instrument(uid="z"),
+    ])
+    with pytest.raises(InstrumentResolutionError, match="ambiguous") as error:
+        client_for(service).resolve_instrument("SBER")
+    assert [item.uid for item in error.value.candidates] == ["b", "a", "z"]
+
+
+def test_resolve_instrument_large_unique_set_maps_once(monkeypatch):
+    from tinvest_devkit import client as client_module
+
+    calls = []
+    original = client_module.map_instrument
+
+    def counted(value):
+        calls.append(value.uid)
+        return original(value)
+
+    monkeypatch.setattr(client_module, "map_instrument", counted)
+    instruments = [sdk_instrument(uid=f"uid-{i:04d}") for i in range(1000)]
+    with pytest.raises(InstrumentResolutionError, match="ambiguous") as error:
+        client_for(FakeInstrumentsService(instruments=instruments)).resolve_instrument("SBER")
+    assert len(error.value.candidates) == 1000
+    assert calls == [value.uid for value in instruments]
+
+
+def test_resolve_instrument_matches_baseline_on_synthetic_cases():
+    from itertools import product
+
+    def baseline(values):
+        matches = [map_instrument(value) for value in values]
+        by_uid = {value.uid: value for value in matches}
+        if any(previous != current for uid, current in by_uid.items()
+               for previous in matches if previous.uid == uid):
+            return ("conflict", ())
+        if not by_uid:
+            return ("missing", ())
+        if len(by_uid) > 1:
+            return ("ambiguous", tuple(sorted(by_uid.values(),
+                    key=lambda item: (item.class_code, item.uid))))
+        return ("unique", tuple(by_uid.values()))
+
+    def current(values):
+        try:
+            return ("unique", (client_for(FakeInstrumentsService(
+                instruments=values)).resolve_instrument("SBER"),))
+        except InstrumentResolutionError as error:
+            if "conflicting metadata" in str(error):
+                return ("conflict", ())
+            if "ambiguous" in str(error):
+                return ("ambiguous", error.candidates)
+            return ("missing", ())
+
+    first = sdk_instrument()
+    conflict = sdk_instrument()
+    conflict.lot = 20
+    second = sdk_instrument(uid="uid-2")
+    for size in range(5):
+        for values in product((first, conflict, second), repeat=size):
+            assert current(values) == baseline(values)
