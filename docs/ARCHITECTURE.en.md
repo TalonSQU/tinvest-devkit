@@ -19,6 +19,7 @@ T-Invest API → SDK response → mapper.py → models.py → Application
 | models.py | Frozen application-owned dataclasses: Account, Trade, Operation, LastPrice, Instrument, SecurityPosition, MoneyPosition, PositionsSnapshot, PortfolioPosition, PortfolioSnapshot, HistoricCandle. |
 | mapper.py | Map SDK responses to models: Quotation, MoneyValue, operations, prices, instruments, positions, portfolio and candles; no accounting policy. |
 | client.py | Read accounts, operations, market data, positions and portfolio; ID resolution, pagination and bounded retry. |
+| _transport.py | SDK TLS channel and four unary services; per-RPC deadline, no SDK error-hub initialization. |
 | doctor.py | Environment and broker API readiness checks. |
 | scaffold.py | Deterministic file generation without network or installation. |
 | bootstrap.py | Plan and execute project setup commands sequentially. |
@@ -44,7 +45,7 @@ GetInstrumentBy uses UID and checks the response identity. Ticker discovery filt
 
 ## Retries and operations
 
-Only UNAVAILABLE is retried automatically: three attempts by default with 0.5/1.0-second delays. UNAUTHENTICATED, rate limits and other failures are not retried without a separate policy. Explicit RPC deadlines are not guaranteed yet.
+Only UNAVAILABLE is retried automatically: three attempts by default with 0.5/1.0-second delays. UNAUTHENTICATED, rate limits and other failures are not retried without a separate policy. Default transport sets rpc_timeout_seconds=10.0 per unary RPC (not per whole method or pagination), disables internal gRPC retries, and does not retry DEADLINE_EXCEEDED. Custom client_factory callers own deadline policy. TLS and metadata are reused from the pinned SDK.
 
 GetOperationsByCursor reads executed operations until has_next=false. Default max_pages=100, limit=1000. A repeated or missing next cursor while has_next, or exceeding the bound, raises OperationPaginationError. Partial lists must not masquerade as complete history.
 
@@ -64,7 +65,7 @@ Bootstrap requires the devkit source checkout and generated project. BootstrapCo
 
 ## Acceptance and failure boundaries
 
-Unit tests use fake SDK/services, fake runners, tmp_path and monkeypatch without tokens, real accounts, network or environment installation. Verify doctor with an authorized real read-only token and bootstrap in a temporary project separately; remove only confirmed temporary projects afterward.
+Unit tests use fake SDK/services, fake runners, tmp_path and monkeypatch without tokens, real accounts, external network or environment installation. Transport tests use local loopback gRPC. Verify doctor with an authorized real read-only token and bootstrap in a temporary project separately; remove only confirmed temporary projects afterward.
 
 Failure boundaries: missing token — config/doctor; invalid account — client/doctor; incompatible SDK representation — mapper; existing directory — scaffold; pip/Git/venv failure — bootstrap.
 
