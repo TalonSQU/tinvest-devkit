@@ -14,12 +14,13 @@ permissions:
 
 jobs:
   registry:
-    name: Registry probe (${{ matrix.version }})
-    runs-on: ubuntu-latest
+    name: Registry probe (${{ matrix.os }}, ${{ matrix.version }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, windows-latest]
         version: ['1.55.1', '1.55.0']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -28,5 +29,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
-      - name: Read registry and verify bytes without installation
+      - name: Read registry via Python TLS
+        if: runner.os == 'Linux'
         run: python tools/probe_sdk.py --version ${{ matrix.version }} --report-only
+      - name: Read registry via native Windows TLS
+        if: runner.os == 'Windows'
+        run: python tools/probe_sdk.py --version ${{ matrix.version }} --windows-native --report-only

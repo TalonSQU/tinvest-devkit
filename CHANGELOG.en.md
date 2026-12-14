@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.17 — candidate
+
+- Added explicit `--windows-native` registry diagnostic: system curl/Schannel, no TLS bypass, redirects or external fallback; bounded size and time, existing hash/METADATA verification. System certificates and SDK pin unchanged.
+
 ## 0.1.16 — candidate
 
 - Eight CI wheel locks derived from verified main 0.1.15, mandatory pre-install SHA-256 checking via pip --require-hashes, separate SDK source archive with existing digest. Build tooling still version-pinned only; local wheel and SCA scanner outside hash lock.

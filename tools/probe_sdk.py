@@ -9,6 +9,10 @@ import argparse
 import hashlib
 import io
 import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
 import re
 import sys
 import socket
@@ -161,12 +165,90 @@ def get_bytes(url: str, limit: int, accept: str) -> bytes:
     return result
 
 
-def probe(version: str) -> dict:
+def native_environment() -> dict:
+    # Preserve the Windows process environment except certificate overrides,
+    # optional TLS key logging and libcurl backend selection. Proxy use is
+    # explicitly disabled per invocation; VPN routing itself is untouched.
+    excluded = {"CURL_CA_BUNDLE", "SSL_CERT_FILE", "SSL_CERT_DIR",
+                "CURL_SSL_BACKEND", "SSLKEYLOGFILE", "QLOGDIR"}
+    return {key: value for key, value in os.environ.items()
+            if key.upper() not in excluded}
+
+
+def validate_native_curl_version(output: str) -> None:
+    first = output.splitlines()[0] if output.splitlines() else ""
+    match = re.match(r"curl (\d+)\.(\d+)\.(\d+)\b", first)
+    if not match or not re.search(r"\bSchannel\b", first, re.IGNORECASE):
+        raise ProbeBlocked("Windows system curl with Schannel is required")
+    if tuple(map(int, match.groups())) < (8, 4, 0):
+        raise ProbeBlocked("Windows system curl 8.4 or newer is required")
+
+
+def windows_native_fetcher():
+    if sys.platform != "win32":
+        raise ProbeBlocked("native Windows TLS mode requires Windows")
+    root = os.environ.get("SystemRoot")
+    if not root or not Path(root).is_absolute():
+        raise ProbeBlocked("Windows system directory unavailable")
+    executable = Path(root) / "System32" / "curl.exe"
+    if not executable.is_file():
+        raise ProbeBlocked("Windows system curl unavailable")
+    environment = native_environment()
+    try:
+        version = subprocess.run([str(executable), "--disable", "--version"],
+            env=environment, capture_output=True, text=True, timeout=10,
+            check=True)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ProbeBlocked("Windows system curl version check failed") from exc
+    validate_native_curl_version(version.stdout)
+
+    def fetch(url: str, limit: int, accept: str) -> bytes:
+        return native_get_bytes(str(executable), environment, url, limit, accept)
+
+    return fetch
+
+
+def native_get_bytes(executable: str, environment: dict, url: str, limit: int, accept: str) -> bytes:
+    """Use Schannel system trust; no redirect, client credential or TLS bypass."""
+    url = checked_url(url)
+    with tempfile.TemporaryDirectory(prefix="tdk-registry-") as directory:
+        output = Path(directory) / "response.bin"
+        command = [executable, "--disable", "--silent", "--show-error",
+                   "--globoff", "--proto", "=https", "--noproxy", "*",
+                   "--no-ssl-auto-client-cert", "--tlsv1.2", "--max-redirs", "0",
+                   "--connect-timeout", "10", "--max-time", "35",
+                   "--max-filesize", str(limit), "--fail",
+                   "--header", "Accept: " + accept,
+                   "--user-agent", "tinvest-devkit-artifact-probe/1",
+                   "--output", str(output), "--write-out", "%{http_code}", "--url", url]
+        try:
+            result = subprocess.run(command, env=environment, capture_output=True,
+                                    text=True, timeout=40, check=False)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ProbeBlocked("Windows native TLS transport unavailable") from exc
+        status = result.stdout.strip()
+        if result.returncode == 63:
+            raise ProbeRejected("registry response exceeds byte limit")
+        if re.fullmatch(r"[345]\d\d", status):
+            raise ProbeBlocked(f"registry HTTP {status}; redirects not followed")
+        if result.returncode != 0:
+            raise ProbeBlocked(f"Windows native TLS curl exit={result.returncode}")
+        if status != "200" or not output.is_file():
+            raise ProbeRejected("unexpected registry response")
+        with output.open("rb") as source:
+            raw = source.read(limit + 1)
+        if len(raw) > limit:
+            raise ProbeRejected("registry response exceeds byte limit")
+        return raw
+
+
+def probe(version: str, *, fetch_bytes=None) -> dict:
     if not VERSION.fullmatch(version):
         raise ProbeRejected("expected exact numeric release version")
-    page = get_bytes(INDEX, MAX_INDEX, "text/html")
+    fetch = fetch_bytes or get_bytes
+    page = fetch(INDEX, MAX_INDEX, "text/html")
     url, digest, name = select_wheel(page, version)
-    raw = get_bytes(url, MAX_WHEEL, "application/octet-stream")
+    raw = fetch(url, MAX_WHEEL, "application/octet-stream")
     return {"status": "REGISTRY_BYTES_VERIFIED", "filename": name,
             "registry_url": url, "registry_sha256": digest,
             **inspect_wheel(raw, digest, version),
@@ -179,9 +261,13 @@ def main() -> int:
     parser.add_argument("--version", required=True)
     parser.add_argument("--report-only", action="store_true",
                         help="report BLOCKED without failing a diagnostic workflow")
+    parser.add_argument("--windows-native", action="store_true",
+                        help="use Windows system curl/Schannel, no redirects or proxy")
     args = parser.parse_args()
+    transport = "WINDOWS_SCHANNEL" if args.windows_native else "PYTHON_OPENSSL"
     try:
-        result = probe(args.version)
+        fetch = windows_native_fetcher() if args.windows_native else None
+        result = probe(args.version, fetch_bytes=fetch)
         code = 0
     except ProbeBlocked as exc:
         result = {"status": "BLOCKED", "version": args.version, "reason": str(exc)}
@@ -189,6 +275,7 @@ def main() -> int:
     except (ProbeRejected, UnicodeError, ValueError) as exc:
         result = {"status": "REJECTED", "version": args.version, "reason": str(exc)}
         code = 1
+    result["transport"] = transport
     print("SDK_PROBE " + json.dumps(result, sort_keys=True), flush=True)
     return code
 
