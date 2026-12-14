@@ -1,431 +1,118 @@
-# Troubleshooting
+# Устранение неполадок
 
-## Purpose
+[Русский — оригинал](TROUBLESHOOTING.md) | [English](TROUBLESHOOTING.en.md)
 
-Этот документ содержит типовые проблемы при установке, настройке,
-диагностике и использовании `tinvest-devkit`.
-
-Сначала рекомендуется выполнить:
+Начните с диагностики:
 
 ~~~powershell
 tinvest-devkit doctor
-~~~
-
-или:
-
-~~~powershell
 python -m tinvest_devkit doctor
 ~~~
 
-## t-tech-investments cannot be installed
+## Установка и конфигурация
 
-SDK закреплён на официальном исходном commit `5b3bcca6` в организации
-[Invest-SDK](https://github.com/Invest-SDK/invest-python). Архив проверяется
-по SHA-256 из `requirements.txt` и `pyproject.toml`.
-
-Установите SDK и остальные зависимости из repository:
+| Симптом | Действие |
+|---|---|
+| t-tech-investments не устанавливается | Проверьте сеть, TLS, Python 3.11+, pip и доступность закреплённого архива Invest-SDK. SHA-256 находится в requirements.txt и pyproject.toml; поддерживается 1.49.3. |
+| TINVEST_TOKEN is required | Создайте локальный .env из .env.example, внесите действующий read-only токен. Не записывайте токен в пример. |
+| TINVEST_ACCOUNT_ID is required | Укажите брокерский ID в .env или явно в аргументе метода. |
+| Несколько счетов | Выберите конкретный ID; первый счёт не считается автоматически нужным. |
+| No module named tinvest_devkit | Установите пакет в фактически используемое виртуальное окружение. |
+| Console script не найден | Проверьте .venv/Scripts/tinvest-devkit.exe на Windows; переустановите пакет в текущем venv. |
 
 ~~~powershell
 python -m pip install -r requirements.txt
-~~~
-
-Для editable installation самого devkit:
-
-~~~powershell
 python -m pip install -e .
+$PY = Join-Path $PWD ".venv/Scripts/python.exe"
+& $PY -m pip install -e .
+& $PY -m tinvest_devkit --help
 ~~~
-
-Текущая поддерживаемая версия:
-
-~~~text
-t-tech-investments==1.49.3
-~~~
-
-## TINVEST_TOKEN is required
-
-Создайте локальный `.env` на основе `.env.example`:
 
 ~~~text
 TINVEST_TOKEN=
 TINVEST_ACCOUNT_ID=
 ~~~
 
-После `TINVEST_TOKEN=` укажите настоящий read-only token.
-
-Не записывайте реальный token в `.env.example`.
-
-## TINVEST_ACCOUNT_ID is required
-
-Некоторые client methods требуют конкретный brokerage account.
-
-Укажите account через `.env`:
-
-~~~text
-TINVEST_ACCOUNT_ID=your-account-id
-~~~
-
-или передайте его явно поддерживаемому client method.
-
-## I do not know the account ID
-
-Получите список accounts:
+Пример получения ID (вывод держите локально):
 
 ~~~python
 from tinvest_devkit.client import TInvestReadClient
 from tinvest_devkit.config import load_settings
 
-settings = load_settings()
-client = TInvestReadClient(settings)
-
+client = TInvestReadClient(load_settings())
 for account in client.get_accounts():
     print(account.account_id, account.name)
 ~~~
 
-Если accounts несколько, не следует автоматически считать первый account нужным.
+## Соединение и doctor
 
-## Doctor reports multiple accounts
+Broker API connection failed: возможны сеть, DNS/TLS, недоступность сервиса, неверный или отозванный токен, временная ошибка gRPC. Исправляйте первый подтверждённый FAIL; не повторяйте одинаковую команду без новых сведений.
 
-Если доступно несколько brokerage accounts и `TINVEST_ACCOUNT_ID` не указан,
-doctor не может безопасно выбрать нужный account.
+UNAVAILABLE: клиент повторяет до трёх попыток, задержки 0,5 и 1,0 с. Если все неуспешны, проверьте сеть и состояние API. UNAUTHENTICATED не повторяется: проверьте токен, отзыв, пробелы, правильный .env и приоритет переменных окружения. Не отключайте TLS.
 
-Укажите его явно в `.env` и повторите:
+NOT READY означает блокирующую ошибку: токен, SDK, соединение, недоступный или невыбранный счёт, позиции, портфель или рынок. READY WITH WARNINGS означает отсутствие FAIL, но предупреждение требует внимания. READY означает успешную текущую проверку, не гарантию будущих запросов.
 
-~~~powershell
-tinvest-devkit doctor
-~~~
+## Предупреждения FIGI
 
-## Broker API connection failed
+SDK 1.49.3 может выдавать DeprecationWarning: GetCandlesRequest.figi is deprecated. Наличие устаревшего поля в классе SDK не означает, что devkit передаёт этот параметр. Используйте instrument_id и определите источник предупреждения, прежде чем подавлять его. Исторический снимок 61 passed, 16 warnings относится к 0.1.0; исходный CI 14.12.2026 — 79 passed, 16 warnings. Предупреждение не равно упавшему тесту.
 
-Возможные причины:
+## Новый проект и bootstrap
 
-- network unavailable;
-- T-Invest service unavailable;
-- invalid or revoked token;
-- DNS or TLS problem;
-- temporary gRPC failure.
+| Симптом | Действие |
+|---|---|
+| Project already exists | new не перезаписывает существующий каталог; выберите другой destination/имя. Удалять только подтверждённо временные проекты. |
+| Project name is rejected | Допустимы ASCII-буквы, цифры, дефис, подчёркивание; начало — буква или цифра. Для корректного импорта выбирайте имя, начинающееся с буквы, не ключевое слово Python. |
+| Имя пакета отличается | Demo-Invest преобразуется в demo_invest: нижний регистр и замена дефиса на подчёркивание. |
+| Нужны только файлы | Используйте --no-bootstrap. |
+| Не нужен Git | Используйте --no-git. |
+| Сбой venv | Проверьте python --version, права и свободное место. |
+| Сбой pip | Проверьте сеть, официальный закреплённый архив, pip и Python; bootstrap не скрывает код ошибки. |
+| Git не найден | git --version либо --no-git. |
+| Тесты нового проекта падают | Запустите pytest и compileall в его .venv. |
+| Devkit недоступен из PyPI | Bootstrap устанавливает локальный editable devkit из checkout; не записывайте абсолютный путь в исходники нового проекта. |
 
-Сначала повторите `tinvest-devkit doctor` и исправьте первый реальный FAIL.
-
-## gRPC UNAVAILABLE
-
-`grpc.StatusCode.UNAVAILABLE` обычно означает transient network/API problem.
-
-`TInvestReadClient` автоматически выполняет retry.
-
-Текущие defaults:
-
-~~~text
-attempts: 3
-delays: 0.5 s, 1.0 s
-~~~
-
-Если все attempts завершились `UNAVAILABLE`, проверьте network и доступность
-T-Invest API.
-
-## UNAUTHENTICATED
-
-Authentication errors не являются transient и автоматически не повторяются.
-
-Проверьте:
-
-- правильность token;
-- не был ли token revoked;
-- нет ли лишних пробелов;
-- используется ли правильный `.env`.
-
-## Doctor says NOT READY
-
-Это означает наличие blocking failure.
-
-Типичные причины:
-
-- missing token;
-- SDK unavailable;
-- broker connection failed;
-- configured account unavailable;
-- multiple accounts without explicit selection;
-- positions request failed;
-- portfolio request failed;
-- market-data probe failed.
-
-## READY WITH WARNINGS
-
-Это означает, что blocking failures отсутствуют, но есть warning.
-
-Warning следует прочитать, даже если environment уже пригоден для работы.
-
-## READY
-
-`READY` означает, что текущий doctor check прошёл без blocking failures.
-
-Это не гарантирует, что любой будущий API call никогда не завершится ошибкой:
-network и broker service остаются внешними dependencies.
-
-## DeprecationWarning about FIGI
-
-В `t-tech-investments==1.49.3` могут появляться warnings вроде:
-
-~~~text
-DeprecationWarning: GetCandlesRequest.figi is deprecated
-~~~
-
-Важно различать:
-
-~~~text
-SDK class содержит deprecated FIGI field
-!=
-tinvest-devkit использует deprecated FIGI request parameter
-~~~
-
-Devkit market-data methods должны использовать `instrument_id`, когда SDK
-предоставляет его.
-
-Не подавляйте warning до проверки его фактического источника.
-
-## Tests pass but warnings remain
-
-Пример текущего development snapshot:
-
-~~~text
-61 passed, 16 warnings
-~~~
-
-Это означает, что tests прошли, а warnings были зарегистрированы.
-
-Warning сам по себе не равен failing test.
-
-## No module named tinvest_devkit
-
-Проверьте, что package установлен в используемый Python environment:
-
-~~~powershell
-$PY = Join-Path $PWD ".venv\Scripts\python.exe"
-& $PY -m pip install -e .
-& $PY -m tinvest_devkit --help
-~~~
-
-## Console script tinvest-devkit is not found
-
-В Windows executable обычно находится:
-
-~~~text
-.venv\Scripts\tinvest-devkit.exe
-~~~
-
-Если файла нет, переустановите editable package в текущий `.venv`.
-
-## Project already exists
-
-`tinvest-devkit new` не перезаписывает существующий target directory.
-
-Используйте другое имя или destination, либо удалите старый temporary project
-после проверки его содержимого.
-
-## Project name is rejected
-
-Допустимы letters, digits, hyphen и underscore.
-
-Имя должно начинаться с буквы или цифры.
-
-Недопустимые примеры:
-
-~~~text
--project
-_project
-bad name
-project/path
-project!
-~~~
-
-## Generated package name differs from project name
-
-Hyphen преобразуется в underscore для Python package.
-
-Пример:
-
-~~~text
-Demo-Invest
-→
-demo_invest
-~~~
-
-## I only want project files
-
-Используйте:
+Недопустимые примеры имён: -project, _project, bad name, project/path, project!. Ограничение генератора не гарантирует, что любое принятое имя будет допустимым Python-идентификатором.
 
 ~~~powershell
 tinvest-devkit new MyProject --no-bootstrap
-~~~
-
-Будет создан scaffold без `.venv`, package installation и Git initialization.
-
-## I do not want automatic Git initialization
-
-Используйте:
-
-~~~powershell
 tinvest-devkit new MyProject --no-git
-~~~
-
-Environment bootstrap выполнится без `git init`.
-
-## Bootstrap fails while creating venv
-
-Проверьте:
-
-~~~powershell
 python --version
-~~~
-
-Требуется Python 3.11+.
-
-Также проверьте filesystem permissions и свободное место.
-
-## Bootstrap fails during pip install
-
-Проверьте:
-
-- network;
-- доступность закреплённого `Invest-SDK` GitHub archive;
-- pip;
-- Python version.
-
-Bootstrap намеренно не скрывает failure внешней command.
-
-## Bootstrap fails because Git is unavailable
-
-Если Git не нужен, используйте `--no-git`.
-
-Если Git нужен, проверьте:
-
-~~~powershell
 git --version
-~~~
-
-## Generated project tests fail
-
-Перейдите в generated project и используйте его `.venv`:
-
-~~~powershell
-$PY = Join-Path $PWD ".venv\Scripts\python.exe"
+$PY = Join-Path $PWD ".venv/Scripts/python.exe"
 & $PY -m pytest
 & $PY -m compileall -q src tests
 ~~~
 
-## Generated project cannot install tinvest-devkit from PyPI
+## Git и секреты
 
-На текущем development этапе bootstrap устанавливает local devkit editable из
-локального repository.
+Если .env опубликован, немедленно отзовите токен, создайте новый, исключите .env из tracked files, проверьте .gitignore и историю, не используйте старый токен. См. [безопасность](SECURITY.md).
 
-Generated project source при этом не должен хранить machine-specific absolute
-local path.
-
-## .env was accidentally committed
-
-Если token попал в опубликованный Git history:
-
-1. revoke token;
-2. create new token;
-3. remove `.env` from tracked files;
-4. verify `.gitignore`;
-5. inspect Git history;
-6. never reuse exposed token.
-
-## Accidental nested repository
-
-Если внутри devkit случайно появился второй repository, сначала проверьте его:
+При случайном вложенном репозитории сначала проверьте изменения и историю. Удалять только при отсутствии нужной работы. git diff --stat не показывает untracked; используйте git status --short, после staging — git diff --cached --stat.
 
 ~~~powershell
-git -C ".\tinvest-devkit" status
-git -C ".\tinvest-devkit" log -3 --oneline
-~~~
-
-Удалять nested repository можно только после подтверждения, что там нет
-нужных uncommitted changes.
-
-## git diff --stat does not show untracked files
-
-Это normal Git behavior.
-
-Новые файлы смотрите через:
-
-~~~powershell
+git -C "./tinvest-devkit" status
+git -C "./tinvest-devkit" log -3 --oneline
 git status --short
-~~~
-
-После staging они появятся в:
-
-~~~powershell
 git diff --cached --stat
-~~~
-
-## LF will be replaced by CRLF
-
-Repository использует `.gitattributes`.
-
-Проверить policy:
-
-~~~powershell
 git check-attr -a -- README.md
 git ls-files --eol
 ~~~
 
-Основная политика:
+Предупреждение LF/CRLF: .gitattributes задаёт LF для Python/Markdown/TOML/INI и CRLF для PowerShell/CMD/BAT.
 
-~~~text
-Python / Markdown / TOML / INI
-→ LF
+## PowerShell
 
-PowerShell / CMD / BAT
-→ CRLF
-~~~
+При приглашении >> оболочка ожидает продолжения незакрытой строки, кавычек, скобок, блока или here-string. Для отмены нажмите Ctrl+C. Ошибка else is not recognized возможна при отдельной отправке else после завершённого if: отправляйте конструкцию целиком. Для больших Markdown-файлов с вложенными примерами here-string используйте безопасную запись UTF-8 (при передаче Base64 декодируйте перед записью); проверяйте результат.
 
-## PowerShell shows >>
+## Сообщение о проблеме
 
-`>>` означает, что PowerShell ожидает продолжение unfinished expression.
-
-Частые причины:
-
-- незакрытая строка;
-- незакрытая quote;
-- незакрытая parenthesis;
-- незакрытый script block;
-- незакрытый here-string.
-
-Для отмены текущего unfinished input нажмите физически `Ctrl+C`.
-
-## PowerShell says else is not recognized
-
-Это может произойти, если `else` отправлен отдельным input fragment после уже
-завершившегося `if`.
-
-Для пошаговой interactive работы лучше избегать раздельной отправки
-`if`/`else`.
-
-## Safe file generation in interactive PowerShell
-
-Для больших Markdown-файлов в этом проекте предпочтительно не использовать
-PowerShell here-string, если сам документ содержит примеры here-string.
-
-Безопаснее передавать содержимое как Base64 и декодировать его перед записью.
-
-## Before reporting a problem
-
-Перед публикацией issue:
-
-- удалите token;
-- скройте account identifiers;
-- удалите private financial data;
-- приложите точный error;
-- укажите Python version;
-- укажите SDK version;
-- укажите devkit commit.
-
-Полезные команды:
+Удалите токены, ID и частные финансовые сведения. Укажите точную очищенную ошибку, Python, SDK и commit devkit:
 
 ~~~powershell
 python --version
+python -m pip show t-tech-investments
 git rev-parse --short HEAD
 git status
 ~~~
 
+[Содержание](INDEX.md)

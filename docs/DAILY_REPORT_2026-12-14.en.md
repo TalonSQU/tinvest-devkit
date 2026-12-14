@@ -1,0 +1,156 @@
+# Daily report — 14 December 2026
+
+[Русский — оригинал](DAILY_REPORT_2026-12-14.md) | [English](DAILY_REPORT_2026-12-14.en.md)
+
+Project: tinvest-devkit, version 0.1.1. Day boundary: UTC+03:00. Scope: accessible GitHub session; local Windows sessions unavailable. Initial main: 61ceddfcadca58aa9cd246694efac42b4b000ee7. Infrastructure merge snapshot: dba3db27abb5983edfce63bb0a081de417a48d15. The subsequent documentation commit does not change the version.
+
+## D01. Summary
+P1 PARTIAL: remote audit in the accessible scope. P2/P3 COMPLETE for TDK-CI-01: CodeQL synchronized, PR/main checks passed, conflicting updates closed. P4 PARTIAL: branch deletion and local cleanup unavailable. Live broker readiness not claimed.
+
+## D02. Timeline
+Inspected main, manifests, client, mapper, config, doctor, docs and CI. Logs dated 2026-11-30 established the cause of #11/#12 failures. Created edc21c3 (Update CodeQL actions together) and feac67b (Group CodeQL dependency updates). PR #13 opened 2026-12-14 05:46:30 UTC, passed checks and merged. After main checks, closed #11 and #12 as superseded, with comments.
+
+## D03. Plan and criteria
+| Step | Result | Status |
+|---|---|---|
+| CI-01 | Diagnosed two failures | DONE |
+| CI-02 | Identical CodeQL action SHAs | DONE |
+| CI-03 | Dependabot grouping | DONE |
+| CI-04 | Diff, authorship, CI and CodeQL | DONE |
+| CI-05 | #13 merged, main PASS, #11/12 closed | DONE |
+| CLOSE-01 | Remote inventory | DONE |
+| CLOSE-02 | Branches and local artifacts | BLOCKED |
+| CLOSE-03 | Report and snapshot | REVIEW until documentation integration |
+
+## D04. Functionality
+Official SDK read-only facade, own models, Decimal, configuration, doctor, scaffold and bootstrap. Source confirms account scope, UID lookup, ambiguous ticker rejection, finite cursor pagination and UNAVAILABLE retry. Only CI was changed; no new functions or writes.
+
+## D05. Architecture
+Preserved config/client/mapper/models/doctor/scaffold/bootstrap separation. 100 pages × 1000 operations = theoretical maximum 100,000 elements if the server respects the limit. Repeated cursor raises an error. Three attempts with 0.5 + 1.0 = 1.5 s delay, excluding RPC time. No grounds for rewriting architecture.
+
+## D06. Research
+CodeQL logs #11 (46511441468) and #12 (46511456003) showed mixed 4.39.1/4.39.5 versions. Rerunning would not solve the cause. Used [Dependabot docs](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference): groups/patterns. [CodeQL changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md) and exact v4.39.6 tag confirmed release 2026-12-09, SHA 819595899d1cfe1cc8699600736abce75d59edb3. Newer than proposed 4.39.5. [Upstream SDK](https://github.com/Invest-SDK/invest-python) contains 1.51.0 artifact; compatibility not confirmed, SDK retained. Future references: [SDK](https://developer.tbank.ru/invest/release/new_sdk_repo), [deadlines](https://developer.tbank.ru/invest/intro/developer/deadlines), [limits](https://developer.tbank.ru/invest/intro/intro/limits).
+
+## D07. Tests
+| Snapshot | CI | CodeQL |
+|---|---|---|
+| main 61ceddf | 41541475722 success | 41541475789 success |
+| PR #11 | 46511441359 success | 46511441468 failure |
+| PR #12 | 46511455697 success | 46511456003 failure |
+| PR #13 feac67b | 49221956389 success | 49221956325 success |
+| main dba3db2 | 49222132456 success | 49222132574 success |
+
+#13 Windows/Linux: 79 passed, 16 warnings each; compileall, pip check, build wheel and inspection PASS. Jobs 151425388486 and 151425389031. Main after merge — both workflows successful. Live broker, sandbox, load/soak and current bootstrap NOT_RUN. Historical RELEASE_0_1_1 is not fresh live acceptance. TLS and required checks retained.
+
+## D08. Metrics
+| Metric | Before | After | Δ |
+|---|---:|---:|---:|
+| Windows pytest, s | 1.59 | 1.00 | -37.1% |
+| Linux pytest, s | 0.78 | 0.46 | -41.0% |
+| Windows job log interval, s | 55.30 | 53.74 | -2.8% |
+| Linux job log interval, s | 21.46 | 15.65 | -27.1% |
+| Tests per platform | 79 | 79 | 0 |
+| Warnings | 16 | 16 | 0 |
+| Wheel files | 15 | 15 | 0 |
+
+Formula (after − before) / before × 100%. Intervals use first/last job log timestamps. Initial jobs 125606445421 and 125606445722; later jobs in D07. One run each with different runner conditions and transitive dependencies: not proof of product speedup. CPU/GPU/RAM/VRAM, P95/P99, throughput, live RPC and wheel bytes NOT_RUN. Static finding: resolve_instrument nested scan per UID is O(u×n), worst-case O(n²); one-pass variant potentially O(n), requiring benchmark and tests.
+
+## D09. Diagnostics
+Doctor name/status/detail checks but no full correlation IDs or latency metrics. str(error) and Settings token repr are potential disclosure risks, not confirmed incidents. Synthetic secret negative tests needed. CI logs established the root cause.
+
+## D10. Stack
+| Component | Before → after | Note |
+|---|---|---|
+| Python | 3.11 → 3.11 | Windows/Linux CI |
+| t-tech-investments | 1.49.3 → 1.49.3 | pinned commit + SHA-256 |
+| pytest | 9.2.0 → 9.2.0 | dev |
+| grpcio | 1.85.1 → 1.86.0 | CI dependency resolution |
+| grpcio-tools | 1.81.1 → 1.81.2 | transitive |
+| protobuf | 6.33.6 → 6.33.6 | CI |
+| sentry-sdk | 2.73.0 → 2.78.0 | transitive |
+| certifi | 2026.10.23 → 2026.11.20 | transitive |
+| setuptools | >=77 | Windows CI 84.2.1 |
+| checkout / setup-python | 7.0.1 / 7.1.0 | pinned SHA |
+| CodeQL | 4.39.1 → 4.39.6 | both steps, PASS |
+| Dependabot | weekly → weekly + group | configuration |
+
+Transitive versions from logs, not manual upgrades. Full EOL/CVE inventory not completed. SDK registry is described upstream; previous TLS issue needs safe verification before channel change.
+
+## D11. Environment
+Local Windows, PATH, disks, services, other projects and shared caches unavailable. Cloud git ls-remote DNS resolution failed; GitHub connector used. No PC installations.
+
+## D12. Security
+Read-only contract retained; secrets not requested. SDK and Actions pinned; permissions restricted. CodeQL success does not prove absence of all vulnerabilities. SCA/secret scan and real token permissions NOT_RUN.
+
+## D13. Design
+Library and CLI, not GUI. Philips/GUI, presentation, dark/light not applicable to CI goal. Real CLI UX not checked separately.
+
+## D14. Git and versions
+Version 0.1.1 unchanged. edc21c3 and feac67b author/committer TalonSQU; dba3db2 author TalonSQU, committer web-flow. Messages checked against diffs. Historical Merge pull request #4 / chore(deps-dev) less natural; history not rewritten. No new releases/tags. Historical Protect main rules in RELEASE_0_1_1; separate fresh ruleset export unavailable at that time, merge without bypass.
+
+## D15. Cleanliness
+Before: 0 open issues, 2 PRs, 8 remote branches including main. After infrastructure merge: 0 issues, 0 PRs, 9 remote branches including working branch. Next branch page empty. GitHub size 165 KiB before/after — metadata, not physical disk.
+Five branches had zero unique commits relative to initial main: codex/release-0-1-1-docs (0 ahead/9 behind), codex/release-0.1.1-docs (0/11), codex/tinvest-devkit-0.1.1 (0/13), dependabot/github_actions/actions/checkout-7.0.1 (0/7), dependabot/github_actions/actions/setup-python-7.1.0 (0/4). #11/#12 branches each changed one version, functionally superseded by #13. codex/codeql-version-sync retained until documentation acceptance. main KEEP; others REVIEW pending fresh refs, protection, local worktrees, processes and user changes. Connector lacks delete-ref.
+
+## D16. Skills
+Read Project Audit, Repository Workflow and Project Cleanup from TESSERA v0.1.1; applied source comparison, exact SHA, CI and branch classification manually. No local skill scripts, installation or autoactivation.
+
+## D17. Cleanup
+Closed two superseded PRs, merged and closed one new PR. Branches classified, not deleted. Local sizes and physical savings unknown. No destructive reset/clean/prune/force push. History, source and evidence preserved.
+
+## D18. Resources
+No GUI, local processes, containers, test servers or broker requests started. GitHub CI completed; no unrelated jobs canceled. User processes and monitor untouched.
+
+## D19. Backlog
+| Priority | Finding | Next action |
+|---|---|---|
+| P1 | SDK 1.49.3 vs 1.51.0 | Exact SDK diff, isolated regression, bootstrap, real read-only smoke |
+| P1 | Settings token repr and doctor str(error) | Negative tests, sanitization |
+| P1 | No explicitly enforced RPC deadline | SDK/interceptor, bounded timeout, failure tests |
+| P1 | No live multi-account acceptance | Read-only token, exact ID and response validation |
+| P2 | O(n²) worst-case resolve_instrument | One-pass variant and benchmark |
+| P2 | New SDK client each call | Measure cold/warm latency, channel reuse, lifecycle, limits |
+| P2 | No runtime latency/throughput/SCA baseline | Reproducible metrics |
+| P2 | Old owner Sashido01, DEVELOPMENT 61 vs 79 tests | Align docs |
+| P2 | AGENTS.md and CHECKPOINT.md not found at inspected paths | Inventory existing docs |
+| P3 | CI only 3.11 while requires-python >=3.11 | Check current Python versions and SDK |
+
+Not implemented to avoid expanding the CI goal.
+
+## D20. Blockers
+Local environment/data/other sessions unavailable; connector cannot delete refs. First merge call rejected by validation due to parameter name; corrected without changing state before valid request.
+
+## D21. AI efficiency
+One active line, one accepted infrastructure task, two commits, one product PR and two superseded PRs closed. No unjustified CI reruns. AI token count, Codex limit and compute time unknown. Existing Actions and Dependabot reused.
+
+## D22. Readiness
+TDK-CI-01 COMPLETE: same SHA, group, exact PR PASS, merge, main PASS, old PRs closed. Next actual grouped PR not yet observed. P1/P4 PARTIAL. No arbitrary product readiness percentage.
+
+## D23. Next session / checkpoint
+TalonSQU/tinvest-devkit, version 0.1.1, infrastructure HEAD dba3db2; verify documentation HEAD separately. TDK-CI-01 complete, no new goal activated. First remaining action: finish CLOSE — verify local/remote Git, worktrees, processes, measure before/after safe cleanup, remove only accepted and unused refs. After a separate start, proposed goal: official SDK compatibility and read-only safety, starting with baseline and exact SDK diff.
+
+## D24. Limitations
+Not all source code read at that point. No local access, complete dependency/CVE audit, E2E or physical size. This report records a snapshot before its documentation commit; verify integration separately without a self-updating HEAD loop.
+
+## R01–R35 coverage
+| R | Assessment | Reason |
+|---|---|---|
+| 01–02 | PARTIAL | Product/scope/goal known, local facts unavailable |
+| 03–04 | PARTIAL | README/docs read; AGENTS/CHECKPOINT not found at root paths |
+| 05–06 | PASS for CI goal | Goal and sequence recorded |
+| 07–08 | PASS within scope | Deterministic comparison and three TESSERA procedures manually applied |
+| 09 | NOT_APPLICABLE | Existing project |
+| 10 | PARTIAL | Architecture and selected source files |
+| 11–13 | PARTIAL | Manifests, CI versions, upstream; no complete local audit |
+| 14–16 | PARTIAL | Read-only, CodeQL, doctor; not all checks |
+| 17–20 | PARTIAL | CI metrics, no runtime baseline |
+| 21–22 | PASS for failure | Official sources, two logs, root cause fixed |
+| 23 | PARTIAL | One line, AI usage unavailable |
+| 24–27 | PARTIAL | Remote SHA/author/CI/PR, local Git and branch deletion unavailable |
+| 28 | PARTIAL | Docs and backlog within scope |
+| 29–31 | NOT_APPLICABLE to CI | Not GUI work |
+| 32–33 | PARTIAL | CI completed, remote inventory, no local cleanup |
+| 34 | PASS for report | Facts, constraints and metrics |
+| 35 | PARTIAL | Four procedures read, global instructions unchanged |
+
+Statuses refer to the inspected scope, not product certification.

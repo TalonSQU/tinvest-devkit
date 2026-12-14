@@ -1,619 +1,77 @@
-# Architecture
+# Архитектура
 
-## Purpose
+[Русский — оригинал](ARCHITECTURE.md) | [English](ARCHITECTURE.en.md)
 
-`tinvest-devkit` — reusable read-only infrastructure layer между Python
-application и официальным T-Invest SDK.
+## Назначение и границы
 
-Основная архитектурная цель:
-
-~~~text
-не допускать прямой зависимости application code
-от SDK-specific response structures
-~~~
-
-Devkit должен предоставлять:
-
-- стабильные application-owned models;
-- read-only API facade;
-- mapping SDK → own models;
-- configuration loading;
-- environment diagnostics;
-- project scaffolding;
-- automatic bootstrap.
-
-## Main boundary
-
-Основной runtime flow:
+tinvest-devkit — слой интеграции между Python-приложением и официальным SDK Т-Инвестиций. Он изолирует прикладной код от структур SDK, предоставляет собственные неизменяемые модели, преобразование данных, настройку, диагностику и создание проекта. Стратегии, учёт, налоги, P&L, хранилища, боты и интерфейсы остаются в потребляющем приложении.
 
 ~~~text
-Application
-    |
-    v
-TInvestReadClient
-    |
-    v
-t-tech-investments SDK
-    |
-    v
-T-Invest API
+Application → TInvestReadClient → t-tech-investments SDK → T-Invest API
+T-Invest API → SDK response → mapper.py → models.py → Application
 ~~~
 
-Ответы возвращаются через отдельный mapping layer:
+## Модули
+
+| Модуль | Ответственность |
+|---|---|
+| config.py | Чтение .env, TINVEST_TOKEN и необязательного TINVEST_ACCOUNT_ID, проверка настроек, Settings; без сети. Переменные окружения имеют приоритет. |
+| models.py | Собственные frozen dataclass: Account, Trade, Operation, LastPrice, Instrument, SecurityPosition, MoneyPosition, PositionsSnapshot, PortfolioPosition, PortfolioSnapshot, HistoricCandle. |
+| mapper.py | Преобразование SDK в модели: Quotation, MoneyValue, операции, цены, инструменты, позиции, портфель, свечи; без правил учёта. |
+| client.py | Чтение счетов, операций, рынка, позиций, портфеля; разрешение ID, пагинация и ограниченные повторы. |
+| doctor.py | Проверка готовности окружения и брокерского API. |
+| scaffold.py | Детерминированное создание файлов нового проекта без сети и установки. |
+| bootstrap.py | Построение и последовательное исполнение команд подготовки проекта. |
+| __main__.py | Тонкая CLI-оркестрация doctor и new. |
+
+## Точность финансовых данных
 
 ~~~text
-T-Invest API
-    |
-    v
-SDK response objects
-    |
-    v
-mapper.py
-    |
-    v
-models.py
-    |
-    v
-Application
+units + nano / 1_000_000_000 → Decimal
 ~~~
 
-Application не должна использовать raw SDK responses как свою domain model.
+Не используйте float как промежуточный тип. Модели принадлежат devkit, а не SDK; прикладной код не должен зависеть от сырых ответов.
 
-Account-scoped operations can be narrowed with `TInvestReadClient.for_account`.
-That factory explicitly reads `GetAccounts`, requires one exact broker-ID match,
-and returns `AccountReadScope`, which does not accept a replacement account ID
-on its read methods. The scope is a convenience and fail-closed routing aid; the
-broker token remains the actual authorization boundary.
+## Read-only клиент и счета
 
-Operation cursor paging has a finite page budget and rejects repeated cursors.
-Callers receive either a complete result within the configured budget or an
-exception, never an apparently complete partial list.
+Публичный фасад намеренно не содержит выставления, отмены заявок, стоп-заявок или изменения счета. Это постоянная архитектурная граница. Любой будущий слой исполнения должен быть отдельным и иметь собственную модель безопасности.
 
-## Package structure
+TInvestReadClient.for_account получает GetAccounts, требует ровно одно совпадение ID и возвращает AccountReadScope без аргумента для подмены ID. Снимки позиций и портфеля проверяются на совпадение выбранного ID. Счёт не кэшируется и не сохраняется. Область чтения — средство маршрутизации, не замена прав токена.
 
-Основные модули:
+## Инструменты и рынок
 
-~~~text
-tinvest_devkit/
-|
-+-- __main__.py
-+-- bootstrap.py
-+-- client.py
-+-- config.py
-+-- doctor.py
-+-- mapper.py
-+-- models.py
-+-- scaffold.py
-~~~
+GetInstrumentBy использует UID и проверяет его в ответе. Поиск тикера фильтрует точные совпадения без учёта регистра; при нескольких UID требуется class_code, конфликт метаданных одного UID — ошибка. Лот, валюта и минимальный шаг цены являются метаданными, а не торговым решением. LastPrice и HistoricCandle используют instrument_id вместо устаревшего FIGI; сохраняются время, объёмы и признак полноты свечи.
 
-## config.py
+## Повторы и операции
 
-Responsibilities:
+Автоматически повторяется только UNAVAILABLE: по умолчанию три попытки и задержки 0,5/1,0 с. UNAUTHENTICATED, лимиты и другие ошибки не повторяются без отдельной политики. RPC-дедлайны пока явно не гарантированы.
 
-- загрузка `.env`;
-- чтение `TINVEST_TOKEN`;
-- чтение optional `TINVEST_ACCOUNT_ID`;
-- validation required settings;
-- создание immutable `Settings`.
+GetOperationsByCursor читает исполненные операции страницами до has_next=false. По умолчанию max_pages=100, limit=1000. Повторный или отсутствующий следующий курсор при has_next, превышение лимита — OperationPaginationError. Выдача частичного списка как полного запрещена.
 
-Configuration layer не выполняет API requests.
+## Позиции и портфель
 
-Принцип:
+get_positions возвращает PositionsSnapshot: ID счёта, денежные позиции, заблокированные деньги, бумаги и признак загрузки лимитов. get_security_positions — удобный список только бумаг. get_portfolio возвращает собственный снимок портфеля с агрегатами и позициями брокера; это не расчёт налогообложения, FIFO или пользовательской доходности.
 
-~~~text
-configuration
-!=
-network access
-~~~
+## Диагностика
 
-## models.py
+Doctor проверяет Python, SDK, .env, настройки, соединение, счета, выбранный счёт, позиции, портфель и рыночные данные. При любом FAIL — NOT READY (1); без FAIL, но с WARN — READY WITH WARNINGS (0); без обоих — READY (0). Единственный счёт без явного ID допускается только для диагностики с предупреждением. Несколько счетов требуют выбора. Ошибки локализуются в соответствующем слое, а не скрываются успешным статусом.
 
-`models.py` содержит application-owned representations.
+## Генерация проекта
 
-На текущем этапе представлены модели:
+Scaffold создаёт .env.example, .gitignore, .gitattributes, pyproject.toml, pytest.ini, README, документ архитектуры, src-пакет, стартовый main и тесты. Он отказывается перезаписывать существующий каталог и не создаёт реальный .env, не копирует токены, не устанавливает пакеты и не обращается к брокеру.
 
-- `Account`;
-- `Trade`;
-- `Operation`;
-- `LastPrice`;
-- `SecurityPosition`;
-- `MoneyPosition`;
-- `PositionsSnapshot`;
-- `PortfolioPosition`;
-- `PortfolioSnapshot`;
-- `HistoricCandle`;
-- `Instrument`.
+Bootstrap получает исходный checkout devkit и новый проект. Команды представлены BootstrapCommand и выполняются runner последовательно: venv → обновление pip → зависимости SDK → локальный editable devkit → pytest → editable новый проект → необязательные git init и git branch -M main → pytest → compileall. Абсолютный путь devkit нужен только при bootstrap и не записывается в исходники нового проекта. Fake runner позволяет проверять план без исполнения команд. CLI new по умолчанию выполняет оба этапа; --no-bootstrap оставляет только файлы, --no-git исключает Git.
 
-Эти структуры принадлежат devkit, а не SDK.
+## Приёмка и ошибки
 
-Это позволяет:
+Unit-тесты используют fake SDK/services, fake runner, tmp_path и monkeypatch; не требуют токена, реального счета, сети или установки окружения. Отдельно проверяйте doctor с реальным read-only токеном и реальный bootstrap во временном каталоге; после проверки удаляйте только подтверждённо временный проект.
 
-- изолировать applications от изменений SDK;
-- тестировать код без protobuf objects;
-- контролировать финансовые типы;
-- использовать `Decimal`;
-- сохранять стабильный internal contract.
+Границы ошибок: отсутствующий токен — config/doctor; неверный счёт — client/doctor; несовместимая структура SDK — mapper; существующий каталог — scaffold; сбой pip/Git/venv — bootstrap.
 
-## mapper.py
+## Безопасность и сопровождение
 
-Mapper отвечает за преобразование SDK representations в собственные модели.
+Только чтение, секреты не генерируются и не копируются; настоящий .env исключён из Git. Перед публикацией логов удаляйте токены, идентификаторы и частные данные. Политика .gitattributes: Python/Markdown/конфигурация — LF, PowerShell/CMD/BAT — CRLF, изображения и базы — binary.
 
-Основные задачи:
+Дальнейшее развитие: покрытие read-only API, стабильность моделей, совместимость SDK, детерминированные тесты, надёжность bootstrap, диагностика и документация. Не добавляйте UI и прикладную бухгалтерию без отдельной цели.
 
-- `Quotation` → `Decimal`;
-- `MoneyValue` → `Decimal`;
-- SDK LastPrice → `LastPrice`;
-- SDK operation → `Operation`;
-- SDK positions → own positions models;
-- SDK portfolio → own portfolio models;
-- SDK historic candle → `HistoricCandle`.
-
-Instrument lookup prefers canonical UID. Ticker search is a discovery aid only:
-the exact ticker is matched case-insensitively, and more than one UID requires
-the caller to provide `class_code`. Lot, currency and minimum price increment
-remain metadata; this library does not decide whether a trade is appropriate.
-
-Mapper не должен содержать application-specific accounting rules.
-
-Принцип:
-
-~~~text
-SDK structure
-→ own reusable structure
-~~~
-
-а не:
-
-~~~text
-SDK structure
-→ portfolio accounting
-~~~
-
-## Decimal boundary
-
-Финансовые значения должны преобразовываться напрямую:
-
-~~~text
-units + nano
-→ Decimal
-~~~
-
-Использование `float` как промежуточного финансового представления
-не допускается.
-
-## client.py
-
-`TInvestReadClient` — основной public broker facade.
-
-Текущие read operations:
-
-- `get_accounts`;
-- `get_all_operations`;
-- `get_last_prices`;
-- `get_historical_candles`;
-- `get_positions`;
-- `get_portfolio`;
-- `get_security_positions`.
-
-Client также содержит:
-
-- account ID resolution;
-- cursor pagination;
-- transient API retry;
-- application-owned mapping.
-
-## Read-only contract
-
-Client намеренно не содержит:
-
-- order placement;
-- order cancellation;
-- stop order creation;
-- account modification;
-- другие broker writes.
-
-Read-only поведение является архитектурным ограничением, а не временным
-отсутствием функций.
-
-Если в будущем потребуется write-support, он должен быть выделен отдельно,
-а не добавлен незаметно в `TInvestReadClient`.
-
-## Retry layer
-
-Network retry относится к reusable infrastructure.
-
-Текущая логика повторяет transient gRPC `UNAVAILABLE`.
-
-Non-transient errors не должны автоматически повторяться без явного правила.
-
-Пример:
-
-~~~text
-UNAVAILABLE
-→ retry
-
-UNAUTHENTICATED
-→ fail immediately
-~~~
-
-## Operation history
-
-История операций загружается через cursor pagination.
-
-Flow:
-
-~~~text
-GetOperationsByCursor
-    |
-    v
-page 1
-    |
-    v
-next_cursor
-    |
-    v
-page N
-    |
-    v
-has_next = false
-~~~
-
-Client возвращает application-owned `Operation`.
-
-## Market data
-
-Current market-data layer включает:
-
-- last prices;
-- historical candles.
-
-Для актуальных requests должен использоваться `instrument_id`,
-когда SDK предоставляет такую возможность.
-
-Deprecated FIGI request fields не должны использоваться только потому,
-что они всё ещё присутствуют в SDK classes.
-
-## Positions
-
-Есть два уровня API:
-
-~~~text
-get_positions()
-→ complete PositionsSnapshot
-
-get_security_positions()
-→ convenience list of securities only
-~~~
-
-`PositionsSnapshot` включает как минимум:
-
-- account ID;
-- money positions;
-- blocked money positions;
-- securities;
-- loading status.
-
-## Portfolio
-
-`get_portfolio()` возвращает application-owned `PortfolioSnapshot`.
-
-Broker portfolio snapshot является broker fact.
-
-Devkit не превращает его автоматически в user-specific accounting model.
-
-Например следующие вещи не являются задачей reusable client layer:
-
-- realized P&L rules;
-- FIFO / weighted-average accounting policy;
-- taxation;
-- investment performance metrics.
-
-## doctor.py
-
-Doctor является operational diagnostics layer.
-
-Цель:
-
-~~~text
-до запуска application
-проверить готовность T-Invest environment
-~~~
-
-Doctor проверяет:
-
-- Python;
-- SDK;
-- `.env`;
-- configuration;
-- API connectivity;
-- accounts;
-- selected account;
-- positions;
-- portfolio;
-- market data.
-
-Doctor не является частью обычной business logic application.
-
-## Doctor result states
-
-Логическая модель:
-
-~~~text
-FAIL exists
-→ NOT READY
-
-no FAIL + WARN exists
-→ READY WITH WARNINGS
-
-no FAIL + no WARN
-→ READY
-~~~
-
-При нескольких доступных accounts отсутствие выбранного account ID является
-blocking condition.
-
-При одном account он может использоваться только для diagnostic probe с
-warning.
-
-## scaffold.py
-
-Scaffold отвечает только за filesystem generation нового проекта.
-
-Он создаёт:
-
-- `.env.example`;
-- `.gitignore`;
-- `.gitattributes`;
-- `pyproject.toml`;
-- `pytest.ini`;
-- README;
-- architecture document;
-- `src` package;
-- starter `main.py`;
-- starter tests.
-
-Scaffold не должен:
-
-- создавать настоящий `.env`;
-- копировать credentials;
-- устанавливать packages;
-- выполнять broker API calls.
-
-## scaffold / bootstrap separation
-
-Архитектурно это разные этапы:
-
-~~~text
-scaffold
-→ files
-
-bootstrap
-→ environment
-~~~
-
-Это разделение важно для unit testing.
-
-Scaffold можно тестировать полностью через temporary directory без network,
-pip и Git.
-
-## bootstrap.py
-
-Bootstrap отвечает за подготовку generated project.
-
-Текущая последовательность:
-
-~~~text
-create .venv
-→ upgrade pip
-→ install SDK dependencies
-→ install local tinvest-devkit editable
-→ install pytest
-→ install generated project editable
-→ optional git init
-→ pytest
-→ compileall
-~~~
-
-Absolute local path к devkit используется только во время bootstrap.
-
-Он не должен сохраняться как machine-specific project configuration.
-
-## Bootstrap command model
-
-Bootstrap сначала строит последовательность commands, затем выполняет её
-через runner.
-
-Это позволяет unit tests проверять execution plan без реального запуска:
-
-- `venv`;
-- `pip`;
-- Git;
-- pytest.
-
-## __main__.py
-
-CLI layer должен оставаться тонким.
-
-Он связывает reusable services:
-
-~~~text
-CLI
-|
-+-- doctor
-|
-+-- new
-      |
-      +-- scaffold
-      |
-      +-- bootstrap
-~~~
-
-CLI не должен содержать собственную broker accounting logic.
-
-## new command
-
-Default behavior:
-
-~~~text
-tinvest-devkit new ProjectName
-~~~
-
-выполняет:
-
-~~~text
-scaffold
-+
-bootstrap
-~~~
-
-Дополнительные режимы:
-
-~~~text
---no-bootstrap
-→ scaffold only
-
---no-git
-→ bootstrap without Git initialization
-~~~
-
-## Generated application boundary
-
-Generated application использует devkit как reusable integration dependency.
-
-В application должны оставаться:
-
-- domain models конкретного проекта;
-- persistence;
-- P&L rules;
-- analytics;
-- strategies;
-- UI;
-- web services;
-- bots;
-- project-specific business logic.
-
-## What should not migrate into devkit
-
-Не следует переносить в devkit только потому, что код уже однажды понадобился:
-
-- SQLite schema конкретного проекта;
-- portfolio accounting одного приложения;
-- dashboard logic;
-- user-specific reports;
-- investment strategy;
-- tax assumptions;
-- project-specific frontend.
-
-Критерий переноса:
-
-~~~text
-reusable across independent T-Invest projects
-~~~
-
-## Testing architecture
-
-Unit tests используют:
-
-- fake SDK clients;
-- fake SDK services;
-- fake command runners;
-- `tmp_path`;
-- monkeypatch.
-
-Это позволяет normal regression suite работать без:
-
-- T-Invest token;
-- реального broker account;
-- реального network;
-- постоянного создания virtual environments.
-
-## Live verification
-
-Реальные integration checks отделены от unit regression.
-
-Используются два smoke-level сценария:
-
-~~~text
-doctor
-→ real broker connectivity
-
-temporary generated project
-→ real bootstrap verification
-~~~
-
-После smoke test временный проект должен удаляться.
-
-## Failure boundaries
-
-Ошибки должны возникать максимально близко к своему слою.
-
-Примеры:
-
-~~~text
-missing token
-→ config / doctor
-
-invalid account
-→ client / doctor
-
-SDK mapping mismatch
-→ mapper
-
-existing target directory
-→ scaffold
-
-pip / Git / venv failure
-→ bootstrap
-~~~
-
-Нельзя скрывать такие ошибки общим successful status.
-
-## Security architecture
-
-Главные правила:
-
-~~~text
-read-only broker client
-
-credentials never generated
-
-credentials never copied
-
-real .env never committed
-~~~
-
-Doctor может читать real credentials, но не должен их выводить.
-
-## Line endings
-
-Repository line endings определяются `.gitattributes`.
-
-Основная политика:
-
-~~~text
-Python / Markdown / config
-→ LF
-
-PowerShell / CMD / BAT
-→ CRLF
-
-databases / images
-→ binary
-~~~
-
-Это снижает platform-specific diff noise.
-
-## Current architectural direction
-
-Следующие улучшения reusable layer должны ориентироваться прежде всего на:
-
-- более полное reusable read-only API coverage;
-- stable models;
-- SDK compatibility;
-- deterministic tests;
-- project bootstrap reliability;
-- diagnostics;
-- developer documentation.
-
-Расширение UI или application-specific accounting не является задачей
-`tinvest-devkit`.
+[Содержание](INDEX.md) | [Безопасность](SECURITY.md) | [Разработка](DEVELOPMENT.md)
