@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.23 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.24 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -15,7 +15,8 @@ Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published 
 | TDK-SDK-PROVENANCE | P1 | BLOCKED: SDK provenance | #36 detector merged, local exit 2 SOURCE_CONTENT_MISMATCH; upstream explanation and attestation required |
 | TDK-SDK-PLAN | P1 | BLOCKED: dependency security | #35, Pillow 12.3.0, fix 13.0.0 outside SDK constraints; new SCA gate in REVIEW |
 | TDK-SCA-LOCK | P2 | DONE: SCA toolchain pinning | #38 merged, main 0.1.22 5/5 PASS; SDK/devkit SCA PARTIAL |
-| TDK-SDK-METADATA | P1 | REVIEW: dependency contract comparison | #39 5/5 PASS previous HEAD, exact archive run exit 2, 20 contexts; fresh HEAD separately |
+| TDK-SDK-METADATA | P1 | DONE: dependency contract comparison | #39 merged, main 0.1.23 5/5 PASS, exact archive run exit 2, 20 contexts |
+| TDK-POETRY-REPRO | P1 | REVIEW: optional drift mechanism | #40 Windows/Linux 2/2 reproduced, fresh HEAD separately; not publisher attestation |
 | TDK-RPC-01 | P1 | REVIEW: deadlines and failures | Unary RPC deadline, gRPC retries disabled; loopback tests; real RPC metrics separately |
 | TDK-ACCT-01 | P1 | BLOCKED: live multi-account acceptance | Authorized read-only token and response verification |
 | TDK-BOOT-01 | P2 | DONE: bootstrap reliability | PR #23; 140 tests per OS, fresh bootstrap and main CI/CodeQL PASS |
@@ -26,7 +27,7 @@ Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published 
 | TDK-STACK-01 | P2 | PARTIAL: stack and SCA | PR #29/main PASS, 188 tests × 8, 24/26 Linux and 25/27 Windows without known findings; source-only unverified |
 | TDK-LOCK-01 | P2 | DONE: fixed CI versions | PR #30/main PASS, 202 tests × 8, complete target inventory and ledger; build separate |
 | TDK-HASH-01 | P2 | DONE: pre-pinned target wheel SHA-256 | PR #31 PASS, 211 tests × 8, 196 entries; build-only/SCA and byte-reproducible build separate |
-| TDK-BUILD-01 | P2 | PARTIAL: repeatable build | PR #33/main PASS; two identical wheels per package on each OS, cross-platform hashes differ; independent machine and ordinary build lock separate |
+| TDK-BUILD-01 | P2 | PARTIAL: repeatable build | PR #33/main PASS; two identical wheels per package on each OS, cross-platform hashes differ; independent machine separate; #41 pinned wheelhouse REVIEW |
 | TDK-CLOSE-01 | P2 | BLOCKED: local cleanup | Local Git, worktrees, processes, before/after metrics; remove only confirmed unnecessary files |
 
 Candidate static audit: `python -m tools.audit_sdk_wheel <wheel> --version 1.55.1 --sha256 <digest>` checks the external pin and RECORD without extraction/import; it is not provenance attestation or security approval. The real wheel and source were checked using the exact tools in owner local acceptance. Comparison: `python -m tools.compare_sdk_source` (see --help); not build attestation.

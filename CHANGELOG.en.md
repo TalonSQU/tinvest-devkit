@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.24 — candidate
+
+- Added reproducible Poetry-core 1.9.0/2.1.0 optional dependency experiment on a synthetic fixture without SDK. Mechanism reproduced on Windows/Linux; provenance and SDK upgrade remain BLOCKED.
+
 ## 0.1.23 — candidate
 
 - Added bounded static comparison of legacy Poetry and wheel dependency contracts: Python markers, extras, normalized specifiers, SHA-256 and rejection of unsupported forms. SDK 1.55.1 remains BLOCKED.
