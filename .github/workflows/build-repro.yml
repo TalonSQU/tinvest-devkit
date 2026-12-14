@@ -1,0 +1,40 @@
+name: Build reproducibility
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-repro-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repeat-build:
+    name: Repeat wheel builds (${{ matrix.os }}, Python 3.11)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Hash-pin isolated builder and repeat builds
+        shell: bash
+        run: |
+          python -m venv "${RUNNER_TEMP}/tdk-builder"
+          if [ "$RUNNER_OS" = Windows ]; then py="${RUNNER_TEMP}/tdk-builder/Scripts/python.exe"; else py="${RUNNER_TEMP}/tdk-builder/bin/python"; fi
+          "$py" -m pip --isolated install --index-url https://pypi.org/simple --no-cache-dir --force-reinstall --only-binary=:all: --require-hashes --no-deps -r locks/build-tools.txt
+          "$py" -m pip check
+          "$py" tools/reproduce_wheel.py
