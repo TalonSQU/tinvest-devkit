@@ -36,10 +36,12 @@ jobs:
         run: |
           python -m venv "${RUNNER_TEMP}/tdk-stack"
           if [ "$RUNNER_OS" = Windows ]; then py="${RUNNER_TEMP}/tdk-stack/Scripts/python.exe"; else py="${RUNNER_TEMP}/tdk-stack/bin/python"; fi
-          "$py" -m pip install --no-cache-dir --force-reinstall --no-deps --report "${RUNNER_TEMP}/tdk-tooling.json" -c constraints-ci.txt pip setuptools
-          "$py" -m pip install --no-cache-dir --only-binary=:all: --build-constraint constraints-build.txt --report "${RUNNER_TEMP}/tdk-deps.json" -c constraints-ci.txt -r requirements.txt -r requirements-dev.txt
+          lock="locks/${{ matrix.os }}-py${{ matrix.python }}.txt"
+          lock="${lock/-latest/}"
+          "$py" -m pip install --no-cache-dir --force-reinstall --only-binary=:all: --require-hashes --no-deps --report "${RUNNER_TEMP}/tdk-wheels.json" -r "$lock"
+          "$py" -m pip install --no-cache-dir --no-deps --require-hashes --build-constraint constraints-build.txt --report "${RUNNER_TEMP}/tdk-sdk.json" -r locks/sdk-source.txt
           "$py" -m pip install --no-deps --build-constraint constraints-build.txt .
-          "$py" tools/check_inventory.py --report "${RUNNER_TEMP}/tdk-tooling.json" --report "${RUNNER_TEMP}/tdk-deps.json"
+          "$py" tools/check_inventory.py --report "${RUNNER_TEMP}/tdk-wheels.json" --report "${RUNNER_TEMP}/tdk-sdk.json"
           "$py" -m pip check
           echo "TDK_STACK_PYTHON=$py" >> "$GITHUB_ENV"
       - name: Verify additional Python compatibility

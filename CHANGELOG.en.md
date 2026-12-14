@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.16 — candidate
+
+- Eight CI wheel locks derived from verified main 0.1.15, mandatory pre-install SHA-256 checking via pip --require-hashes, separate SDK source archive with existing digest. Build tooling still version-pinned only; local wheel and SCA scanner outside hash lock.
+
 ## 0.1.15 — candidate
 
 - Pinned CI runtime/test and PEP 517 build dependencies in separate constraints. Added strict installed inventory verification and selected wheel/SDK source SHA-256 ledger from pip --report; not an independently approved hash lock. Public library metadata and bootstrap remain unconstrained by CI pins.
