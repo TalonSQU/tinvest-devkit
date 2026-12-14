@@ -1,0 +1,41 @@
+name: Windows WFP egress
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-wfp-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  wfp:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Install existing hash-pinned SDK and test dependencies
+        shell: pwsh
+        run: |
+          python -m pip --isolated install --index-url https://pypi.org/simple --no-cache-dir --force-reinstall --only-binary=:all: --require-hashes --no-deps -r locks/windows-py3.11.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip --isolated install --index-url https://pypi.org/simple --no-cache-dir --no-deps --require-hashes --build-constraint constraints-build.txt -r locks/sdk-source.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip --isolated install --no-deps --build-constraint constraints-build.txt .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Exercise WFP controls and synthetic SDK transport
+        shell: pwsh
+        run: ./tools/check_windows_egress.ps1 -DisposableRunner
