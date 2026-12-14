@@ -2,7 +2,7 @@
 # CI-only constraints, not a fully hashed lockfile; source SDK URL remains in requirements.txt.
 antlr4-python3-runtime==4.13.2
 astor==0.8.1
-cachetools==5.5.2
+cachetools==8.0.5
 certifi==2026.11.20
 colorama==0.4.6; sys_platform == "win32"
 deprecation==2.1.0
