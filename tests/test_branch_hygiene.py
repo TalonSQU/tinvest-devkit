@@ -52,3 +52,25 @@ def test_refs_and_archive_authorizations():
         archive_args([f"35:{sha}", f"35:{sha}"])
     with pytest.raises(ValueError):
         refs(f"{sha} refs/heads/main\n{sha} refs/heads/main\n")
+
+
+
+def test_bundle_recovery(tmp_path):
+    from tools.branch_hygiene import GIT, run, verify_recovery
+
+    source = tmp_path / "source"
+    run(GIT + ["init", "-b", "main", str(source)])
+    run(GIT + ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+               "commit", "--allow-empty", "-m", "initial"], cwd=source)
+    run(GIT + ["branch", "archive"], cwd=source)
+    run(GIT + ["checkout", "archive"], cwd=source)
+    run(GIT + ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+               "commit", "--allow-empty", "-m", "unique"], cwd=source)
+    run(GIT + ["checkout", "main"], cwd=source)
+    expected = refs(run(GIT + ["for-each-ref", "--format=%(objectname) %(refname)", "refs/heads"],
+                        cwd=source).stdout)
+    assert expected["archive"] != expected["main"]
+    bundle = tmp_path / "backup.bundle"
+    run(GIT + ["bundle", "create", str(bundle), "--all"], cwd=source)
+    verify_recovery(bundle, tmp_path, expected)
+    assert (tmp_path / "restored.git").is_dir()

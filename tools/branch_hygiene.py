@@ -136,6 +136,22 @@ def push_args(plan):
                   "origin", *(f":refs/heads/{name}" for name, _ in selected)]
 
 
+def verify_recovery(bundle, work, expected):
+    empty = work / "verify.git"
+    run(GIT + ["init", "--bare", str(empty)])
+    run(GIT + ["bundle", "verify", str(bundle)], cwd=empty)
+    bundled = refs(run(GIT + ["bundle", "list-heads", str(bundle)], cwd=empty).stdout)
+    if bundled != expected:
+        raise ValueError("bundle does not cover all branch heads")
+    restored = work / "restored.git"
+    run(GIT + ["clone", "--bare", "--no-tags", str(bundle), str(restored)])
+    run(GIT + ["fsck", "--full", "--no-reflogs"], cwd=restored)
+    recovered = refs(run(GIT + ["for-each-ref", "--format=%(objectname) %(refname)", "refs/heads"],
+                         cwd=restored).stdout)
+    if recovered != expected:
+        raise ValueError("restored refs differ")
+
+
 def execute(args):
     archive = archive_args(args.archive_closed)
     branches, prs, auto = snapshot()
@@ -159,16 +175,11 @@ def execute(args):
         backup.mkdir(parents=True, exist_ok=False)
         bundle = backup / "remote-branches.bundle"
         run(GIT + ["bundle", "create", str(bundle), "--all"], cwd=clone)
-        empty = Path(work) / "verify.git"
-        run(GIT + ["init", "--bare", str(empty)])
-        run(GIT + ["bundle", "verify", str(bundle)], cwd=empty)
-        bundled = refs(run(GIT + ["bundle", "list-heads", str(bundle)], cwd=empty).stdout)
-        if bundled != local:
-            raise ValueError("bundle does not cover all branch heads")
+        verify_recovery(bundle, Path(work), local)
         with bundle.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         report = {"repository": REPO, "bundle_sha256": digest, "plan": plan,
-                  "status": "BACKUP_VERIFIED_BEFORE_DELETE"}
+                  "status": "BACKUP_VERIFIED_BEFORE_DELETE", "recovery_test": "BARE_CLONE_FSCK_EXACT_REFS"}
         (backup / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
         fresh, fresh_prs, _ = snapshot()
         if fresh != branches or classify(fresh, fresh_prs, ancestor, archive) != plan:
