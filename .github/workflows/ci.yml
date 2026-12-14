@@ -36,6 +36,8 @@ jobs:
           python -m pip install .
       - name: Run unit tests
         run: python -m pytest -q
+      - name: Measure loopback RPC baseline
+        run: python tools/benchmark_rpc.py --samples 200
       - name: Exercise fresh project bootstrap
         run: python tools/bootstrap_smoke.py
       - name: Compile package and tests

@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.10 — candidate
+
+- Added a synthetic gRPC loopback benchmark of the actual read-only SDK adapter: per-call channel versus reused channel, latency median/P95/P99, CPU, sequential throughput, RPC/channel counts and closure checks. Production transport unchanged; CI measurements have no speed threshold.
+
 ## 0.1.9 — candidate
 
 - Raised setuptools minimum to 84.1.0 across build/runtime/requirements/bootstrap/scaffold after two unique advisories for 79.0.1. Reaudit required.
