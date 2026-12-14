@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.22 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.23 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -14,8 +14,8 @@ Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published 
 | TDK-SDK-PROBE | P1 | PARTIAL: wheel evidence | PR #32 accepted; owner Schannel probe verified 326841 bytes and SHA-256 5264432718d17b87cb414f164d5c5e33c26cfd024d260e32042aebb465789179; CI TLS remains BLOCKED; full RECORD and independent uploaded byte checks PASS; 130 files, 129 hashes; source-build separate |
 | TDK-SDK-PROVENANCE | P1 | BLOCKED: SDK provenance | #36 detector merged, local exit 2 SOURCE_CONTENT_MISMATCH; upstream explanation and attestation required |
 | TDK-SDK-PLAN | P1 | BLOCKED: dependency security | #35, Pillow 12.3.0, fix 13.0.0 outside SDK constraints; new SCA gate in REVIEW |
-| TDK-SCA-LOCK | P2 | REVIEW: SCA toolchain pinning | #38 8/8 hash installs, OSV/PyPI, Stack integration PASS on previous HEAD; recheck new HEAD |
-| TDK-SDK-METADATA | P1 | READY: dependency contract comparison | Optional/extras drift and Python markers, no SDK installation |
+| TDK-SCA-LOCK | P2 | DONE: SCA toolchain pinning | #38 merged, main 0.1.22 5/5 PASS; SDK/devkit SCA PARTIAL |
+| TDK-SDK-METADATA | P1 | REVIEW: dependency contract comparison | #39 5/5 PASS previous HEAD, exact archive run exit 2, 20 contexts; fresh HEAD separately |
 | TDK-RPC-01 | P1 | REVIEW: deadlines and failures | Unary RPC deadline, gRPC retries disabled; loopback tests; real RPC metrics separately |
 | TDK-ACCT-01 | P1 | BLOCKED: live multi-account acceptance | Authorized read-only token and response verification |
 | TDK-BOOT-01 | P2 | DONE: bootstrap reliability | PR #23; 140 tests per OS, fresh bootstrap and main CI/CodeQL PASS |
