@@ -1,72 +1,49 @@
-# Changelog
+# История изменений
 
-All notable changes to this project are documented in this file.
+[Русский — оригинал](CHANGELOG.md) | [English](CHANGELOG.en.md)
+
+Здесь перечислены значимые изменения проекта.
 
 ## 0.1.1 — 2026-11-03
 
-### Added
+### Добавлено
 
-- exact broker-ID validation and immutable account-scoped read-only client;
-- canonical instrument metadata lookup and ambiguity-safe ticker resolution;
-- bounded operation pagination with cursor-loop detection;
-- engineering decisions and dated official T-Invest contract snapshot;
-- Rust engineering guide covering transferable practices and SDK support boundaries;
-- canonical Apache-2.0 license text matching the package metadata.
-- SDK `1.49.3` is installed from its exact upstream GitHub source commit with a pinned archive SHA-256 while the official package registry is unavailable.
+- Точная проверка брокерского ID и неизменяемая область чтения счёта.
+- Канонические метаданные инструмента и безопасное разрешение неоднозначного тикера.
+- Ограниченная пагинация операций с обнаружением зацикливания курсора.
+- Инженерные решения и датированный снимок официального контракта Т-Инвестиций.
+- Руководство по практикам Rust и границам поддержки SDK.
+- Оригинальный текст лицензии Apache-2.0.
+- Установка SDK 1.49.3 из точного upstream-коммита GitHub с закреплённым SHA-256 архива при недоступности официального реестра пакетов.
 
-### Fixed
+### Исправлено
 
-- project scaffold creation test no longer starts online dependency bootstrap; bootstrap behavior remains covered separately with fake runners.
+Тест создания проекта больше не запускает сетевой bootstrap; его поведение отдельно покрыто имитациями запуска команд.
 
-### Safety
+### Безопасность
 
-- account scope exposes only read-only account operations and never selects the first account implicitly;
-- incomplete operation history raises a dedicated error instead of returning a partial list.
+Область счёта предоставляет только чтение и не выбирает первый счёт автоматически. Неполная история операций вызывает специальную ошибку, а не возвращает частичный список.
 
 ## 0.1.0
 
-### Added
+### Добавлено
 
-- application-owned positions and portfolio snapshot models;
-- mapping for positions and portfolio API responses;
-- read-only positions and portfolio client operations;
-- historical candle model, mapping and client support;
-- repository line-ending policy through `.gitattributes`;
-- `tinvest-devkit doctor` environment and API readiness diagnostics;
-- `tinvest-devkit new` project scaffolding;
-- automatic generated-project bootstrap;
-- optional bootstrap without Git initialization;
-- optional scaffold-only mode;
-- architecture, development, security and troubleshooting documentation.
-- initial reusable package, `.env` configuration, account discovery, paginated operation history, last-price loading and security positions;
-- application-owned models, exact `Decimal` conversion, bounded transient gRPC retry, unit tests, read-only boundary, starter examples and security documentation.
+- Собственные модели снимков позиций и портфеля, преобразование ответов, чтение позиций и портфеля.
+- Модель, преобразование и чтение исторических свечей.
+- Политика окончаний строк .gitattributes.
+- Диагностика doctor, генерация new, автоматическая подготовка окружения, варианты без Git и без bootstrap.
+- Документация архитектуры, разработки, безопасности и диагностики.
+- Начальный пакет, .env, список счетов, постраничная история операций, последние цены и позиции бумаг.
+- Собственные модели, точное Decimal-преобразование, ограниченный gRPC retry, тесты, read-only граница, примеры.
 
-### Changed
+### Изменено
 
-- expanded `TInvestReadClient` beyond the initial account, operations, last-price and security-position functionality;
-- expanded application-owned mapping for positions, portfolio and historical market data;
-- added account-ID resolution for account-specific client methods;
-- expanded regression coverage for client, mapping, doctor, scaffold and bootstrap behavior;
-- updated public documentation to match the current CLI and read-only API surface.
+Расширены клиент и преобразование данных для позиций, портфеля и рынка; добавлено разрешение ID счёта; расширено регрессионное покрытие клиента, mapper, doctor, scaffold и bootstrap. Публичная документация согласована с CLI и API чтения.
 
-### Safety
+### Безопасность
 
-- generated projects create `.env.example` but never a real `.env`;
-- generated projects do not copy credentials from the devkit repository;
-- doctor output hides token values;
-- the public broker client remains intentionally read-only.
+Новые проекты создают только .env.example, не копируют учётные данные. Doctor скрывает токен в обычном сообщении конфигурации. Клиент остаётся read-only.
 
-### Validation
+### Историческая приёмка
 
-Current local development checkpoint:
-
-- Python 3.11.15;
-- `t-tech-investments==1.49.3`;
-- full regression: 61 passed;
-- `compileall`: OK;
-- `git diff --check`: OK;
-- real doctor smoke test: READY;
-- real temporary generated-project bootstrap: OK.
-
-The test count is a snapshot of the current development state and is not a permanent contract.
-
+Python 3.11.15, SDK 1.49.3, 61 тест прошёл, compileall и git diff --check — OK, реальная проверка doctor — READY, временный bootstrap — OK. Это исторический снимок, не постоянное число тестов.

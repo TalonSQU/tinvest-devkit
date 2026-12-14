@@ -1,35 +1,28 @@
-# Rust engineering practices
+# Инженерные практики Rust
 
-**Reviewed:** 2026-11-03
+[Русский — оригинал](RUST_ENGINEERING_GUIDE.md) | [English](RUST_ENGINEERING_GUIDE.en.md)
 
-This guide captures Rust practices that transfer well to future broker-facing applications. It describes general engineering boundaries; it does not claim that this repository provides Rust support.
+**Проверено:** 2026-11-03. Общие практики для будущих брокерских приложений; поддержка Rust этим репозиторием не заявляется.
 
-## Practices worth carrying forward
+## Практики
 
-- Separate domain rules, broker transport, persistence and user interface into clear modules or workspace crates. Keep optional server processes outside a desktop application's default startup path.
-- Use `rust_decimal::Decimal` or another exact decimal representation for money and quotation calculations. Do not route brokerage values through `f64`.
-- Represent timestamps in UTC and validate typed response models at system boundaries.
-- Keep local simulation persistence separate from broker read snapshots. Give events stable identities, write transactionally and test replay and reopen behavior with synthetic data.
-- Use an operating-system credential provider. Credentials must not appear in command lines, logs, Git history or test fixtures.
-- Run formatting, Clippy with warnings denied, workspace tests and release builds as separate quality gates. A successful build does not replace testing a real desktop window at expected sizes and keyboard flows.
-- Keep UI and server frameworks out of a broker integration library unless they are explicit product requirements.
+- Разделяйте предметную логику, транспорт брокера, хранение и интерфейс на модули или workspace crates. Не включайте необязательный сервер в стандартный запуск desktop-приложения.
+- Используйте rust_decimal::Decimal или другое точное десятичное представление для денег и котировок, без f64.
+- Храните время в UTC и проверяйте типизированные ответы на границах системы.
+- Отделяйте локальную симуляцию от брокерских снимков; стабильные ID событий, транзакции, тесты воспроизведения и повторного открытия на синтетических данных.
+- Используйте системное хранилище учётных данных. Секреты недопустимы в командных строках, логах, истории Git и фикстурах.
+- Выполняйте форматирование, Clippy с запретом предупреждений, workspace tests и release build раздельно. Сборка не заменяет реальную проверку окна, размеров и управления клавиатурой.
+- UI и серверные фреймворки не должны входить в библиотеку брокерской интеграции без продуктовой необходимости.
 
-## Broker integration boundaries
+## Границы интеграции
 
-- Keep transport and authentication behind a small adapter; pin the API contract or SDK version used by the application.
-- Keep strategy and account policy out of a general-purpose integration package.
-- Resolve instruments and accounts by canonical identifiers. Reject ambiguous ticker-only selection.
-- Bound retries and pagination. Do not retry rate-limit or deadline failures without a safe, tested policy.
-- Keep live writes out of read-only modules. Any future execution layer needs its own reviewed capability, sandbox lifecycle and reconciliation evidence.
-- Treat a custom REST/JSON adapter as application-owned code, not as an official SDK. It carries its own transport, schema, compatibility and security maintenance burden.
+Малый транспортный адаптер и авторизация; закреплённый контракт или SDK. Стратегия и политика счёта остаются вне общей библиотеки. Используйте канонические ID и отклоняйте неоднозначный тикер. Ограничивайте retries и пагинацию; не повторяйте ошибки лимита или дедлайна без безопасной проверенной политики. Будущий слой исполнения должен иметь отдельные разрешения, жизненный цикл sandbox и доказательства reconciliation. Собственный REST/JSON-адаптер — прикладной код, не официальный SDK; он несёт расходы сопровождения транспорта, схем, совместимости и безопасности.
 
-## Rust support in this repository
+## Поддержка Rust
 
-The current product is a Python package built around the official `t-tech-investments` SDK. T-Bank's developer language overview does not list a supported Rust SDK; the official `Tinkoff/investAPI` repository identifies Rust SDKs as community-maintained. This repository therefore documents general Rust engineering practices without claiming Rust broker support or generating a Rust client.
+Текущий продукт — Python-пакет с t-tech-investments. На дату проверки официальный список языков Т-Банка не содержал поддерживаемый Rust SDK, а Tinkoff/investAPI относил Rust SDK к общественным. Клиент Rust не генерируется. Рассматривать отдельный crate только при конкретном потребителе, источнике генерации контракта, политике версий, проверке лицензии и независимом интеграционном тесте.
 
-Reconsider a Rust crate only when a concrete consumer, contract-generation source, versioning policy, license review and independent integration test are defined.
+## Источники
 
-## References
-
-- [T-Bank developer overview](https://developer.tbank.ru/invest/intro/intro/)
-- [Official `Tinkoff/investAPI` SDK list and protobuf contracts](https://github.com/Tinkoff/investAPI)
+- [Портал разработчика Т-Банка](https://developer.tbank.ru/invest/intro/intro/)
+- [Официальный список SDK и protobuf-контракты](https://github.com/Tinkoff/investAPI)
