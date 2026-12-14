@@ -1,0 +1,42 @@
+name: SDK candidate dependency plan
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/plan_sdk_candidate.py'
+      - 'tests/test_plan_sdk_candidate.py'
+      - 'locks/*'
+      - '.github/workflows/sdk-candidate-plan.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-candidate-plan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Plan (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Observe wheel-only PyPI resolution (no SDK or dependency installation)
+        shell: bash
+        run: |
+          lock="locks/${{ matrix.os }}-py${{ matrix.python }}.txt"
+          lock="${lock/-latest/}"
+          python -B tools/plan_sdk_candidate.py --lock "$lock" --resolve
