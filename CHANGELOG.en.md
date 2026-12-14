@@ -4,6 +4,14 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.20 — candidate
+
+- Added diagnostic dry-run SDK 1.55.1 dependency matrix on Windows/Linux × Python 3.11–3.14, checking existing pins/hashes without installation. Recorded wheel provenance blocker; SDK remains 1.49.3.
+
+## 0.1.19 — candidate
+
+- Added bounded static SDK wheel verification using pinned SHA-256 and RECORD without import/installation, negative tests and independent 1.55.1 wheel evidence. Compatibility and provenance remain open; SDK pin unchanged.
+
 ## 0.1.18 — candidate
 
 - Dedicated CI builder with pinned pip, setuptools and poetry-core hashes. Repeat devkit and current SDK wheel builds from clean copies with fixed SOURCE_DATE_EPOCH and SHA-256 comparison on Windows/Linux Python 3.11. Stack and normal installation unchanged.

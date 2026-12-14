@@ -2,7 +2,7 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.1.18 — development candidate** (published release: 0.1.1)
+**Version 0.1.20 — development candidate** (published release: 0.1.1)
 
 Reusable tools for Python projects using the T-Invest API. Broker API access is strictly read-only.
 
@@ -10,7 +10,7 @@ The package isolates application code from official SDK structures, providing ap
 
 ## Status and features
 
-- Python 3.11+; t-tech-investments SDK 1.49.3 pinned until upgrade compatibility is verified.
+- Python 3.11+; t-tech-investments SDK 1.49.3 pinned until upgrade provenance and compatibility are verified; 1.55.1 candidate blocked by a source/wheel TLS bundle discrepancy.
 - Account discovery, money and security positions, portfolio snapshots, last prices, historical candles and executed operations.
 - Canonical instrument UID, explicit class_code for ambiguous tickers, lot, currency and minimum price increment metadata.
 - Exact Decimal financial values, application-owned models and .env configuration.
