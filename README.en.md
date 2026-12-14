@@ -2,7 +2,7 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.1.10 — development candidate** (published release: 0.1.1)
+**Version 0.1.11 — development candidate** (published release: 0.1.1)
 
 Reusable tools for Python projects using the T-Invest API. Broker API access is strictly read-only.
 
@@ -148,3 +148,16 @@ The ordinary suite uses fake SDK services, temporary directories and fake comman
 - [Changelog](CHANGELOG.en.md), [0.1.1 release report](docs/RELEASE_0_1_1.en.md), [daily report](docs/DAILY_REPORT_2026-12-14.en.md), [roadmap](docs/ROADMAP.en.md).
 
 Source is in src/tinvest_devkit, examples in examples, tests in tests. Licensed under [Apache-2.0](LICENSE). This independent tool is not an official T-Bank product and does not provide investment advice.
+
+## Managed read session
+
+For sequential requests, explicitly reuse the transport:
+
+~~~python
+with client.session() as session:
+    scope = session.for_account("your-account-id")
+    positions = scope.get_positions()
+    portfolio = scope.get_portfolio()
+~~~
+
+The session is valid only inside the block and its creating thread. After exit, RPCs via session and any AccountReadScope created in it are rejected; the parent client remains usable. Nesting and token changes are rejected; standard per-RPC deadline and bounded retry policy remain. Ordinary methods outside a session still open a separate channel. Sessions do not cache responses, create atomic snapshots or override broker limits. Custom client_factory callers own transport and resource cleanup.

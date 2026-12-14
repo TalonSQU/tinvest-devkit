@@ -317,3 +317,114 @@ def test_generated_transport_exposes_only_read_adapters(local_broker):
         assert not hasattr(services, "market_data_stream")
         assert not hasattr(services.operations, "get_withdraw_limits")
         assert not hasattr(services.instruments, "get_favorites")
+
+
+def test_read_session_reuses_channel_and_preserves_parent(local_broker):
+    calls, channels, _, _, responses = local_broker
+    accounts = users_pb2.GetAccountsResponse()
+    accounts.accounts.add(id="synthetic-account", name="Synthetic", type=1, status=2)
+    responses["GetAccounts"] = accounts
+    responses["GetPositions"] = operations_pb2.PositionsResponse(account_id="synthetic-account")
+    responses["GetPortfolio"] = operations_pb2.PortfolioResponse(account_id="synthetic-account")
+    parent = TInvestReadClient(Settings(token="synthetic", account_id="synthetic-account"))
+    with parent.session() as child:
+        scope = child.for_account("synthetic-account")
+        assert scope.get_positions().account_id == "synthetic-account"
+        assert scope.get_portfolio().account_id == "synthetic-account"
+        assert child.get_accounts()[0].account_id == "synthetic-account"
+        assert len(channels) == 1
+        assert child is not parent
+    assert len(calls) == 4
+    with pytest.raises(ValueError):
+        channels[0].unary_unary("/unused")(b"", timeout=0.1)
+    with pytest.raises(RuntimeError, match="closed"):
+        child.get_accounts()
+    with pytest.raises(RuntimeError, match="closed"):
+        scope.get_positions()
+    assert len(calls) == 4
+    assert parent.get_accounts()[0].account_id == "synthetic-account"
+    assert len(channels) == 2
+
+
+def test_read_session_keeps_retry_and_deadline_policy(local_broker, monkeypatch):
+    calls, channels, behavior, _, _ = local_broker
+    forwarded = _capture_forwarded_timeouts(monkeypatch)
+    behavior.extend([grpc.StatusCode.UNAVAILABLE])
+    delays = []
+    parent = TInvestReadClient(Settings(token="synthetic"), rpc_timeout_seconds=3.0,
+                               retry_attempts=2, retry_delay_seconds=0.125, sleep_func=delays.append)
+    with parent.session() as child:
+        assert child.get_accounts() == []
+        assert child.get_accounts() == []
+    assert len(channels) == 1
+    assert len(calls) == 3
+    assert forwarded == [3.0] * 3
+    assert delays == [0.125]
+
+
+def test_read_session_closes_on_exception(local_broker):
+    _, channels, _, _, _ = local_broker
+    parent = TInvestReadClient(Settings(token="synthetic"))
+    with pytest.raises(LookupError, match="body failed"):
+        with parent.session() as child:
+            child.get_accounts()
+            raise LookupError("body failed")
+    assert len(channels) == 1
+    with pytest.raises(ValueError):
+        channels[0].unary_unary("/unused")(b"", timeout=0.1)
+    with pytest.raises(RuntimeError, match="closed"):
+        child.get_accounts()
+
+
+def test_read_session_rejects_other_threads_and_nesting(local_broker):
+    calls, channels, _, _, _ = local_broker
+    parent = TInvestReadClient(Settings(token="synthetic"))
+    with parent.session() as child:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with pytest.raises(RuntimeError, match="another thread"):
+                pool.submit(child.get_accounts).result(timeout=5)
+        with pytest.raises(RuntimeError, match="nested"):
+            with child.session():
+                pytest.fail("nested session entered")
+        assert calls == []
+        assert child.get_accounts() == []
+    assert len(channels) == 1
+    assert len(calls) == 1
+
+
+def test_read_session_rejects_token_changes_and_reentrant_borrow(local_broker):
+    calls, _, _, _, _ = local_broker
+    parent = TInvestReadClient(Settings(token="synthetic"))
+    with parent.session() as child:
+        child.settings = Settings(token="different-synthetic")
+        with pytest.raises(RuntimeError, match="token cannot change"):
+            child.get_accounts()
+        child.settings = parent.settings
+        with child.client_factory(parent.settings.token):
+            with pytest.raises(RuntimeError, match="already executing"):
+                child.get_accounts()
+        assert calls == []
+        assert child.get_accounts() == []
+
+
+def test_read_session_custom_factory_has_one_enter_and_exit():
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    events = []
+    @contextmanager
+    def factory(token):
+        events.append(("enter", token))
+        try:
+            yield SimpleNamespace(users=SimpleNamespace(
+                get_accounts=lambda: SimpleNamespace(accounts=[])))
+        finally:
+            events.append(("exit", token))
+    parent = TInvestReadClient(Settings(token="synthetic"), client_factory=factory)
+    with parent.session() as child:
+        assert child.get_accounts() == []
+        assert child.get_accounts() == []
+    assert events == [("enter", "synthetic"), ("exit", "synthetic")]
+    with pytest.raises(RuntimeError, match="closed"):
+        child.get_accounts()
+    assert parent.get_accounts() == []
+    assert len(events) == 4

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import time
+from contextlib import contextmanager
+from threading import current_thread
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from functools import partial
-from typing import Any, Callable, TypeVar
+from typing import Any, Callable, Iterator, TypeVar
 
 import grpc
 from t_tech.invest import (
@@ -64,6 +66,38 @@ class InstrumentResolutionError(ValueError):
         self.candidates = candidates
 
 
+class _SessionFactory:
+    """A thread-bound borrow of services; never opens a replacement channel."""
+
+    def __init__(self, token: str, services: Any):
+        self._token = token
+        self._services = services
+        self._owner = current_thread()
+        self._active = True
+        self._busy = False
+
+    @contextmanager
+    def __call__(self, token: str):
+        if not self._active:
+            raise RuntimeError("read session is closed")
+        if current_thread() is not self._owner:
+            raise RuntimeError("read session belongs to another thread")
+        if token != self._token:
+            raise RuntimeError("read session token cannot change")
+        if self._busy:
+            raise RuntimeError("read session is already executing a request")
+        self._busy = True
+        try:
+            yield self._services
+        finally:
+            self._busy = False
+
+    def invalidate(self) -> None:
+        self._active = False
+        self._services = None
+        self._token = ""
+
+
 class TInvestReadClient:
     def __init__(
         self,
@@ -93,6 +127,7 @@ class TInvestReadClient:
 
         timeout = validate_rpc_timeout(rpc_timeout_seconds)
         self.settings = settings
+        self._rpc_timeout_seconds = timeout
         self.client_factory = (
             partial(open_read_services, timeout=timeout)
             if client_factory is None else client_factory
@@ -104,6 +139,31 @@ class TInvestReadClient:
             retry_delay_seconds
         )
         self.sleep_func = sleep_func
+
+    @contextmanager
+    def session(self) -> Iterator[TInvestReadClient]:
+        """Borrow one read-only transport for sequential calls in this thread.
+
+        The parent retains its existing per-call behavior. A child and any
+        AccountReadScope derived from it cannot perform RPCs after context exit.
+        Do not share the child between threads or nest sessions. Custom factories
+        own their channel/deadline semantics just as for ordinary calls.
+        """
+        if isinstance(self.client_factory, _SessionFactory):
+            raise RuntimeError("nested read sessions are not supported")
+        settings = self.settings
+        with self.client_factory(settings.token) as services:
+            factory = _SessionFactory(settings.token, services)
+            try:
+                yield TInvestReadClient(
+                    settings, client_factory=factory,
+                    rpc_timeout_seconds=self._rpc_timeout_seconds,
+                    retry_attempts=self.retry_attempts,
+                    retry_delay_seconds=self.retry_delay_seconds,
+                    sleep_func=self.sleep_func,
+                )
+            finally:
+                factory.invalidate()
 
     def _call_with_retry(
         self,

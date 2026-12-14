@@ -1,7 +1,7 @@
 """Measure actual read-only SDK GetAccounts against a synthetic loopback server.
 
 No broker connection, credentials, TLS or concurrent requests. Channel reuse is
-a benchmark-only custom factory, not a change to the production client.
+the explicit read-session API; default per-call behavior is unchanged.
 """
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ import platform
 import statistics
 import time
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
 from importlib.metadata import version
 from unittest.mock import patch
 
@@ -98,14 +97,7 @@ def run_benchmark(samples: int = 200) -> dict:
                     grpc, "secure_channel", forbid_network):
                 cold = TInvestReadClient(settings, retry_attempts=1, rpc_timeout_seconds=2.0)
                 validate(cold.get_accounts())  # warm up imports and server; not timed
-                with _transport.open_read_services(TOKEN, timeout=2.0) as services:
-                    @contextmanager
-                    def borrow(token):
-                        if token != TOKEN:
-                            raise RuntimeError("unexpected benchmark token")
-                        yield services
-
-                    warm = TInvestReadClient(settings, client_factory=borrow, retry_attempts=1)
+                with cold.session() as warm:
                     validate(warm.get_accounts())  # establish reusable channel; not timed
                     clients = {"per_call": cold, "reused": warm}
                     for i in range(samples):
