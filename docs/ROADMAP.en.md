@@ -8,8 +8,8 @@ Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published 
 |---|---|---|---|
 | TDK-CI-01 | P1 | DONE: synchronized CodeQL | PR #13 and main CI/CodeQL PASS; next grouped updates not yet observed |
 | TDK-DOC-01 | P1 | DONE: bilingual documentation | PR #15, 83 tests per platform, 28 documents in sdist, main CI/CodeQL PASS |
-| TDK-SEC-01 | P1 | REVIEW: diagnostic data protection | Synthetic tokens absent from repr and error output, stage and gRPC status retained; DONE after merge and CI |
-| TDK-SDK-PRIV-01 | P1 | READY: SDK log and telemetry policy | Verify pinned SDK and upgrade, actual network destinations and data in isolation; do not claim disclosure without evidence |
+| TDK-SEC-01 | P1 | DONE: diagnostic data protection | PR #16, 93 tests per platform, main CI/CodeQL PASS |
+| TDK-SDK-PRIV-01 | P1 | IN_PROGRESS: SDK log and telemetry policy | Static comparison of 1.49.3 and 1.51.0 complete; next isolate actual network destinations and data; do not claim disclosure without evidence |
 | TDK-SDK-01 | P1 | READY: SDK update verification | Exact upstream diff, compatibility, build, regression and read-only smoke |
 | TDK-RPC-01 | P1 | READY: deadlines and failures | Verified timeout contract, failure/retry without bursts, metrics |
 | TDK-ACCT-01 | P1 | BLOCKED: live multi-account acceptance | Authorized read-only token and response verification |
