@@ -21,7 +21,7 @@ jobs:
   plan:
     name: Plan (${{ matrix.os }}, Python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -34,9 +34,17 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: ${{ matrix.python }}
-      - name: Observe wheel-only PyPI resolution (no SDK or dependency installation)
+      - name: Install separate version-pinned advisory scanner
+        shell: bash
+        run: |
+          python -m venv "${RUNNER_TEMP}/tdk-plan-scanner"
+          if [ "$RUNNER_OS" = Windows ]; then scanner="${RUNNER_TEMP}/tdk-plan-scanner/Scripts/python.exe"; else scanner="${RUNNER_TEMP}/tdk-plan-scanner/bin/python"; fi
+          "$scanner" -m pip --isolated install --index-url https://pypi.org/simple --only-binary=:all: --no-cache-dir pip-audit==2.10.1
+          "$scanner" -m pip check
+          echo "TDK_PLAN_SCANNER=$scanner" >> "$GITHUB_ENV"
+      - name: Resolve and audit exact PyPI versions (no candidate installation)
         shell: bash
         run: |
           lock="locks/${{ matrix.os }}-py${{ matrix.python }}.txt"
           lock="${lock/-latest/}"
-          python -B tools/plan_sdk_candidate.py --lock "$lock" --resolve
+          python -B tools/plan_sdk_candidate.py --lock "$lock" --resolve --audit-python "$TDK_PLAN_SCANNER"

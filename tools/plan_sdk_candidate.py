@@ -126,15 +126,76 @@ def resolve(baseline: dict[str, tuple[str, str]]) -> dict:
         return review_report(json.loads(report.read_text(encoding="utf-8")), baseline)
 
 
+def review_audit(items: dict, report: dict, returncode: int) -> dict:
+    """Fail closed on any missing version, skip, advisory or inconsistent exit."""
+    expected = {name: row["version"] for name, row in items.items()}
+    seen = set()
+    findings = []
+    skipped = []
+    for row in report["dependencies"]:
+        name = re.sub(r"[-_.]+", "-", row["name"]).lower()
+        if name in seen or name not in expected:
+            raise ValueError("unexpected or duplicate audit dependency")
+        seen.add(name)
+        if "skip_reason" in row:
+            skipped.append(name)
+            continue
+        if row["version"] != expected[name] or not isinstance(row["vulns"], list):
+            raise ValueError("audit version or report mismatch")
+        for vuln in row["vulns"]:
+            findings.append({"name": name, "version": row["version"], "id": vuln["id"],
+                             "fix_versions": vuln.get("fix_versions", [])})
+    if seen != expected.keys():
+        raise ValueError("incomplete audit coverage")
+    if returncode not in (0, 1) or bool(returncode) != bool(findings):
+        raise ValueError("inconsistent audit exit code")
+    return {"status": "FAIL" if findings or skipped else "NO_KNOWN_FINDINGS",
+            "audited": len(seen) - len(skipped), "expected": len(expected),
+            "skipped": sorted(skipped), "findings": findings,
+            "scope": "RESOLVED_PYPI_VERSIONS_ONLY", "sdk_audited": False}
+
+
+def audit_plan(items: dict, scanner: Path) -> dict:
+    # Only the already resolved, exact versions are sent to the advisory service.
+    # No installation, resolution, source build, or automatic fix of target packages.
+    lines = []
+    for name, row in sorted(items.items()):
+        line = f'{name}=={row["version"]} --hash=sha256:{row["sha256"]}'
+        if not ROW.fullmatch(line):
+            raise ValueError("invalid audit pin")
+        lines.append(line)
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("PIP_", "PIP_AUDIT_"))}
+    env["PIP_CONFIG_FILE"] = os.devnull
+    with tempfile.TemporaryDirectory(prefix="tdk-candidate-audit-") as directory:
+        path = Path(directory) / "requirements.txt"
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        process = subprocess.run(
+            [str(scanner.absolute()), "-I", "-m", "pip_audit", "--requirement", str(path),
+             "--no-deps", "--disable-pip", "--require-hashes", "--strict",
+             "--vulnerability-service", "pypi", "--format", "json", "--desc=off",
+             "--aliases=off", "--progress-spinner=off", "--timeout", "15",
+             "--cache-dir", str(Path(directory) / "cache")],
+            env=env, capture_output=True, timeout=300, check=False,
+        )
+        if len(process.stdout) > 8 * 1024 * 1024:
+            raise ValueError("oversized audit report")
+        return review_audit(items, json.loads(process.stdout), process.returncode)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lock", required=True, type=Path)
     parser.add_argument("--resolve", action="store_true", help="explicitly allow PyPI dry-run")
+    parser.add_argument("--audit-python", type=Path, help="separate trusted pip-audit interpreter; requires --resolve")
     args = parser.parse_args()
+    if args.audit_python and not args.resolve:
+        parser.error("--audit-python requires --resolve")
     try:
         baseline = load_lock(args.lock.read_text(encoding="utf-8"))
         if args.resolve:
             result = resolve(baseline)
+            result["sca"] = (audit_plan(result["items"], args.audit_python)
+                             if args.audit_python else {"status": "NOT_VERIFIED"})
         else:
             result = {"status": "STATIC_PLAN", "wheel_sha256": WHEEL_SHA256,
                       "added_direct": sorted(DIRECT - baseline.keys()),
@@ -145,7 +206,7 @@ def main() -> int:
             {"status": "BLOCKED", "error_type": type(error).__name__}))
         return 1
     print("SDK_DEPENDENCY_PLAN " + json.dumps(result, sort_keys=True))
-    return 0
+    return int(result.get("sca", {}).get("status") == "FAIL")
 
 
 if __name__ == "__main__":

@@ -88,3 +88,43 @@ def test_default_mode_is_static(tmp_path, monkeypatch, capsys):
     assert data["status"] == "STATIC_PLAN"
     assert data["added_direct"] == sorted(DIRECT)
     assert data["installed"] is False
+
+
+@pytest.mark.parametrize("returncode, advisory, skipped, status", [
+    (0, False, False, "NO_KNOWN_FINDINGS"),
+    (1, True, False, "FAIL"),
+    (0, False, True, "FAIL"),
+])
+def test_review_candidate_audit(returncode, advisory, skipped, status):
+    from tools.plan_sdk_candidate import review_audit
+    row = {"name": "Pillow", "version": "12.3.0", "vulns": []}
+    if advisory:
+        row["vulns"] = [{"id": "GHSA-example", "fix_versions": ["13.0.0"]}]
+    if skipped:
+        row = {"name": "Pillow", "skip_reason": "not indexed"}
+    result = review_audit({"pillow": {"version": "12.3.0"}}, {"dependencies": [row]}, returncode)
+    assert result["status"] == status
+    assert result["sdk_audited"] is False
+
+
+@pytest.mark.parametrize("rows, code", [
+    ([], 0),
+    ([{"name": "Pillow", "version": "13.0.0", "vulns": []}], 0),
+    ([{"name": "Pillow", "version": "12.3.0", "vulns": []}], 1),
+    ([{"name": "Pillow", "version": "12.3.0", "vulns": []}], 2),
+    ([{"name": "Pillow", "version": "12.3.0", "vulns": [{"id": "GHSA-example"}]}], 0),
+])
+def test_candidate_audit_rejects_bad_evidence(rows, code):
+    from tools.plan_sdk_candidate import review_audit
+    with pytest.raises(ValueError):
+        review_audit({"pillow": {"version": "12.3.0"}}, {"dependencies": rows}, code)
+
+
+def test_cli_fails_on_findings(tmp_path, monkeypatch, capsys):
+    lock = tmp_path / "lock.txt"
+    lock.write_text("pytest==9.2.0 --hash=sha256:" + "a" * 64 + "\n", encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["plan", "--lock", str(lock), "--resolve", "--audit-python", "scanner"])
+    monkeypatch.setattr("tools.plan_sdk_candidate.resolve", lambda baseline: {"items": {}, "approved_lock": False})
+    monkeypatch.setattr("tools.plan_sdk_candidate.audit_plan", lambda items, scanner: {"status": "FAIL"})
+    assert main() == 1
+    assert '"status": "FAIL"' in capsys.readouterr().out
