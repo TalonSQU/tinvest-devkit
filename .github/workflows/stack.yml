@@ -39,8 +39,10 @@ jobs:
           lock="locks/${{ matrix.os }}-py${{ matrix.python }}.txt"
           lock="${lock/-latest/}"
           "$py" -m pip install --no-cache-dir --force-reinstall --only-binary=:all: --require-hashes --no-deps --report "${RUNNER_TEMP}/tdk-wheels.json" -r "$lock"
-          "$py" -m pip install --no-cache-dir --no-deps --require-hashes --build-constraint constraints-build.txt --report "${RUNNER_TEMP}/tdk-sdk.json" -r locks/sdk-source.txt
-          "$py" -m pip install --no-deps --build-constraint constraints-build.txt .
+          wheelhouse="${RUNNER_TEMP}/tdk-build-wheelhouse"
+          "$py" tools/prepare_build_wheelhouse.py --destination "$wheelhouse"
+          "$py" -m pip --isolated install --no-index --find-links "$wheelhouse" --no-cache-dir --no-deps --require-hashes --build-constraint constraints-build.txt --report "${RUNNER_TEMP}/tdk-sdk.json" -r locks/sdk-source.txt
+          "$py" -m pip --isolated install --no-index --find-links "$wheelhouse" --no-cache-dir --no-deps --build-constraint constraints-build.txt .
           "$py" tools/check_inventory.py --report "${RUNNER_TEMP}/tdk-wheels.json" --report "${RUNNER_TEMP}/tdk-sdk.json"
           "$py" -m pip check
           echo "TDK_STACK_PYTHON=$py" >> "$GITHUB_ENV"
