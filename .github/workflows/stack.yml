@@ -22,13 +22,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            python: '3.11'
-          - os: ubuntu-latest
-            python: '3.14'
-          - os: windows-latest
-            python: '3.14'
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.11', '3.12', '3.13', '3.14']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -46,8 +41,8 @@ jobs:
           "$py" -m pip install --no-deps .
           "$py" -m pip check
           echo "TDK_STACK_PYTHON=$py" >> "$GITHUB_ENV"
-      - name: Verify Python 3.14 compatibility
-        if: matrix.python == '3.14'
+      - name: Verify additional Python compatibility
+        if: matrix.python != '3.11'
         shell: bash
         run: |
           "$TDK_STACK_PYTHON" -m pytest -q

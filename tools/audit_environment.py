@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -29,6 +30,14 @@ def index_rows(rows: list[dict]) -> dict[str, dict]:
     if not result:
         raise ValueError("empty dependency snapshot")
     return result
+
+
+def snapshot_fingerprint(snapshot: list[dict]) -> str:
+    """Version inventory digest, not a wheel hash or a lockfile."""
+    indexed = index_rows(snapshot)
+    versions = {name: row["version"] for name, row in indexed.items()}
+    raw = json.dumps(versions, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+    return hashlib.sha256(raw).hexdigest()
 
 
 def summarize(snapshot: list[dict], report: dict, returncode: int) -> dict:
@@ -82,6 +91,7 @@ def main() -> int:
         path_args = [item for path in paths for item in ("--path", path)]
         before = json.loads(run(target, "-m", "pip", "list", "--format=json", *path_args).stdout)
         print("STACK_SNAPSHOT " + json.dumps(before, sort_keys=True), flush=True)
+        print("STACK_INVENTORY_SHA256 " + snapshot_fingerprint(before), flush=True)
         with TemporaryDirectory(prefix="tinvest-auditor-") as directory:
             venv.EnvBuilder(with_pip=True).create(directory)
             scanner = str(Path(directory) / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python"))

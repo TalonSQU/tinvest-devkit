@@ -73,3 +73,18 @@ def test_security_floor_is_consistent_across_install_routes(tmp_path):
     result = scaffold_project("SecurityFloorDemo", destination=tmp_path)
     generated = tomllib.loads((result.project_path / "pyproject.toml").read_text(encoding="utf-8"))
     assert expected in generated["build-system"]["requires"]
+
+
+def test_inventory_fingerprint_stable_for_order_and_normalized_names():
+    from tools.audit_environment import snapshot_fingerprint
+    first = [{"name": "Example_Pkg", "version": "1.0"}, {"name": "other", "version": "2.0"}]
+    second = [{"name": "OTHER", "version": "2.0"}, {"name": "example-pkg", "version": "1.0"}]
+    assert snapshot_fingerprint(first) == snapshot_fingerprint(second)
+    assert len(snapshot_fingerprint(first)) == 64
+
+
+def test_inventory_fingerprint_changes_with_version_or_membership():
+    from tools.audit_environment import snapshot_fingerprint
+    first = [{"name": "example", "version": "1.0"}]
+    assert snapshot_fingerprint(first) != snapshot_fingerprint([{"name": "example", "version": "1.1"}])
+    assert snapshot_fingerprint(first) != snapshot_fingerprint(first + [{"name": "other", "version": "1.0"}])
