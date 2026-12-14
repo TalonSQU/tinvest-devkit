@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.5 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.6 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -15,6 +15,7 @@ Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published 
 | TDK-ACCT-01 | P1 | BLOCKED: live multi-account acceptance | Authorized read-only token and response verification |
 | TDK-BOOT-01 | P2 | READY: bootstrap reliability | Aligned pytest (9.1.1 in bootstrap, 9.2.0 in requirements-dev), valid Python package name, fresh real bootstrap |
 | TDK-PERF-01 | P2 | DONE: instrument lookup | PR #18, main CI/CodeQL PASS; 99 tests per platform; isolated microbenchmark in report |
+| TDK-INSTR-01 | P1 | REVIEW: actual InstrumentShort contract | Full card only for one UID, protobuf loopback; CI pending |
 | TDK-PERF-02 | P2 | READY: RPC metrics | Cold/warm latency, P95/P99, throughput, resources, safe connection reuse |
 | TDK-STACK-01 | P2 | READY: stack and SCA | Actual versions, CVE/EOL, compatibility with supported Python |
 | TDK-CLOSE-01 | P2 | BLOCKED: local cleanup | Local Git, worktrees, processes, before/after metrics; remove only confirmed unnecessary files |

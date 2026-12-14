@@ -2,7 +2,7 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.1.5 — development candidate** (published release: 0.1.1)
+**Version 0.1.6 — development candidate** (published release: 0.1.1)
 
 Reusable tools for Python projects using the T-Invest API. Broker API access is strictly read-only.
 
@@ -112,7 +112,7 @@ for price in prices:
     print(price.instrument_uid, price.price, price.timestamp)
 ~~~
 
-Ticker resolution never picks an arbitrary first match. Specify class_code when multiple UIDs match. Use instrument_id instead of deprecated FIGI in market requests.
+Ticker resolution never picks an arbitrary first match. FindInstrument returns short records; after selecting a single UID, the client requests the full GetInstrumentBy card on the same channel. Specify class_code when multiple UIDs match: error candidates contain InstrumentCandidate without currency or price increment, and no detail RPCs are issued. UID, ticker and class are checked before returning the full Instrument. Use instrument_id instead of deprecated FIGI in market requests.
 
 ~~~python
 from datetime import datetime, timezone

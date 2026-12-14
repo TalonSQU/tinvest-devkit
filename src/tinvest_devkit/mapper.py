@@ -15,6 +15,7 @@ from t_tech.invest import (
 from tinvest_devkit.models import (
     HistoricCandle,
     Instrument,
+    InstrumentCandidate,
     LastPrice,
     MoneyPosition,
     Operation,
@@ -58,6 +59,22 @@ def map_last_price(
         price_type=int(
             value.last_price_type
         ),
+    )
+
+
+def map_instrument_candidate(value) -> InstrumentCandidate:
+    if not value.uid:
+        raise ValueError("T-Invest instrument response has no canonical UID")
+    return InstrumentCandidate(
+        uid=value.uid,
+        ticker=value.ticker,
+        figi=value.figi or None,
+        class_code=value.class_code,
+        instrument_type=value.instrument_type,
+        name=value.name,
+        lot=int(value.lot),
+        api_trade_available=bool(value.api_trade_available_flag),
+        position_uid=value.position_uid or None,
     )
 
 

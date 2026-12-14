@@ -41,7 +41,7 @@ TInvestReadClient.for_account reads GetAccounts, requires exactly one ID match a
 
 ## Instruments and market data
 
-GetInstrumentBy uses UID and checks the response identity. Ticker discovery filters exact case-insensitive matches; multiple UIDs require class_code, conflicting metadata for one UID is an error. Lot, currency and minimum price increment are metadata, not trading decisions. LastPrice and HistoricCandle requests use instrument_id instead of deprecated FIGI; timestamps, volume and candle completeness are preserved.
+GetInstrumentBy uses UID and checks the response identity. Ticker discovery filters exact case-insensitive matches; multiple UIDs require class_code, conflicting metadata for one UID is an error. Lot, currency and minimum price increment are metadata, not trading decisions. FindInstrument returns InstrumentShort without currency or tick size: one-pass UID selection, then GetInstrumentBy on the same channel with UID/ticker/class verification only for a unique match; ambiguity yields InstrumentCandidate records without detail RPCs. LastPrice and HistoricCandle requests use instrument_id instead of deprecated FIGI; timestamps, volume and candle completeness are preserved.
 
 ## Retries and operations
 

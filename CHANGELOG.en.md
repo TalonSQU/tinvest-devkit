@@ -4,6 +4,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.6 — candidate
+
+- Fixed FindInstrument contract: short records are no longer treated as full cards. After UID selection, one GetInstrumentBy runs on the same channel.
+- Ambiguity candidates use InstrumentCandidate without unconfirmed currency or tick size. Full-card UID, ticker and class are checked; actual protobuf response tests added.
+
 ## 0.1.5 — candidate
 
 - The default transport uses four unary services of the pinned SDK without invoking Client.__enter__ or setting up its Sentry error hub.

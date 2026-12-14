@@ -8,7 +8,7 @@ from tinvest_devkit.client import (
     TInvestReadClient,
 )
 from tinvest_devkit.config import Settings
-from tinvest_devkit.mapper import map_instrument
+from tinvest_devkit.mapper import map_instrument, map_instrument_candidate
 
 
 def sdk_instrument(
@@ -102,15 +102,17 @@ def test_resolve_instrument_requires_unique_ticker_and_class():
     service = FakeInstrumentsService(instruments=[
         sdk_instrument(uid="ru", class_code="TQBR"),
         sdk_instrument(uid="us", class_code="SPBXM"),
-    ])
+    ], instrument=sdk_instrument(uid="ru", class_code="TQBR"))
 
     with pytest.raises(InstrumentResolutionError, match="ambiguous") as error:
         client_for(service).resolve_instrument(" sber ")
+    assert service.get_requests == []
 
     assert {item.class_code for item in error.value.candidates} == {"TQBR", "SPBXM"}
     selected = client_for(service).resolve_instrument("SBER", class_code="TQBR")
     assert selected.uid == "ru"
     assert service.find_requests[0] == {"query": "sber"}
+    assert len(service.get_requests) == 1
 
 
 def test_resolve_instrument_rejects_no_exact_ticker_match():
@@ -130,7 +132,7 @@ def test_resolve_instrument_requires_nonempty_ticker():
 def test_resolve_instrument_collapses_identical_duplicates():
     service = FakeInstrumentsService(instruments=[
         sdk_instrument(), sdk_instrument(), sdk_instrument(ticker="OTHER"),
-    ])
+    ], instrument=sdk_instrument())
     assert client_for(service).resolve_instrument(" sber ", class_code="tqbr").uid == "uid-1"
 
 
@@ -167,13 +169,13 @@ def test_resolve_instrument_large_unique_set_maps_once(monkeypatch):
     from tinvest_devkit import client as client_module
 
     calls = []
-    original = client_module.map_instrument
+    original = client_module.map_instrument_candidate
 
     def counted(value):
         calls.append(value.uid)
         return original(value)
 
-    monkeypatch.setattr(client_module, "map_instrument", counted)
+    monkeypatch.setattr(client_module, "map_instrument_candidate", counted)
     instruments = [sdk_instrument(uid=f"uid-{i:04d}") for i in range(1000)]
     with pytest.raises(InstrumentResolutionError, match="ambiguous") as error:
         client_for(FakeInstrumentsService(instruments=instruments)).resolve_instrument("SBER")
@@ -185,7 +187,7 @@ def test_resolve_instrument_matches_baseline_on_synthetic_cases():
     from itertools import product
 
     def baseline(values):
-        matches = [map_instrument(value) for value in values]
+        matches = [map_instrument_candidate(value) for value in values]
         by_uid = {value.uid: value for value in matches}
         if any(previous != current for uid, current in by_uid.items()
                for previous in matches if previous.uid == uid):
@@ -195,12 +197,13 @@ def test_resolve_instrument_matches_baseline_on_synthetic_cases():
         if len(by_uid) > 1:
             return ("ambiguous", tuple(sorted(by_uid.values(),
                     key=lambda item: (item.class_code, item.uid))))
-        return ("unique", tuple(by_uid.values()))
+        return ("unique", tuple(by_uid))
 
     def current(values):
         try:
+            full = values[-1] if values else None
             return ("unique", (client_for(FakeInstrumentsService(
-                instruments=values)).resolve_instrument("SBER"),))
+                instruments=values, instrument=full)).resolve_instrument("SBER").uid,))
         except InstrumentResolutionError as error:
             if "conflicting metadata" in str(error):
                 return ("conflict", ())
@@ -215,3 +218,30 @@ def test_resolve_instrument_matches_baseline_on_synthetic_cases():
     for size in range(5):
         for values in product((first, conflict, second), repeat=size):
             assert current(values) == baseline(values)
+
+
+def test_resolve_instrument_short_does_not_invent_full_metadata():
+    short = sdk_instrument()
+    del short.currency
+    del short.min_price_increment
+    full = sdk_instrument()
+    full.currency = "usd"
+    full.min_price_increment = Quotation(units=0, nano=100_000_000)
+    service = FakeInstrumentsService(instruments=[short], instrument=full)
+    result = client_for(service).resolve_instrument("SBER")
+    assert result.currency == "usd"
+    assert str(result.min_price_increment) == "0.1"
+    assert len(service.find_requests) == len(service.get_requests) == 1
+
+
+@pytest.mark.parametrize("full", [
+    sdk_instrument(uid="different"),
+    sdk_instrument(ticker="OTHER"),
+    sdk_instrument(class_code="OTHER"),
+    None,
+])
+def test_resolution_rejects_mismatched_full_card(full):
+    service = FakeInstrumentsService(instruments=[sdk_instrument()], instrument=full)
+    with pytest.raises(InstrumentResolutionError):
+        client_for(service).resolve_instrument("SBER")
+    assert len(service.get_requests) == 1
