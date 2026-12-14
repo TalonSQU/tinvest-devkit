@@ -1,0 +1,55 @@
+{
+  "status": "CANDIDATE_NOT_APPROVED",
+  "source_head": "a23db533cb0ab56e7fd8c740d91b50c5d38fb5f2",
+  "workflow_run": 49311830803,
+  "targets": [
+    {
+      "target": "ubuntu-py3.11",
+      "job_id": 151731162198,
+      "packages": 30,
+      "sha256": "f2e64b6c689d90bc755e0eab8eb7f37211808ef3d39f9d0844443fbbe5155663"
+    },
+    {
+      "target": "ubuntu-py3.12",
+      "job_id": 151731161703,
+      "packages": 30,
+      "sha256": "f74226b59fd72c0c84325e7debab452fa2541834aae656ff69f009852bd07172"
+    },
+    {
+      "target": "ubuntu-py3.13",
+      "job_id": 151731161730,
+      "packages": 29,
+      "sha256": "3d768df83fdd0935eb59ba91ace563df4e970c159f58749e009603be4ab36788"
+    },
+    {
+      "target": "ubuntu-py3.14",
+      "job_id": 151731161764,
+      "packages": 29,
+      "sha256": "f10e7bfab30fb3d747aeeea46f320951f7559468207d8ecb348b1dcf05edd3e6"
+    },
+    {
+      "target": "windows-py3.11",
+      "job_id": 151731161533,
+      "packages": 30,
+      "sha256": "5462258f06caf68684ef0f4cc77a19e3783839044234d2e0c4fbbbfdb8fac4e6"
+    },
+    {
+      "target": "windows-py3.12",
+      "job_id": 151731161911,
+      "packages": 30,
+      "sha256": "e464cac8d4dc87f3c3d5af1be153433e80b8b8a977d7bfc7bb32c4d29f56f718"
+    },
+    {
+      "target": "windows-py3.13",
+      "job_id": 151731161987,
+      "packages": 29,
+      "sha256": "adbd0b2cc5eb44c8df9478c9bdd56c7c482ad3c177c5c09bf75a6ca831d123c2"
+    },
+    {
+      "target": "windows-py3.14",
+      "job_id": 151731161402,
+      "packages": 29,
+      "sha256": "51d5d6bcce01fc5af312785388918f4e5feaf58c13cb6681c1ea7162380fc393"
+    }
+  ]
+}

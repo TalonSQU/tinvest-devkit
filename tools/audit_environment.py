@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -11,7 +12,10 @@ import venv
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-AUDITOR = "pip-audit==2.10.1"
+if __package__:
+    from .sca_lock import query_osv, select_lock, verify_inventory
+else:
+    from sca_lock import query_osv, select_lock, verify_inventory
 # These are local/source-distributed packages, not necessarily indexed by PyPI.
 EXPECTED_UNINDEXED = {"tinvest-devkit", "t-tech-investments"}
 
@@ -73,9 +77,22 @@ def summarize(snapshot: list[dict], report: dict, returncode: int) -> dict:
             "duplicate_advisories": duplicates, "findings": list(findings.values())}
 
 
-def run(python: str, *args: str, timeout: int = 180, check: bool = True):
+def run(python: str, *args: str, timeout: int = 180, check: bool = True, env=None):
     return subprocess.run([python, *args], capture_output=True, text=True,
-                          timeout=timeout, check=check)
+                          timeout=timeout, check=check, env=env)
+
+
+def prepare_scanner(scanner: str, lock: Path, pins: dict[str, str]) -> None:
+    env = {key: value for key, value in os.environ.items()
+           if not key.upper().startswith(("PIP_", "PIP_AUDIT_"))}
+    env["PIP_CONFIG_FILE"] = os.devnull
+    run(scanner, "-I", "-m", "pip", "--isolated", "install", "--index-url", "https://pypi.org/simple",
+        "--disable-pip-version-check", "--no-input", "--no-cache-dir", "--force-reinstall",
+        "--only-binary=:all:", "--require-hashes", "--no-deps", "-r", str(lock),
+        timeout=300, env=env)
+    run(scanner, "-I", "-m", "pip", "--isolated", "check", env=env)
+    verify_inventory(pins, json.loads(run(scanner, "-I", "-m", "pip", "--isolated",
+                                          "list", "--format=json", env=env).stdout))
 
 
 def main() -> int:
@@ -92,11 +109,18 @@ def main() -> int:
         before = json.loads(run(target, "-m", "pip", "list", "--format=json", *path_args).stdout)
         print("STACK_SNAPSHOT " + json.dumps(before, sort_keys=True), flush=True)
         print("STACK_INVENTORY_SHA256 " + snapshot_fingerprint(before), flush=True)
+        scanner_target, lock, pins, lock_digest = select_lock(
+            Path(__file__).resolve().parents[1] / "locks" / "sca", require_verified=True)
+        toolchain_audit = query_osv(pins)
+        print("STACK_SCANNER " + json.dumps(toolchain_audit | {"target": scanner_target,
+              "lock_sha256": lock_digest}, sort_keys=True), flush=True)
+        if toolchain_audit["status"] != "NO_KNOWN_FINDINGS":
+            return 1
         with TemporaryDirectory(prefix="tinvest-auditor-") as directory:
             venv.EnvBuilder(with_pip=True).create(directory)
             scanner = str(Path(directory) / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python"))
-            run(scanner, "-m", "pip", "install", "--disable-pip-version-check", AUDITOR, timeout=300)
-            audit = run(scanner, "-m", "pip_audit", "--format=json", "--desc=off",
+            prepare_scanner(scanner, lock, pins)
+            audit = run(scanner, "-I", "-m", "pip_audit", "--format=json", "--desc=off",
                         "--aliases=on", "--progress-spinner=off", "--timeout=15",
                         *path_args, timeout=300, check=False)
             try:
@@ -104,6 +128,8 @@ def main() -> int:
             except json.JSONDecodeError:
                 print(f"STACK_AUDIT_ERROR invalid or missing JSON; exit={audit.returncode}", file=sys.stderr)
                 return 1
+            verify_inventory(pins, json.loads(run(scanner, "-I", "-m", "pip", "--isolated",
+                                                   "list", "--format=json").stdout))
         after = json.loads(run(target, "-m", "pip", "list", "--format=json", *path_args).stdout)
         if index_rows(before) != index_rows(after):
             raise ValueError("target environment changed during scan")

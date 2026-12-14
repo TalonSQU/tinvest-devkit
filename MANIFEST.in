@@ -2,4 +2,4 @@ include *.md LICENSE requirements.txt requirements-dev.txt constraints-ci.txt co
 recursive-include docs *.md
 global-exclude .env *.db *.sqlite3 *.py[cod]
 
-recursive-include locks *.txt
+recursive-include locks *.txt *.json
