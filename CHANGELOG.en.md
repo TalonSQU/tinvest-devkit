@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.12 — candidate
+
+- Added a diagnostic official SDK wheel probe without installation: registry URL and SHA-256, byte and METADATA verification, rejection of redirects outside the project. Registry unavailability is recorded separately; SDK pin unchanged.
+
 ## 0.1.11 — candidate
 
 - Added explicit read-only session `with client.session() as session`: one transport for sequential requests, context cleanup, rejection after exit, nested sessions, token changes and cross-thread calls. Parent keeps existing behavior; retry/deadline policy unchanged. RPC benchmark measures the new public API.
