@@ -39,3 +39,37 @@ def test_osv_positive_control_and_findings():
 def test_osv_fail_closed(results):
     with pytest.raises(ValueError):
         review_osv({"pip": "1"}, {"results": results})
+
+
+
+def test_all_committed_locks_match_evidence(monkeypatch):
+    from pathlib import Path
+    from tools.sca_lock import select_lock
+
+    root = Path(__file__).resolve().parents[1] / "locks" / "sca"
+    for os_name in ("linux", "win32"):
+        for minor in ("3.11", "3.12", "3.13", "3.14"):
+            monkeypatch.setattr("tools.sca_lock.target_environment",
+                                lambda: {"sys_platform": os_name, "python_version": minor})
+            target, path, pins, digest = select_lock(root, require_verified=True)
+            assert path.name == target + ".txt"
+            assert len(digest) == 64
+            assert len(pins) == (30 if minor in ("3.11", "3.12") else 29)
+
+
+def test_scanner_install_enforces_hashes_and_inventory(monkeypatch, tmp_path):
+    import json
+    from types import SimpleNamespace
+    from tools.audit_environment import prepare_scanner
+
+    calls = []
+    def fake_run(python, *args, **kwargs):
+        calls.append((args, kwargs))
+        return SimpleNamespace(stdout=json.dumps([{"name": "pip", "version": "1"}]))
+    monkeypatch.setattr("tools.audit_environment.run", fake_run)
+    prepare_scanner("synthetic-python", tmp_path / "lock.txt", {"pip": "1"})
+    assert len(calls) == 3
+    assert {"--require-hashes", "--no-deps", "--only-binary=:all:", "--isolated"} <= set(calls[0][0])
+    assert calls[0][1]["env"]["PIP_CONFIG_FILE"]
+    with pytest.raises(ValueError):
+        prepare_scanner("synthetic-python", tmp_path / "lock.txt", {"pip": "2"})

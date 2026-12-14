@@ -10,28 +10,20 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import platform
 import re
 import subprocess
 import sys
 import tempfile
 from urllib.parse import urlsplit
 
-ROOTS = {"pip-audit": "2.10.1", "pip": "26.3.1", "setuptools": "84.2.1"}
+if __package__:
+    from .sca_lock import ROOTS, target_environment
+else:
+    from sca_lock import ROOTS, target_environment
 MAX_REPORT = 8 * 1024 * 1024
 DIGEST = re.compile(r"[a-f0-9]{64}")
 NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 VERSION = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9.!+_-]*")
-
-
-def target_environment():
-    python = f"{sys.version_info.major}.{sys.version_info.minor}"
-    machine = platform.machine().lower()
-    if (sys.platform not in {"linux", "win32"} or python not in {"3.11", "3.12", "3.13", "3.14"}
-            or machine not in {"amd64", "x86_64"} or platform.python_implementation() != "CPython"):
-        raise ValueError("unsupported target")
-    return {"sys_platform": sys.platform, "python_version": python,
-            "platform_machine": platform.machine(), "implementation_name": "cpython"}
 
 
 def review_report(report: dict, target: dict) -> dict:
