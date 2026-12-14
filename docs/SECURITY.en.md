@@ -41,3 +41,7 @@ Inspect git status, diff and index before committing: exclude .env, databases, e
 Remove tokens, IDs, financial data, raw responses and .env contents from logs and screenshots before sharing. Do not file public issues with secrets; use sanitized output and synthetic identifiers. CodeQL and tests do not establish the absence of all vulnerabilities.
 
 [Contents](INDEX.en.md) | [Troubleshooting](TROUBLESHOOTING.en.md)
+
+## Installed dependency audit
+
+The additional Stack workflow uses [pip-audit 2.10.1](https://pypi.org/project/pip-audit/2.10.1/) in a separate venv. The scanner is not installed into the target environment, does not upgrade target packages, and receives no broker data. PyPI Advisory Database checks known advisories by name/version; matching a version does not attest artifact provenance. Skipped tinvest-devkit and t-tech-investments are not deemed safe: PARTIAL. Unexpected skips, composition/version mismatches, report errors and findings require investigation. pip check verifies dependency consistency, not CVEs. Do not audit private packages or user environments without authorization.
