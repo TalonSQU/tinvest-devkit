@@ -4,6 +4,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.7 — candidate
+
+- Four read-only adapters use generated unary services and request objects in SDK 1.49.3 instead of deprecated services. Public calls and custom client_factory contract remain unchanged.
+- Expanded populated loopback tests for accounts, operations, positions, portfolio, prices, candles, exact Decimal and read-only boundary. SDK pin unchanged.
+
 ## 0.1.6 — candidate
 
 - Fixed FindInstrument contract: short records are no longer treated as full cards. After UID selection, one GetInstrumentBy runs on the same channel.
