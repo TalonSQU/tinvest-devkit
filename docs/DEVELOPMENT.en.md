@@ -1,0 +1,90 @@
+# Development
+
+[Русский — оригинал](DEVELOPMENT.md) | [English](DEVELOPMENT.en.md)
+
+## Purpose and environment
+
+The devkit is shared integration infrastructure; application logic belongs to separate projects. Python 3.11+, Git, access to the pinned SDK archive on GitHub and PowerShell for the Windows examples are required. SDK 1.49.3, commit 5b3bcca6 and the archive digest are pinned.
+
+~~~powershell
+Set-Location "<repository-directory>"
+python -m venv .venv
+$PY = Join-Path $PWD ".venv/Scripts/python.exe"
+& $PY -m pip install --upgrade pip
+& $PY -m pip install -r requirements.txt
+& $PY -m pip install -r requirements-dev.txt
+& $PY -m pip install -e .
+~~~
+
+On Linux use .venv/bin/python. Do not downgrade shared system tools or upgrade the SDK without compatibility checks.
+
+## Checks
+
+~~~powershell
+& $PY -m pytest
+& $PY -m compileall -q src tests
+& $PY -m pip check
+git diff --check
+git status --short
+~~~
+
+On 2026-12-14 the original 0.1.1 CI confirmed 79 tests and 16 warnings on Windows and Linux; 61 tests is the historical 0.1.0 baseline. These are not permanent contracts. Targeted checks:
+
+~~~powershell
+& $PY -m pytest tests/test_client.py -q
+& $PY -m pytest tests/test_config.py -q
+& $PY -m pytest tests/test_mapper.py -q
+& $PY -m pytest tests/test_doctor.py -q
+& $PY -m pytest tests/test_instruments.py -q
+& $PY -m pytest tests/test_scaffold.py -q
+& $PY -m pytest tests/test_bootstrap.py -q
+~~~
+
+Cycle: inventory → small change → targeted tests → risk-based full regression → compileall and pip check → inspect diff and index → commit → required CI. Run git diff --check and git diff --cached --check before and after staging. Exclude real .env, databases, temporary directories and nested repositories.
+
+## Client and SDK
+
+For new read-only methods inspect the official contract, actual SDK signatures, request and response fields; define an application-owned model, implement mapper and client, add fake-service tests, then run targeted and full regression. SDK models are dataclass-like; use inspect.signature and dataclasses.fields rather than assuming a protobuf DESCRIPTOR.
+
+Mappers contain no accounting, taxes, strategies or persistence. Convert units and nano to Decimal without float. Read-only methods only. Retry UNAVAILABLE automatically; do not retry UNAUTHENTICATED, INVALID_ARGUMENT, PERMISSION_DENIED or rate limits by default. See the [contract snapshot](TINVEST_API_BASELINE.en.md).
+
+## Doctor
+
+Verify token concealment, distinct configuration and network errors, explicit account selection for multiple accounts and exit codes. Unit tests require no real account. Real smoke only with an authorized read-only token:
+
+~~~powershell
+tinvest-devkit doctor --env "<application-directory>/.env"
+~~~
+
+READY means no errors or warnings; READY WITH WARNINGS means no blocking failures; both return 0, NOT READY returns 1. Do not share real IDs, tokens or financial information.
+
+## Scaffold and bootstrap
+
+Scaffold deterministically creates files only, without network, .venv, secrets or API calls. Use tmp_path. Check a temporary destination, new --no-bootstrap, file tree and pyproject, starter source and absence of real .env; then safely remove the temporary project.
+
+Bootstrap is separate; use BootstrapCommand and fake runners. Bootstrap changes require an independent temporary project: venv, dependencies, editable devkit and generated package, optional Git, pytest and compileall. Do not persist the machine-specific devkit path in generated source. The current bootstrap pytest version is pinned separately from requirements-dev.txt; reconcile it when changing it.
+
+~~~powershell
+tinvest-devkit new MyProject --destination "<temporary-directory>"
+tinvest-devkit new MyProject --no-bootstrap
+tinvest-devkit new MyProject --no-git
+~~~
+
+CLI connects doctor, scaffold and bootstrap; it does not implement broker mapping or accounting.
+
+## Documentation, warnings and Git
+
+Update README, architecture, development, security, troubleshooting and CHANGELOG when relevant behavior changes. Keep Russian originals and English translations in sync; see [contents and policy](INDEX.en.md). Do not retroactively alter historical evidence. MANIFEST.in includes both language versions in the source distribution; CI checks wheel and sdist without adding documentation to the runtime package.
+
+SDK 1.49.3 emits DeprecationWarning for structures containing FIGI; determine the origin before suppression. Line endings: LF for .py/.md/.toml/.ini, CRLF for .ps1/.cmd/.bat; do not normalize the entire repository unnecessarily.
+
+Keep temporary projects, nested .git, real .env and build artifacts out of the index. Before committing verify tests, compileall, diff, index, absence of secrets and a short natural commit message reflecting the actual change. Optional feat/fix/test/docs/chore/refactor prefixes are not a substitute for meaning.
+
+~~~powershell
+git status
+git log --oneline --decorate --graph -10
+~~~
+
+Preserve verified state before pushing. Main is protected by PR, successful Windows/Linux CI and CodeQL; do not bypass requirements. Preserve other people's changes rather than enforcing cleanliness through data loss.
+
+[Contents](INDEX.en.md) | [Troubleshooting](TROUBLESHOOTING.en.md)

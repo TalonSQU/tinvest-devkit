@@ -1,0 +1,150 @@
+# tinvest-devkit
+
+[Русский — оригинал](README.md) | [English](README.en.md)
+
+**Version 0.1.2 — development candidate** (published release: 0.1.1)
+
+Reusable tools for Python projects using the T-Invest API. Broker API access is strictly read-only.
+
+The package isolates application code from official SDK structures, providing application-owned models, mapping, configuration, diagnostics and new-project scaffolding and bootstrap.
+
+## Status and features
+
+- Python 3.11+; t-tech-investments SDK 1.49.3 pinned until upgrade compatibility is verified.
+- Account discovery, money and security positions, portfolio snapshots, last prices, historical candles and executed operations.
+- Canonical instrument UID, explicit class_code for ambiguous tickers, lot, currency and minimum price increment metadata.
+- Exact Decimal financial values, application-owned models and .env configuration.
+- Validated account-bound read scope, bounded pagination and repeated-cursor detection.
+- Bounded retry for gRPC UNAVAILABLE.
+- doctor and new commands, project generation, virtual environment, dependency installation and optional Git initialization.
+- 79 tests in the original 0.1.1 snapshot; regression does not require a live broker.
+
+## Safety
+
+The public client does not place or cancel orders, create stop orders or modify accounts. Use read-only tokens. Never commit real .env files, tokens, broker exports, production databases or private financial information. See [security](docs/SECURITY.en.md).
+
+## Requirements and installation
+
+Python 3.11+, Git for automatic initialization and GitHub access for the pinned official SDK archive are required. SDK source: [Invest-SDK/invest-python](https://github.com/Invest-SDK/invest-python), commit 5b3bcca6 and archive SHA-256 in the manifests. This route was selected when the registry was unavailable; verify the official source before changing it.
+
+~~~powershell
+git clone https://github.com/TalonSQU/tinvest-devkit.git
+cd tinvest-devkit
+python -m venv .venv
+$PY = Join-Path $PWD ".venv/Scripts/python.exe"
+& $PY -m pip install --upgrade pip
+& $PY -m pip install -r requirements.txt
+& $PY -m pip install -r requirements-dev.txt
+& $PY -m pip install -e .
+& $PY -m pytest
+~~~
+
+On Linux use .venv/bin/python instead of .venv/Scripts/python.exe. Automatic project bootstrap requires the devkit source checkout, not just an installed wheel.
+
+## CLI
+
+~~~powershell
+tinvest-devkit --help
+python -m tinvest_devkit --help
+tinvest-devkit new MyInvestProject
+tinvest-devkit new MyInvestProject --destination "<projects-directory>"
+tinvest-devkit new MyInvestProject --no-bootstrap
+tinvest-devkit new MyInvestProject --no-git
+~~~
+
+By default new generates files and .venv, installs the SDK, local devkit, pytest and generated package, initializes Git and runs pytest and compileall. --no-bootstrap generates files only; --no-git skips Git initialization. Existing directories are never overwritten; real credentials are not copied.
+
+Starter structure: docs/ARCHITECTURE.md and docs/ARCHITECTURE.en.md, src/myinvestproject/{__init__.py,main.py}, tests/{__init__.py,test_smoke.py}, .env.example, .gitattributes, .gitignore, pyproject.toml, pytest.ini, README.md and README.en.md. Russian documentation is primary. The starter application discovers accounts; the smoke test checks imports.
+
+## Configuration and diagnostics
+
+Create local .env from .env.example:
+
+~~~text
+TINVEST_TOKEN=
+TINVEST_ACCOUNT_ID=
+~~~
+
+A token is required; account ID is optional for account discovery. Account-specific requests require an explicit ID or configured settings. Environment variables take precedence over file values.
+
+~~~powershell
+tinvest-devkit doctor
+tinvest-devkit doctor --env "<project-directory>/.env"
+~~~
+
+Doctor checks Python, SDK, configuration file, broker connectivity, accounts, selected account, positions, portfolio and market data. READY and READY WITH WARNINGS exit 0; NOT READY exits 1. If only one account is available, diagnostics may use it with a warning; multiple accounts require explicit selection. The ordinary configuration message hides the token, but sanitize diagnostic output before sharing.
+
+## Python examples
+
+~~~python
+from tinvest_devkit.client import TInvestReadClient
+from tinvest_devkit.config import load_settings
+
+client = TInvestReadClient(load_settings())
+for account in client.get_accounts():
+    print(account.account_id, account.name, account.status)
+~~~
+
+Explicitly choose a validated broker ID:
+
+~~~python
+scope = client.for_account("your-account-id")
+positions = scope.get_positions()
+portfolio = scope.get_portfolio()
+operations = scope.get_all_operations(max_pages=100)
+for operation in operations:
+    print(operation.timestamp, operation.operation_type, operation.description)
+for position in positions.securities:
+    print(position.ticker, position.balance, position.instrument_uid)
+for position in portfolio.positions:
+    print(position.ticker, position.quantity, position.current_price)
+~~~
+
+Account scope requires exactly one ID match in the account list and validates IDs echoed by position and portfolio snapshots. It is not a substitute for token authorization. Direct get_positions, get_portfolio, get_security_positions and get_all_operations methods also accept account_id.
+
+Executed operation history is complete within the configured page bound or raises OperationPaginationError. A repeated cursor or missing next_cursor when has_next=True is an error. Commissions and trades are included when returned by the broker.
+
+~~~python
+instrument = client.get_instrument("instrument-uid")
+instrument = client.resolve_instrument("SBER", class_code="TQBR")
+prices = client.get_last_prices(["instrument-uid-1", "instrument-uid-2"])
+for price in prices:
+    print(price.instrument_uid, price.price, price.timestamp)
+~~~
+
+Ticker resolution never picks an arbitrary first match. Specify class_code when multiple UIDs match. Use instrument_id instead of deprecated FIGI in market requests.
+
+~~~python
+from datetime import datetime, timezone
+
+candles = client.get_historical_candles(
+    "instrument-uid",
+    from_=datetime(2026, 8, 1, tzinfo=timezone.utc),
+    to=datetime(2026, 8, 24, tzinfo=timezone.utc),
+)
+~~~
+
+## Precision, models and retries
+
+money_value_to_decimal and quotation_to_decimal in tinvest_devkit.mapper convert units/nano into Decimal without intermediate float. Models: Account, Trade, Operation, LastPrice, Instrument, SecurityPosition, MoneyPosition, PositionsSnapshot, PortfolioPosition, PortfolioSnapshot and HistoricCandle. Position snapshots include money, blocked money, securities and loading-state metadata. Portfolio snapshots retain broker data rather than calculating application P&L.
+
+Three attempts by default for UNAVAILABLE with 0.5 and 1.0-second delays. Authentication, rate-limit and other unconfirmed transient failures are not retried automatically.
+
+~~~python
+client = TInvestReadClient(load_settings(), retry_attempts=5, retry_delay_seconds=1.0)
+~~~
+
+## Architecture and testing
+
+T-Invest API → official SDK → client.py → mapper.py / models.py → application. Strategies, accounting, P&L, tax rules, storage, bots and interfaces belong to consuming projects.
+
+The ordinary suite uses fake SDK services, temporary directories and fake command runners. Live connectivity is checked separately through doctor; bootstrap changes require an independent temporary project. SDK 1.49.3 emits warnings about deprecated FIGI fields in request structures; this does not establish a devkit defect. Do not suppress warnings before diagnosis.
+
+## Documentation
+
+- [Contents](docs/INDEX.en.md)
+- [Architecture](docs/ARCHITECTURE.en.md), [development](docs/DEVELOPMENT.en.md), [troubleshooting](docs/TROUBLESHOOTING.en.md), [security](docs/SECURITY.en.md).
+- [Engineering decisions](docs/ENGINEERING_DECISIONS.en.md), [API contract snapshot](docs/TINVEST_API_BASELINE.en.md), [Rust practices](docs/RUST_ENGINEERING_GUIDE.en.md).
+- [Changelog](CHANGELOG.en.md), [0.1.1 release report](docs/RELEASE_0_1_1.en.md), [daily report](docs/DAILY_REPORT_2026-12-14.en.md), [roadmap](docs/ROADMAP.en.md).
+
+Source is in src/tinvest_devkit, examples in examples, tests in tests. Licensed under [Apache-2.0](LICENSE). This independent tool is not an official T-Bank product and does not provide investment advice.

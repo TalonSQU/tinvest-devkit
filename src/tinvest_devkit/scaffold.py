@@ -140,49 +140,84 @@ addopts = -ra
         "README.md": f"""
 # {project_name}
 
+[Русский — оригинал](README.md) | [English](README.en.md)
+
+Проект Т-Инвестиций, созданный с tinvest-devkit.
+
+## Настройка
+
+Создайте локальный .env из .env.example.
+
+~~~text
+TINVEST_TOKEN=
+TINVEST_ACCOUNT_ID=
+~~~
+
+Токен обязателен. ID счёта необязателен для получения списка счетов.
+
+Используйте токен только для чтения. Не добавляйте настоящий .env в Git.
+
+## Старт
+
+Приложение использует TInvestReadClient, load_settings, pytest и src-layout.
+Подготовка окружения и установка зависимостей выполняются этапом bootstrap.
+
+[Архитектура](docs/ARCHITECTURE.md)
+""",
+        "README.en.md": f"""
+# {project_name}
+
+[Русский — оригинал](README.md) | [English](README.en.md)
+
 T-Invest project generated with tinvest-devkit.
 
 ## Configuration
 
-Create `.env` from `.env.example`.
+Create local .env from .env.example.
 
-Required configuration:
-
+~~~text
 TINVEST_TOKEN=
-
-Optional account selection:
-
 TINVEST_ACCOUNT_ID=
+~~~
 
-Never commit the real `.env` file.
+A token is required. Account ID is optional for account discovery.
+
+Use a read-only token. Never commit the real .env.
 
 ## Starter
 
-The generated application uses:
+The application uses TInvestReadClient, load_settings, pytest and src-layout.
+Environment setup and dependency installation are handled by bootstrap.
 
-- `TInvestReadClient`;
-- `load_settings`;
-- read-only T-Invest access;
-- pytest;
-- src-layout.
-
-Environment creation and dependency installation are handled by
-the bootstrap stage of tinvest-devkit.
+[Architecture](docs/ARCHITECTURE.en.md)
 """,
         "docs/ARCHITECTURE.md": f"""
-# {project_name} - architecture
+# {project_name} — архитектура
 
-The generated project keeps T-Invest SDK-specific integration
-behind tinvest-devkit.
+[Русский — оригинал](ARCHITECTURE.md) | [English](ARCHITECTURE.en.md)
 
-Data flow:
+Специфичная интеграция SDK Т-Инвестиций находится за слоем tinvest-devkit.
 
-T-Invest API
--> tinvest-devkit
--> application code
+Поток данных: T-Invest API → tinvest-devkit → код приложения.
 
-Application-specific accounting, storage, analytics, strategies
-and interfaces belong to this project.
+Прикладной учёт, хранение, аналитика, стратегии и интерфейсы принадлежат этому проекту.
+Доступ к брокерскому API только на чтение.
+
+[Начало работы](../README.md)
+""",
+        "docs/ARCHITECTURE.en.md": f"""
+# {project_name} — architecture
+
+[Русский — оригинал](ARCHITECTURE.md) | [English](ARCHITECTURE.en.md)
+
+T-Invest SDK-specific integration is kept behind tinvest-devkit.
+
+Data flow: T-Invest API → tinvest-devkit → application code.
+
+Application accounting, persistence, analytics, strategies and interfaces belong to this project.
+Broker API access is read-only.
+
+[Getting started](../README.en.md)
 """,
         f"src/{package_name}/__init__.py": (
             f'"""{project_name} application package."""\n'
