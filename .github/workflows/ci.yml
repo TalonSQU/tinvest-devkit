@@ -48,6 +48,8 @@ jobs:
           ' _ "$(id -u)" "$(id -g)" "$py" "$HOME" "$hostns"
       - name: Measure loopback RPC baseline
         run: python tools/benchmark_rpc.py --samples 200
+      - name: Measure concurrent independent read sessions
+        run: python -m tools.benchmark_concurrent_rpc --workers 4 --samples-per-worker 40
       - name: Exercise fresh project bootstrap
         run: python tools/bootstrap_smoke.py
       - name: Compile package and tests
