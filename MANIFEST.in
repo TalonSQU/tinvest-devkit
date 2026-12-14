@@ -1,0 +1,3 @@
+include *.md LICENSE requirements.txt requirements-dev.txt pytest.ini .env.example
+recursive-include docs *.md
+global-exclude .env *.db *.sqlite3 *.py[cod]

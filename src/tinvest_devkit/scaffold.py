@@ -148,8 +148,12 @@ addopts = -ra
 
 Создайте локальный .env из .env.example.
 
-TINVEST_TOKEN= (обязательно)
-TINVEST_ACCOUNT_ID= (необязательно для списка счетов)
+~~~text
+TINVEST_TOKEN=
+TINVEST_ACCOUNT_ID=
+~~~
+
+Токен обязателен. ID счёта необязателен для получения списка счетов.
 
 Используйте токен только для чтения. Не добавляйте настоящий .env в Git.
 
@@ -171,8 +175,12 @@ T-Invest project generated with tinvest-devkit.
 
 Create local .env from .env.example.
 
-TINVEST_TOKEN= (required)
-TINVEST_ACCOUNT_ID= (optional for account discovery)
+~~~text
+TINVEST_TOKEN=
+TINVEST_ACCOUNT_ID=
+~~~
+
+A token is required. Account ID is optional for account discovery.
 
 Use a read-only token. Never commit the real .env.
 

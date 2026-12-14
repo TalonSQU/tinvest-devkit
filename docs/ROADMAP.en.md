@@ -7,7 +7,7 @@ Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
 | TDK-CI-01 | P1 | DONE: synchronized CodeQL | PR #13 and main CI/CodeQL PASS; next grouped updates not yet observed |
-| TDK-DOC-01 | P1 | REVIEW: bilingual documentation | All pairs, links, templates, regression and required CI |
+| TDK-DOC-01 | P1 | REVIEW: bilingual documentation | All pairs, links, templates, regression, sdist and required CI; DONE once the corresponding PR is merged |
 | TDK-SEC-01 | P1 | READY: diagnostic data protection | Synthetic tokens absent from repr and error output, useful diagnostics retained |
 | TDK-SDK-01 | P1 | READY: SDK update verification | Exact upstream diff, compatibility, build, regression and read-only smoke |
 | TDK-RPC-01 | P1 | READY: deadlines and failures | Verified timeout contract, failure/retry without bursts, metrics |

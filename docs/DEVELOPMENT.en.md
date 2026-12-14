@@ -74,7 +74,7 @@ CLI connects doctor, scaffold and bootstrap; it does not implement broker mappin
 
 ## Documentation, warnings and Git
 
-Update README, architecture, development, security, troubleshooting and CHANGELOG when relevant behavior changes. Keep Russian originals and English translations in sync; see [contents and policy](INDEX.en.md). Do not retroactively alter historical evidence.
+Update README, architecture, development, security, troubleshooting and CHANGELOG when relevant behavior changes. Keep Russian originals and English translations in sync; see [contents and policy](INDEX.en.md). Do not retroactively alter historical evidence. MANIFEST.in includes both language versions in the source distribution; CI checks wheel and sdist without adding documentation to the runtime package.
 
 SDK 1.49.3 emits DeprecationWarning for structures containing FIGI; determine the origin before suppression. Line endings: LF for .py/.md/.toml/.ini, CRLF for .ps1/.cmd/.bat; do not normalize the entire repository unnecessarily.
 
