@@ -280,3 +280,8 @@ PR #35: разрешённый набор 32/32 проверен SCA в двух
 
 - Main 0.1.24 `003843161c9d4908041934d291627bf1812df9bf`: CI 49325078436, Stack 49325078458, CodeQL 49325078293, Build 49325078578, WFP 49325078316 PASS.
 - PR #41 `b56449d54e78b39d427bf7f7ce6026aa8be44581`: CI 49325259498, Stack 49325259597, CodeQL 49325259573, Build 49325259469, WFP 49325259520 PASS. Previous 9/9 wheelhouse controls recorded above. Candidate 0.1.25, fresh CI required. SDK 1.49.3 unchanged. Ordinary CI and user bootstrap remain separate. No release.
+
+## Унификация установки CI/Stack
+
+- Main 0.1.25 `02f93a0973cc333ed1c4dc380c3b21d967aee43f`: #41 принят после 5/5 PASS точного кандидата `ffc750f7fabad489240fdb4be19ccff3b8f055fe`: CI 49329698095, Stack 49329698133, CodeQL 49329698130, Build 49329698123, WFP 49329698218. Main post-merge отдельно.
+- Следующая задача: общий `install_ci_target.py` для CI/Stack, единая hash-lock/PEP517/inventory процедура, проверка SHA wheelhouse после SDK/devkit; чистые venv, сохранение имён обязательных jobs. Обычный bootstrap smoke и WFP отдельно. Кандидат не резервирует новую версию; приёмка текущего HEAD необходима. SDK pin unchanged.
