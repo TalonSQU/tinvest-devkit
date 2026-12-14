@@ -101,3 +101,77 @@ def test_transport_diagnostics_are_typed_and_do_not_echo_raw_reason():
     assert transport_reason(URLError(ConnectionRefusedError(111, "private-host"))) == "CONNECTION_REFUSED code=111"
     assert transport_reason(URLError("https://user:private@example.invalid")) == "UNKNOWN_TRANSPORT"
     assert transport_reason(ssl.SSLError(1, "private-certificate")) == "TLS code=1"
+
+
+@pytest.mark.parametrize("text", ["curl 8.3.0 (Windows) Schannel", "curl 8.19.0 OpenSSL/3.5", ""])
+def test_native_curl_requires_supported_schannel(text):
+    from tools.probe_sdk import validate_native_curl_version
+    with pytest.raises(ProbeBlocked):
+        validate_native_curl_version(text)
+
+
+def test_native_curl_supported():
+    from tools.probe_sdk import validate_native_curl_version
+    validate_native_curl_version("curl 8.4.0 (Windows) libcurl/8.4.0 Schannel\n")
+
+
+def test_native_environment_discards_ca_override_and_tls_key_log(monkeypatch):
+    from tools.probe_sdk import native_environment
+    for name in ("SSL_CERT_FILE", "CURL_CA_BUNDLE", "SSLKEYLOGFILE", "CURL_SSL_BACKEND"):
+        monkeypatch.setenv(name, "synthetic")
+    env = native_environment()
+    assert not any(name in env for name in ("SSL_CERT_FILE", "CURL_CA_BUNDLE", "SSLKEYLOGFILE", "CURL_SSL_BACKEND"))
+
+
+@pytest.mark.parametrize("code,status,body,error", [
+    (0, "200", b"ok", None),
+    (0, "302", b"redirect", ProbeBlocked),
+    (60, "000", b"", ProbeBlocked),
+    (63, "200", b"", ProbeRejected),
+    (0, "200", b"too much data", ProbeRejected),
+    (22, "404", b"", ProbeBlocked),
+])
+def test_native_fetch_contract(monkeypatch, code, status, body, error):
+    from pathlib import Path
+    from types import SimpleNamespace
+    from tools import probe_sdk
+
+    def fake_run(command, **kwargs):
+        assert command[1] == "--disable"
+        assert "--location" not in command and "--insecure" not in command
+        assert "--ssl-no-revoke" not in command
+        assert command[command.index("--proto")+1] == "=https"
+        assert command[command.index("--noproxy")+1] == "*"
+        assert command[command.index("--max-redirs")+1] == "0"
+        assert command[-1] == INDEX
+        Path(command[command.index("--output")+1]).write_bytes(body)
+        return SimpleNamespace(returncode=code, stdout=status, stderr="private")
+    monkeypatch.setattr(probe_sdk.subprocess, "run", fake_run)
+    if error is None:
+        assert probe_sdk.native_get_bytes("curl.exe", {}, INDEX, 4, "text/html") == body
+    else:
+        with pytest.raises(error) as failure:
+            probe_sdk.native_get_bytes("curl.exe", {}, INDEX, 4, "text/html")
+        assert "private" not in str(failure.value)
+
+
+def test_native_transport_rejects_external_url_before_process(monkeypatch):
+    from tools import probe_sdk
+    monkeypatch.setattr(probe_sdk.subprocess, "run", lambda *a, **k: pytest.fail("unexpected process"))
+    with pytest.raises(ProbeRejected):
+        probe_sdk.native_get_bytes("curl.exe", {}, "https://pypi.org/simple/", 4, "text/html")
+
+
+def test_injected_registry_fetch_verifies_wheel():
+    from tools.probe_sdk import probe, MAX_INDEX, MAX_WHEEL
+    raw = wheel()
+    digest = hashlib.sha256(raw).hexdigest()
+    url = f"{ORIGIN}{PREFIX}files/{digest}/{NAME}"
+    seen = []
+    def fetch(address, limit, accept):
+        seen.append((address, limit))
+        return link(f"{url}#sha256={digest}") if address == INDEX else raw
+    result = probe(VERSION, fetch_bytes=fetch)
+    assert seen == [(INDEX, MAX_INDEX), (url, MAX_WHEEL)]
+    assert result["status"] == "REGISTRY_BYTES_VERIFIED"
+    assert result["sha256"] == digest and result["installed"] is False
