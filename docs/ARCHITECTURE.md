@@ -58,7 +58,7 @@ Doctor проверяет Python, SDK, .env, настройки, соедине�
 
 ## Генерация проекта
 
-Scaffold создаёт .env.example, .gitignore, .gitattributes, pyproject.toml, pytest.ini, README, документ архитектуры, src-пакет, стартовый main и тесты. Он отказывается перезаписывать существующий каталог и не создаёт реальный .env, не копирует токены, не устанавливает пакеты и не обращается к брокеру.
+Scaffold создаёт .env.example, .gitignore, .gitattributes, pyproject.toml, pytest.ini, README и документ архитектуры на русском и английском, src-пакет, стартовый main и тесты. Он отказывается перезаписывать существующий каталог и не создаёт реальный .env, не копирует токены, не устанавливает пакеты и не обращается к брокеру.
 
 Bootstrap получает исходный checkout devkit и новый проект. Команды представлены BootstrapCommand и выполняются runner последовательно: venv → обновление pip → зависимости SDK → локальный editable devkit → pytest → editable новый проект → необязательные git init и git branch -M main → pytest → compileall. Абсолютный путь devkit нужен только при bootstrap и не записывается в исходники нового проекта. Fake runner позволяет проверять план без исполнения команд. CLI new по умолчанию выполняет оба этапа; --no-bootstrap оставляет только файлы, --no-git исключает Git.
 

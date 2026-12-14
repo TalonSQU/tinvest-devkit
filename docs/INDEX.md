@@ -1,22 +1,20 @@
 # Документация
 
-[Русский — оригинал](INDEX.md) | [English](INDEX.en.md)
-
-Русский — основной язык; английские файлы с суффиксом .en.md — синхронизированные переводы.
-
-| Документ | Русский | English |
+[Русский — оригинал](INDEX.md) | Документ | Русский | English |
 |---|---|---|
-| Начало работы | [README](../README.md) | [README](../README.en.md) |
-| История | [CHANGELOG](../CHANGELOG.md) | [CHANGELOG](../CHANGELOG.en.md) |
+| Начало работы | [Начало работы](../README.md) | [Getting started](../README.en.md) |
+| История | [История](../CHANGELOG.md) | [Changelog](../CHANGELOG.en.md) |
+| Инструкции агента | [Инструкции агента](../AGENTS.md) | [Agent instructions](../AGENTS.en.md) |
 | Архитектура | [Архитектура](ARCHITECTURE.md) | [Architecture](ARCHITECTURE.en.md) |
 | Разработка | [Разработка](DEVELOPMENT.md) | [Development](DEVELOPMENT.en.md) |
 | Безопасность | [Безопасность](SECURITY.md) | [Security](SECURITY.en.md) |
-| Диагностика | [Неполадки](TROUBLESHOOTING.md) | [Troubleshooting](TROUBLESHOOTING.en.md) |
+| Диагностика | [Диагностика](TROUBLESHOOTING.md) | [Troubleshooting](TROUBLESHOOTING.en.md) |
 | Решения | [Решения](ENGINEERING_DECISIONS.md) | [Decisions](ENGINEERING_DECISIONS.en.md) |
-| Контракт API | [Снимок](TINVEST_API_BASELINE.md) | [Snapshot](TINVEST_API_BASELINE.en.md) |
-| Rust | [Практики](RUST_ENGINEERING_GUIDE.md) | [Practices](RUST_ENGINEERING_GUIDE.en.md) |
-| Релиз | [0.1.1](RELEASE_0_1_1.md) | [0.1.1](RELEASE_0_1_1.en.md) |
-| Отчёт | [14.12.2026](DAILY_REPORT_2026-12-14.md) | [2026-12-14](DAILY_REPORT_2026-12-14.en.md) |
+| Контракт API | [Контракт API](TINVEST_API_BASELINE.md) | [API contract](TINVEST_API_BASELINE.en.md) |
+| Rust | [Rust](RUST_ENGINEERING_GUIDE.md) | [Rust](RUST_ENGINEERING_GUIDE.en.md) |
+| Релиз 0.1.1 | [Релиз 0.1.1](RELEASE_0_1_1.md) | [Release 0.1.1](RELEASE_0_1_1.en.md) |
+| Отчёт 14.12.2026 | [Отчёт 14.12.2026](DAILY_REPORT_2026-12-14.md) | [Report 2026-12-14](DAILY_REPORT_2026-12-14.en.md) |
+| Дорожная карта | [Дорожная карта](ROADMAP.md) | [Roadmap](ROADMAP.en.md) |
 
 ## Правила сопровождения
 

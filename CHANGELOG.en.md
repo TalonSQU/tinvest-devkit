@@ -4,6 +4,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.2 — candidate
+
+- Russian became the primary documentation language; aligned English versions, navigation, roadmap and maintenance guidance were added.
+- Generated projects now include README and architecture in both languages.
+- Added documentation coverage, local link and bilingual template checks.
+
 ## 0.1.1 — 2026-11-03
 
 ### Added
@@ -71,4 +77,3 @@ Current local development checkpoint:
 - real temporary generated-project bootstrap: OK.
 
 The test count is a snapshot of the current development state and is not a permanent contract.
-

@@ -2,7 +2,7 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Версия 0.1.1**
+**Версия 0.1.2 — кандидат разработки** (опубликованный релиз: 0.1.1)
 
 Переиспользуемый инструментарий для Python-проектов на базе API Т-Инвестиций. Доступ к брокерскому API — исключительно на чтение.
 
@@ -54,7 +54,7 @@ tinvest-devkit new MyInvestProject --no-git
 
 Команда new по умолчанию создаёт файлы, .venv, устанавливает SDK, локальный devkit, pytest и новый пакет, инициализирует Git, выполняет pytest и compileall. Параметр --no-bootstrap оставляет только файлы, --no-git отключает инициализацию Git. Существующий каталог не перезаписывается; настоящие учётные данные не копируются.
 
-Структура стартового проекта: docs/ARCHITECTURE.md, src/myinvestproject/{__init__.py,main.py}, tests/{__init__.py,test_smoke.py}, .env.example, .gitattributes, .gitignore, pyproject.toml, pytest.ini и README.md. Пример приложения получает список счетов; тест проверяет импорт.
+Структура стартового проекта: docs/ARCHITECTURE.md и docs/ARCHITECTURE.en.md, src/myinvestproject/{__init__.py,main.py}, tests/{__init__.py,test_smoke.py}, .env.example, .gitattributes, .gitignore, pyproject.toml, pytest.ini, README.md и README.en.md. Русская документация — основная. Пример приложения получает список счетов; тест проверяет импорт.
 
 ## Конфигурация и диагностика
 
@@ -145,6 +145,6 @@ T-Invest API → официальный SDK → client.py → mapper.py / models
 - [Содержание](docs/INDEX.md)
 - [Архитектура](docs/ARCHITECTURE.md), [разработка](docs/DEVELOPMENT.md), [устранение неполадок](docs/TROUBLESHOOTING.md), [безопасность](docs/SECURITY.md).
 - [Инженерные решения](docs/ENGINEERING_DECISIONS.md), [снимок контракта API](docs/TINVEST_API_BASELINE.md), [рекомендации по Rust](docs/RUST_ENGINEERING_GUIDE.md).
-- [История изменений](CHANGELOG.md), [отчёт о релизе 0.1.1](docs/RELEASE_0_1_1.md), [дневной отчёт](docs/DAILY_REPORT_2026-12-14.md).
+- [История изменений](CHANGELOG.md), [отчёт о релизе 0.1.1](docs/RELEASE_0_1_1.md), [дневной отчёт](docs/DAILY_REPORT_2026-12-14.md), [дорожная карта](docs/ROADMAP.md).
 
 Исходники находятся в src/tinvest_devkit, примеры — в examples, тесты — в tests. Проект распространяется по [Apache-2.0](LICENSE). Это независимый инструмент, не официальный продукт Т-Банка и не инвестиционная рекомендация.
