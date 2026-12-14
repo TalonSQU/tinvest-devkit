@@ -55,6 +55,7 @@ def make_devkit(
         encoding="utf-8",
     )
 
+    (devkit / "requirements-dev.txt").write_text("pytest==9.2.0\n", encoding="utf-8")
     return devkit
 
 
@@ -283,7 +284,8 @@ def test_build_bootstrap_commands(
         "-m",
         "pip",
         "install",
-        "pytest==9.1.1",
+        "-r",
+        str(devkit.resolve() / "requirements-dev.txt"),
     )
 
     assert commands[5].args == (
@@ -432,3 +434,21 @@ def test_bootstrap_project_executes_commands(
         in result.commands
     ]
 
+
+
+def test_missing_dev_requirements_fails_before_runner(tmp_path):
+    project = make_project(tmp_path)
+    devkit = make_devkit(tmp_path)
+    (devkit / "requirements-dev.txt").unlink()
+    calls = []
+    with pytest.raises(FileNotFoundError, match="requirements-dev.txt"):
+        bootstrap_project(project, devkit, runner=lambda *args: calls.append(args))
+    assert calls == []
+
+
+def test_bootstrap_refuses_same_project_and_devkit(tmp_path):
+    devkit = make_devkit(tmp_path)
+    calls = []
+    with pytest.raises(ValueError, match="must differ"):
+        bootstrap_project(devkit, devkit, runner=lambda *args: calls.append(args))
+    assert calls == []

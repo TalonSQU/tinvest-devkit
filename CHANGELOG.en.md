@@ -4,6 +4,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.8 — candidate
+
+- Bootstrap uses requirements-dev.txt instead of a separate pytest pin; missing file and identical roots are rejected before execution.
+- Scaffold rejects invalid Python identifiers, reserved Windows devices, conflicting names and trailing separators. Added negative tests and actual disposable-directory bootstrap in CI.
+
 ## 0.1.7 — candidate
 
 - Four read-only adapters use generated unary services and request objects in SDK 1.49.3 instead of deprecated services. Public calls and custom client_factory contract remain unchanged.
