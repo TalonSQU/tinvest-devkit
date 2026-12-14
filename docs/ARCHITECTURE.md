@@ -19,6 +19,7 @@ T-Invest API → SDK response → mapper.py → models.py → Application
 | models.py | Собственные frozen dataclass: Account, Trade, Operation, LastPrice, Instrument, SecurityPosition, MoneyPosition, PositionsSnapshot, PortfolioPosition, PortfolioSnapshot, HistoricCandle. |
 | mapper.py | Преобразование SDK в модели: Quotation, MoneyValue, операции, цены, инструменты, позиции, портфель, свечи; без правил учёта. |
 | client.py | Чтение счетов, операций, рынка, позиций, портфеля; разрешение ID, пагинация и ограниченные повторы. |
+| _transport.py | TLS-канал и четыре unary-сервиса SDK; дедлайн на RPC, без инициализации error hub SDK. |
 | doctor.py | Проверка готовности окружения и брокерского API. |
 | scaffold.py | Детерминированное создание файлов нового проекта без сети и установки. |
 | bootstrap.py | Построение и последовательное исполнение команд подготовки проекта. |
@@ -44,7 +45,7 @@ GetInstrumentBy использует UID и проверяет его в отв�
 
 ## Повторы и операции
 
-Автоматически повторяется только UNAVAILABLE: по умолчанию три попытки и задержки 0,5/1,0 с. UNAUTHENTICATED, лимиты и другие ошибки не повторяются без отдельной политики. RPC-дедлайны пока явно не гарантированы.
+Автоматически повторяется только UNAVAILABLE: по умолчанию три попытки и задержки 0,5/1,0 с. UNAUTHENTICATED, лимиты и другие ошибки не повторяются без отдельной политики. Стандартный транспорт задаёт rpc_timeout_seconds=10.0 на каждую unary RPC (не на весь метод или пагинацию), отключает внутренние gRPC retries; DEADLINE_EXCEEDED не повторяется. Пользовательский client_factory отвечает за собственные дедлайны. TLS и метаданные берутся из закреплённого SDK.
 
 GetOperationsByCursor читает исполненные операции страницами до has_next=false. По умолчанию max_pages=100, limit=1000. Повторный или отсутствующий следующий курсор при has_next, превышение лимита — OperationPaginationError. Выдача частичного списка как полного запрещена.
 
@@ -64,7 +65,7 @@ Bootstrap получает исходный checkout devkit и новый про
 
 ## Приёмка и ошибки
 
-Unit-тесты используют fake SDK/services, fake runner, tmp_path и monkeypatch; не требуют токена, реального счета, сети или установки окружения. Отдельно проверяйте doctor с реальным read-only токеном и реальный bootstrap во временном каталоге; после проверки удаляйте только подтверждённо временный проект.
+Unit-тесты используют fake SDK/services, fake runner, tmp_path и monkeypatch; не требуют токена, реального счёта, внешней сети или установки окружения. Транспортные тесты используют локальный loopback gRPC. Отдельно проверяйте doctor с реальным read-only токеном и реальный bootstrap во временном каталоге; после проверки удаляйте только подтверждённо временный проект.
 
 Границы ошибок: отсутствующий токен — config/doctor; неверный счёт — client/doctor; несовместимая структура SDK — mapper; существующий каталог — scaffold; сбой pip/Git/venv — bootstrap.
 

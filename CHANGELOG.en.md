@@ -4,6 +4,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.5 — candidate
+
+- The default transport uses four unary services of the pinned SDK without invoking Client.__enter__ or setting up its Sentry error hub.
+- Configurable RPC deadline (10 seconds by default); built-in gRPC retries disabled, devkit UNAVAILABLE retries retained. Custom client_factory remains supported.
+- Added real loopback gRPC tests with synthetic requests. This does not establish absence of all third-party telemetry or live broker acceptance.
+
 ## 0.1.4 — candidate
 
 - Removed the quadratic scan of matching ticker records: one pass with a UID index, followed by sorting only ambiguous candidates.

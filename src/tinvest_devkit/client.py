@@ -4,18 +4,19 @@ import time
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
+from functools import partial
 from typing import Any, Callable, TypeVar
 
 import grpc
 from t_tech.invest import (
     CandleInterval,
-    Client,
     GetOperationsByCursorRequest,
     InstrumentIdType,
     OperationState,
 )
 from t_tech.invest.exceptions import RequestError
 
+from tinvest_devkit._transport import DEFAULT_RPC_TIMEOUT_SECONDS, open_read_services, validate_rpc_timeout
 from tinvest_devkit.config import Settings
 from tinvest_devkit.mapper import (
     map_historic_candle,
@@ -68,8 +69,9 @@ class TInvestReadClient:
         client_factory: Callable[
             [str],
             Any,
-        ] = Client,
+        ] | None = None,
         *,
+        rpc_timeout_seconds: float = DEFAULT_RPC_TIMEOUT_SECONDS,
         retry_attempts: int = 3,
         retry_delay_seconds: float = 0.5,
         sleep_func: Callable[
@@ -87,9 +89,11 @@ class TInvestReadClient:
                 "retry_delay_seconds must not be negative"
             )
 
+        timeout = validate_rpc_timeout(rpc_timeout_seconds)
         self.settings = settings
         self.client_factory = (
-            client_factory
+            partial(open_read_services, timeout=timeout)
+            if client_factory is None else client_factory
         )
         self.retry_attempts = (
             retry_attempts
