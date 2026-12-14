@@ -15,7 +15,7 @@ packaging==26.4
 pip==26.3.1
 pluggy==1.7.0
 proto-schema-parser==2.1.0
-protobuf==6.33.6
+protobuf==7.37.0
 pygments==2.21.0
 pytest==9.2.0
 python-dateutil==2.9.0.post0
