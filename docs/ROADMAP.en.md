@@ -10,7 +10,7 @@ Snapshot on 2026-12-14. Product: independent read-only Python devkit. Published 
 | TDK-DOC-01 | P1 | DONE: bilingual documentation | PR #15, 83 tests per platform, 28 documents in sdist, main CI/CodeQL PASS |
 | TDK-SEC-01 | P1 | DONE: diagnostic data protection | PR #16, 93 tests per platform, main CI/CodeQL PASS |
 | TDK-SDK-PRIV-01 | P1 | REVIEW: SDK log and telemetry policy | Default unary transport bypasses error-hub setup; loopback tests; independent egress and logging policy remain |
-| TDK-SDK-01 | P1 | IN_PROGRESS: SDK update verification | Issue #20; request-object adapter for 1.49.3 in PR; 1.51.0 and archive provenance still pending |
+| TDK-SDK-01 | P1 | IN_PROGRESS: SDK update verification | Issue #20; request-object adapter for 1.49.3 in PR; official 1.55.0/1.55.1 tags found; package availability and exact artifact provenance pending |
 | TDK-RPC-01 | P1 | REVIEW: deadlines and failures | Unary RPC deadline, gRPC retries disabled; loopback tests; real RPC metrics separately |
 | TDK-ACCT-01 | P1 | BLOCKED: live multi-account acceptance | Authorized read-only token and response verification |
 | TDK-BOOT-01 | P2 | READY: bootstrap reliability | Aligned pytest (9.1.1 in bootstrap, 9.2.0 in requirements-dev), valid Python package name, fresh real bootstrap |

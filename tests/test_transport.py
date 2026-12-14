@@ -87,7 +87,22 @@ def local_broker(monkeypatch):
         server.stop(0).wait(timeout=5)
 
 
-def test_pinned_sdk_unary_contract_without_error_hub(local_broker):
+def _capture_forwarded_timeouts(monkeypatch):
+    forwarded = []
+    original = _transport._DeadlineInterceptor.intercept_unary_unary
+
+    def observe(self, continuation, details, request):
+        def record(call_details, value):
+            forwarded.append(call_details.timeout)
+            return continuation(call_details, value)
+        return original(self, record, details, request)
+
+    monkeypatch.setattr(_transport._DeadlineInterceptor, "intercept_unary_unary", observe)
+    return forwarded
+
+
+def test_pinned_sdk_unary_contract_without_error_hub(local_broker, monkeypatch):
+    forwarded = _capture_forwarded_timeouts(monkeypatch)
     calls, channels, _, _, _ = local_broker
     with _transport.open_read_services("synthetic-token", timeout=5.0) as services:
         services.users.get_accounts()
@@ -109,7 +124,11 @@ def test_pinned_sdk_unary_contract_without_error_hub(local_broker):
     ]
     assert all(meta["authorization"] == "Bearer synthetic-token" and
                meta["x-app-name"] for _, _, meta, _ in calls)
-    assert all(0 < deadline <= 5.1 for _, _, _, deadline in calls)
+    assert forwarded == [5.0] * 8
+    # Server time_remaining is a decoded wire timeout, not the exact
+    # client-side argument. gRPC Core rounds timeout encoding upward.
+    remaining = [deadline for _, _, _, deadline in calls]
+    assert all(0 < value <= 6.1 for value in remaining), remaining
     assert calls[1][1].id == "uid"
     assert calls[2][1].query == "SBER"
     assert list(calls[3][1].instrument_id) == ["uid"]
@@ -121,7 +140,8 @@ def test_pinned_sdk_unary_contract_without_error_hub(local_broker):
         channels[0].unary_unary("/unused")(b"", timeout=0.1)
 
 
-def test_default_client_retries_unavailable_only(local_broker):
+def test_default_client_retries_unavailable_only(local_broker, monkeypatch):
+    forwarded = _capture_forwarded_timeouts(monkeypatch)
     calls, _, behavior, _, _ = local_broker
     behavior.extend([grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.UNAVAILABLE])
     delays = []
@@ -130,7 +150,9 @@ def test_default_client_retries_unavailable_only(local_broker):
     assert client.get_accounts() == []
     assert len(calls) == 3
     assert delays == [0.5, 1.0]
-    assert all(0 < deadline <= 10.1 for _, _, _, deadline in calls)
+    assert forwarded == [10.0, 10.0, 10.0]
+    remaining = [deadline for _, _, _, deadline in calls]
+    assert all(0 < value <= 11.1 for value in remaining), remaining
 
 
 def test_default_client_deadline_is_enforced_without_retry(local_broker):
