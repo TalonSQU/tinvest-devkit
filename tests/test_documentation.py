@@ -30,7 +30,7 @@ def _check_pairs(root: Path) -> None:
         header = "\n".join(source.splitlines()[:5])
         assert f"]({original.name})" in header, f"missing Russian navigation: {path}"
         assert f"]({translation.name})" in header, f"missing English navigation: {path}"
-        assert re.search(r"[А-Яа-яЁё]", original.read_text(encoding="utf-8")), original
+        assert re.search(r"[А-Яа-яЁё]", "\n".join(original.read_text(encoding="utf-8").splitlines()[4:])), original
 
 
 def _check_local_links(root: Path) -> None:

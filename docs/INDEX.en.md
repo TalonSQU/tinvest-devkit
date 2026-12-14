@@ -1,6 +1,10 @@
 # Documentation
 
-[Русский — оригинал](INDEX.md) | Document | Русский | English |
+[Русский — оригинал](INDEX.md) | [English](INDEX.en.md)
+
+Russian is primary; .en.md files are English translations.
+
+| Document | Русский | English |
 |---|---|---|
 | Getting started | [Начало работы](../README.md) | [Getting started](../README.en.md) |
 | Changelog | [История](../CHANGELOG.md) | [Changelog](../CHANGELOG.en.md) |
