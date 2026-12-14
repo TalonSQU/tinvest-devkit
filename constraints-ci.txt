@@ -1,0 +1,28 @@
+# Exact installed dependency versions observed on main cdda085 (Stack 49253290731).
+# CI-only constraints, not a fully hashed lockfile; source SDK URL remains in requirements.txt.
+antlr4-python3-runtime==4.13.2
+astor==0.8.1
+cachetools==5.5.2
+certifi==2026.11.20
+colorama==0.4.6; sys_platform == "win32"
+deprecation==2.1.0
+grpcio==1.86.0
+grpcio-tools==1.81.2
+iniconfig==2.3.1
+iprotopy==0.3.0
+mypy-protobuf==5.1.0
+packaging==26.4
+pip==26.3.1
+pluggy==1.7.0
+proto-schema-parser==2.1.0
+protobuf==6.33.6
+pygments==2.21.0
+pytest==9.2.0
+python-dateutil==2.9.0.post0
+sentry-sdk==2.78.0
+setuptools==84.2.1
+six==1.17.0
+t-tech-investments==1.49.3
+types-protobuf==7.35.1.20261122
+typing-extensions==4.16.0
+urllib3==2.8.0
