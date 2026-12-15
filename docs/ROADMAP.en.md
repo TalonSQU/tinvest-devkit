@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-15. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.31 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-15. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.32 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -22,14 +22,14 @@ Snapshot on 2026-12-15. Product: independent read-only Python devkit. Published 
 | TDK-BOOT-01 | P2 | DONE: bootstrap reliability | PR #23; 140 tests per OS, fresh bootstrap and main CI/CodeQL PASS |
 | TDK-PERF-01 | P2 | DONE: instrument lookup | PR #18, main CI/CodeQL PASS; 99 tests per platform; isolated microbenchmark in report |
 | TDK-INSTR-01 | P1 | DONE: actual InstrumentShort contract | PR #21; 115 tests per platform, CodeQL PASS, full card only for unique UID |
-| TDK-PERF-02 | P2 | PARTIAL: RPC metrics | PR #25, 159 tests; loopback P50/P95/P99, CPU and throughput verified; #43 concurrent-client loopback benchmark PASS; timed handler peak 1; PR #50 merged, 0.1.29 main 5/5 PASS; Windows/Linux process-residency measurements verified; TLS/live, continuous peak and leak/soak separate |
+| TDK-PERF-02 | P2 | PARTIAL: RPC metrics | PR #25, 159 tests; loopback P50/P95/P99, CPU and throughput verified; #43 concurrent-client loopback benchmark PASS; timed handler peak 1; PR #50 merged, 0.1.29 main 5/5 PASS; Windows/Linux process-residency measurements verified; candidate 0.1.32 adds bounded endurance and private memory/open resources; long-duration soak, TLS/live, continuous peak and absence of leaks separate |
 | TDK-SESSION-01 | P2 | DONE: explicit read-only session | PR #26; 165 tests in each of four combinations; benchmark and lifecycle PASS |
-| TDK-STACK-01 | P2 | PARTIAL: stack and SCA | PR #29/main PASS, 188 tests × 8, 24/26 Linux and 25/27 Windows without known findings; candidate 0.1.31 adds OSV commit queries for two source packages; database coverage unverified |
+| TDK-STACK-01 | P2 | PARTIAL: stack and SCA | PR #29/main PASS, 188 tests × 8, 24/26 Linux and 25/27 Windows without known findings; PR #52 merged, main 0.1.31 5/5 PASS; OSV commit queries for two source packages: positive control PASS, no findings, database coverage unverified |
 | TDK-LOCK-01 | P2 | DONE: fixed CI versions | PR #30/main PASS, 202 tests × 8, complete target inventory and ledger; build separate |
 | TDK-HASH-01 | P2 | DONE: pre-pinned target wheel SHA-256 | PR #31 PASS, 211 tests × 8, 196 entries; build-only/SCA and byte-reproducible build separate |
 | TDK-BUILD-01 | P2 | PARTIAL: repeatable build | PR #33/main PASS; two identical wheels per package on each OS, cross-platform hashes differ; PR #51 merged, main 0.1.30 5/5 PASS; two runner reports per OS verified; independent organization and attestation separate; #41 merged, main 0.1.25 PASS; #42 merged, main 0.1.26 PASS |
 | TDK-BRANCH-01 | P1 | DONE: remote branch hygiene | #43 merged; deletion of 36 heads owner-attested, REST: protected main only, 0 PRs/issues, auto-delete=true; main 0.1.27 5/5 PASS; local worktrees separate |
-| TDK-CLOSE-01 | P2 | PARTIAL: local cleanup | 2026-12-15: owner log confirms clean main 0.1.30 and 0/0 against origin/main, canonical remote; separate pr35 bundle restored, fsck PASS; three detached audit worktrees contain 19 ignored cache/build entries (7/6/6); contents and occupancy separate |
+| TDK-CLOSE-01 | P2 | DONE: local Git/worktree cleanup | 2026-12-15: owner log confirms clean main 0.1.31, 0/0, both bundles verified, all three audit worktrees backed up and 3/3 removed without force; only primary worktree remains; disk savings not measured |
 
 Candidate static audit: `python -m tools.audit_sdk_wheel <wheel> --version 1.55.1 --sha256 <digest>` checks the external pin and RECORD without extraction/import; it is not provenance attestation or security approval. The real wheel and source were checked using the exact tools in owner local acceptance. Comparison: `python -m tools.compare_sdk_source` (see --help); not build attestation.
 

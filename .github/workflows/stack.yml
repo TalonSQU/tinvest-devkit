@@ -39,6 +39,11 @@ jobs:
         run: |
           "$TDK_TARGET_PYTHON" -m pytest -q
           "$TDK_TARGET_PYTHON" -m compileall -q src tests tools
+      - name: Measure bounded RPC resource endurance
+        if: matrix.python == '3.11'
+        shell: bash
+        run: |
+          "$TDK_TARGET_PYTHON" -m tools.benchmark_rpc_soak --samples 2000 --repetitions 2
       - name: Audit exact installed distributions
         shell: bash
         run: python tools/audit_environment.py --target-python "$TDK_TARGET_PYTHON"
