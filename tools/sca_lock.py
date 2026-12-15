@@ -83,9 +83,8 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         raise ValueError("unexpected OSV redirect")
 
 
-def query_osv(pins: dict[str, str]) -> dict:
-    payload = {"queries": [{"package": {"ecosystem": "PyPI", "name": n}, "version": v}
-                           for n, v in [CONTROL, *sorted(pins.items())]]}
+def request_osv_batch(queries: list[dict]) -> dict:
+    payload = {"queries": queries}
     request = urllib.request.Request("https://api.osv.dev/v1/querybatch",
                                     data=json.dumps(payload).encode("ascii"),
                                     headers={"Content-Type": "application/json"}, method="POST")
@@ -95,7 +94,13 @@ def query_osv(pins: dict[str, str]) -> dict:
         raw = response.read(MAX + 1)
     if len(raw) > MAX:
         raise ValueError("oversized response")
-    return review_osv(pins, json.loads(raw))
+    return json.loads(raw)
+
+
+def query_osv(pins: dict[str, str]) -> dict:
+    queries = [{"package": {"ecosystem": "PyPI", "name": n}, "version": v}
+               for n, v in [CONTROL, *sorted(pins.items())]]
+    return review_osv(pins, request_osv_batch(queries))
 
 
 def verify_inventory(pins: dict[str, str], rows: list[dict]) -> None:

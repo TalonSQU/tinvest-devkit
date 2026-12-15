@@ -158,3 +158,8 @@ python -m tools.benchmark_rpc_memory --samples 100 --repetitions 3
 ### Сверка независимых runners
 
 Build reproducibility запускает две отдельные GitHub-hosted среды на ОС (каждая по-прежнему выполняет две сборки). Сохраняются только JSON-отчёты на 7 дней, не wheel. Compare independent runner reports требует ровно четыре отчёта текущей попытки workflow, точные Git HEAD и SOURCE_DATE_EPOCH, SDK hash, builder, Python 3.11 patch, архитектуру и одинаковый образ runner внутри ОС; сверяет имена, размеры, entries и SHA-256 обоих wheel. Несовпадение или неполный набор — FAIL. При частичном rerun нужны все четыре отчёта одной попытки, поэтому запускайте workflow целиком. Это сверка хешей, вычисленных сборщиками; не повторное хеширование скачанных wheel, не независимая аттестация издателя и не требование равенства Windows/Linux.
+
+
+### Дополнительная проверка исходных коммитов
+
+Stack запускает отдельный job только в каноническом публичном репозитории. tools/audit_source_advisories.py сверяет HEAD с GITHUB_SHA, SDK pin в locks/sdk-source.txt и pyproject.toml; отправляет только два SHA и публичный контроль mruby (OSV-2020-744, introduced commit) в [OSV querybatch](https://google.github.io/osv.dev/post-v1-querybatch/). Используется общий транспорт sca_lock с ограничением 1 МиБ, запретом redirect и timeout 30 с. Неполный ответ, pagination, отсутствие контроля и найденные advisory блокируют job. Пустой ответ по целевым SHA — PARTIAL, query_status NO_KNOWN_FINDINGS, coverage_verified false: индексирование проекта и соответствие установленным байтам этим не доказаны. Не изменяет pip-audit и не передаёт исходные файлы или токены. Не запускается в частных копиях проекта.

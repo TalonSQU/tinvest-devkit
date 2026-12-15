@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.31 — candidate
+
+- Added a separate OSV check of public source commit SHAs with a positive control; no findings leaves coverage PARTIAL. SDK pin unchanged.
+
 ## 0.1.30 — candidate
 
 - Extended wheel reproducibility CI to two separate runner environments per OS, strict builder-report comparison and pinned report-transfer actions. SDK pin unchanged.
