@@ -105,7 +105,7 @@ def compare_wheels(first: Path, second: Path) -> dict:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path)
-    parser.add_argument("--replica", type=int, choices=(1, 2))
+    parser.add_argument("--replica", type=int, choices=(1, 2, 3))
     args = parser.parse_args()
     if (args.report is None) != (args.replica is None):
         parser.error("--report and --replica must be supplied together")

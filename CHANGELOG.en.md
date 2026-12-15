@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file.
 ## 0.1.36 — candidate
 
 - Added synthetic TLS RPC benchmarking with default and local subchannel pools, TLS verification and channel closure checks. Handshakes are not measured. SDK pin unchanged.
+- Build reproducibility uses a third Windows replica, retaining a same-environment pair and requiring wheel equality across all three; addresses repeated runner-image rollout blockage.
 
 ## 0.1.35 — candidate
 
