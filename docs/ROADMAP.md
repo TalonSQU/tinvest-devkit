@@ -2,14 +2,14 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Состояние на 15.12.2026. Продукт — независимый read-only Python devkit. Опубликованный релиз 0.1.1; версия 0.1.34 — кандидат до приёмки и публикации. Исходные доказательства: [отчёт аудита](DAILY_REPORT_2026-12-14.md).
+Состояние на 15.12.2026. Продукт — независимый read-only Python devkit. Опубликованный релиз 0.1.1; версия 0.1.35 — кандидат до приёмки и публикации. Исходные доказательства: [отчёт аудита](DAILY_REPORT_2026-12-14.md).
 
 | ID | Приоритет | Задача | Критерий |
 |---|---|---|---|
 | TDK-CI-01 | P1 | DONE: согласованный CodeQL | PR #13 и main CI/CodeQL PASS; следующие сгруппированные обновления ещё не наблюдались |
 | TDK-DOC-01 | P1 | DONE: двуязычная документация | PR #15, 83 теста на каждой платформе, 28 документов в sdist, CI/CodeQL PASS на main |
 | TDK-SEC-01 | P1 | DONE: защита диагностических данных | PR #16, 93 теста на каждой платформе, CI/CodeQL PASS на main |
-| TDK-SDK-PRIV-01 | P1 | PARTIAL: политика логов и телеметрии SDK | PR #28 и main PASS; Linux namespace/strace: 30 тестов, 21 loopback, 0 внешних назначений; Windows WFP #37 candidate PASS: 30 тестов, 42 loopback, 0 non-loopback, контроль 1 blocked; main PASS; кандидат 0.1.34 включает TLS-сценарии и строгую проверку выполнения 34+ тестов; Windows владельца/live отдельно |
+| TDK-SDK-PRIV-01 | P1 | PARTIAL: политика логов и телеметрии SDK | PR #28 и main PASS; Linux namespace/strace: 30 тестов, 21 loopback, 0 внешних назначений; Windows WFP #37 candidate PASS: 30 тестов, 42 loopback, 0 non-loopback, контроль 1 blocked; main PASS; PR #55 принят, main 0.1.34 5/5 PASS; TLS-сценарии 34/34 в независимом аудите обеих ОС; кандидат 0.1.35 добавляет отдельное доказательство IPv6 WFP, недоступность сети остаётся непроверенным покрытием; Windows владельца/live отдельно |
 | TDK-SDK-01 | P1 | BLOCKED: проверка обновления SDK | Issue #20 закрыт как NOT_PLANNED, не как исправленный; TLS PEM/версия расходятся, Pillow SCA FAIL; обращение владельца зарегистрировано 14.12.2026, ожидается ответ; pin 1.49.3 неизменён |
 | TDK-SDK-PROBE | P1 | PARTIAL: доказательства wheel | PR #32 принят; пользовательский Schannel probe подтвердил 326841 байт и SHA-256 5264432718d17b87cb414f164d5c5e33c26cfd024d260e32042aebb465789179; CI TLS остаётся BLOCKED; полный RECORD и независимая проверка приложенных байтов PASS; 130 файлов, 129 хешей; source-build отдельно |
 | TDK-SDK-PROVENANCE | P1 | BLOCKED: происхождение SDK | #36 detector принят, локальный exit 2 SOURCE_CONTENT_MISMATCH; требуется upstream объяснение и аттестация |
