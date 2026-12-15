@@ -68,3 +68,8 @@ The separate `Windows WFP egress` workflow exercises synthetic transport/logging
 ## Extended synthetic egress audit (0.1.34)
 
 Shared tools/egress_suite.py requires execution of all collected tests, four exact TLS node IDs and at least 30 prior tests; skips/xfail/errors or an incomplete set fail the gate. Temporary test CA/leaf material is generated separately (tools/synthetic_tls.py); Linux observes preparation with a separate strace in the same namespace, Windows generates before the observed WFP process and claims no preparation network coverage. The observed Python needs no generation: a closed six-file set is validated and temporary data removed by the harness. Not a general sandbox, DNS or all Windows child-process coverage, broker TLS/live, or a production trust change.
+
+
+## Windows WFP IPv6 control (0.1.35)
+
+A separate PID performs native IPv6 loopback and attempts TCP to documentation address 2001:db8::1:9 (RFC 3849) under the existing rule. VERIFIED requires WSAEACCES (10013) and matching outbound WFP 5157 with TCP/address/port; 10051/10065 without a block event is UNREACHABLE_NOT_VERIFIED, ipv6_control=false. This does not prove a missing route or firewall enforcement. Other results, inconsistent events, missing IPv6 loopback and any allowed external event fail. IPv4 and SDK controls remain mandatory; overall PASS is scoped to them and IPv6 status is separate. No additional route, interface or rule changes. Never run on an owner workstation.

@@ -44,6 +44,10 @@ function Invoke-Worker([string]$Mode) {
     $psi.Environment['PYTEST_DISABLE_PLUGIN_AUTOLOAD'] = '1'
     $psi.Environment['TDK_DISPOSABLE_WFP_WORKER'] = '1'
     foreach ($arg in @('-B','-m','tools.windows_egress',$Mode)) { $psi.ArgumentList.Add($arg) }
+    if ($Mode -eq 'control6') {
+        $psi.ArgumentList.Add('--socket-result')
+        $psi.ArgumentList.Add((Join-Path $work 'ipv6-socket.txt'))
+    }
     if ($Mode -eq 'sdk') {
         $psi.ArgumentList.Add('--cert-dir')
         $psi.ArgumentList.Add((Join-Path $work 'certs'))
@@ -93,10 +97,12 @@ try {
         throw 'Scoped active firewall rule not established'
     }
     $control = Invoke-Worker 'control'
-    & $python -B -m tools.windows_egress check --control $control.Path --control-pid $control.Pid
+    $control6 = Invoke-Worker 'control6'
+    $socketResult = Join-Path $work 'ipv6-socket.txt'
+    & $python -B -m tools.windows_egress check --control $control.Path --control-pid $control.Pid --control6 $control6.Path --control6-pid $control6.Pid --socket-result $socketResult
     if ($LASTEXITCODE -ne 0) { throw 'WFP controls failed; SDK tests not started' }
     $sdk = Invoke-Worker 'sdk'
-    & $python -B -m tools.windows_egress check --control $control.Path --control-pid $control.Pid --sdk $sdk.Path --sdk-pid $sdk.Pid
+    & $python -B -m tools.windows_egress check --control $control.Path --control-pid $control.Pid --control6 $control6.Path --control6-pid $control6.Pid --socket-result $socketResult --sdk $sdk.Path --sdk-pid $sdk.Pid
     if ($LASTEXITCODE -ne 0) { throw 'WFP SDK check failed' }
 } finally {
     try {
