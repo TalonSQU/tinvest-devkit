@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-15. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.32 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-15. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.33 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -22,7 +22,7 @@ Snapshot on 2026-12-15. Product: independent read-only Python devkit. Published 
 | TDK-BOOT-01 | P2 | DONE: bootstrap reliability | PR #23; 140 tests per OS, fresh bootstrap and main CI/CodeQL PASS |
 | TDK-PERF-01 | P2 | DONE: instrument lookup | PR #18, main CI/CodeQL PASS; 99 tests per platform; isolated microbenchmark in report |
 | TDK-INSTR-01 | P1 | DONE: actual InstrumentShort contract | PR #21; 115 tests per platform, CodeQL PASS, full card only for unique UID |
-| TDK-PERF-02 | P2 | PARTIAL: RPC metrics | PR #25, 159 tests; loopback P50/P95/P99, CPU and throughput verified; #43 concurrent-client loopback benchmark PASS; timed handler peak 1; PR #50 merged, 0.1.29 main 5/5 PASS; Windows/Linux process-residency measurements verified; candidate 0.1.32 adds bounded endurance and private memory/open resources; long-duration soak, TLS/live, continuous peak and absence of leaks separate |
+| TDK-PERF-02 | P2 | PARTIAL: RPC metrics | PR #25, 159 tests; loopback P50/P95/P99, CPU and throughput verified; #43 concurrent-client loopback benchmark PASS; timed handler peak 1; PR #50 merged, 0.1.29 main 5/5 PASS; Windows/Linux process-residency measurements verified; PR #53 merged, main 0.1.32 5/5 PASS; bounded endurance (16008 RPCs including warmups on two OSes), private memory/open resources; candidate 0.1.33 adds synthetic TLS controls; long-duration soak, TLS performance/live, continuous peak and absence of leaks separate |
 | TDK-SESSION-01 | P2 | DONE: explicit read-only session | PR #26; 165 tests in each of four combinations; benchmark and lifecycle PASS |
 | TDK-STACK-01 | P2 | PARTIAL: stack and SCA | PR #29/main PASS, 188 tests × 8, 24/26 Linux and 25/27 Windows without known findings; PR #52 merged, main 0.1.31 5/5 PASS; OSV commit queries for two source packages: positive control PASS, no findings, database coverage unverified |
 | TDK-LOCK-01 | P2 | DONE: fixed CI versions | PR #30/main PASS, 202 tests × 8, complete target inventory and ledger; build separate |
