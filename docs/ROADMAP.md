@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Состояние на 15.12.2026. Продукт — независимый read-only Python devkit. Опубликованный релиз 0.1.1; версия 0.1.29 — кандидат до приёмки и публикации. Исходные доказательства: [отчёт аудита](DAILY_REPORT_2026-12-14.md).
+Состояние на 15.12.2026. Продукт — независимый read-only Python devkit. Опубликованный релиз 0.1.1; версия 0.1.30 — кандидат до приёмки и публикации. Исходные доказательства: [отчёт аудита](DAILY_REPORT_2026-12-14.md).
 
 | ID | Приоритет | Задача | Критерий |
 |---|---|---|---|
@@ -22,14 +22,14 @@
 | TDK-BOOT-01 | P2 | DONE: надёжность bootstrap | PR #23; 140 тестов на платформу, свежий bootstrap и main CI/CodeQL PASS |
 | TDK-PERF-01 | P2 | DONE: поиск инструмента | PR #18, main CI/CodeQL PASS; 99 тестов на платформу; изолированный микробенчмарк в отчёте |
 | TDK-INSTR-01 | P1 | DONE: фактический контракт InstrumentShort | PR #21; 115 тестов на платформу, CodeQL PASS, полная карточка только для единственного UID |
-| TDK-PERF-02 | P2 | PARTIAL: измерения RPC | PR #25, 159 тестов; loopback P50/P95/P99, CPU и throughput подтверждены; #43 concurrent-client loopback benchmark PASS; измеряемый peak handlers 1; кандидат 0.1.29 добавляет отдельное измерение process residency; TLS/live, непрерывный peak и leak/soak отдельно |
+| TDK-PERF-02 | P2 | PARTIAL: измерения RPC | PR #25, 159 тестов; loopback P50/P95/P99, CPU и throughput подтверждены; #43 concurrent-client loopback benchmark PASS; измеряемый peak handlers 1; PR #50 принят, 0.1.29 main 5/5 PASS; измерение process residency Windows/Linux подтверждено; TLS/live, непрерывный peak и leak/soak отдельно |
 | TDK-SESSION-01 | P2 | DONE: явная read-only сессия | PR #26; 165 тестов на каждой из четырёх комбинаций; benchmark и lifecycle PASS |
 | TDK-STACK-01 | P2 | PARTIAL: стек и SCA | PR #29/main PASS, 188 тестов × 8, 24/26 Linux и 25/27 Windows без известных находок; source-only не проверены |
 | TDK-LOCK-01 | P2 | DONE: фиксированные CI версии | PR #30/main PASS, 202 теста × 8, полный целевой инвентарь и ledger; сборка отдельно |
 | TDK-HASH-01 | P2 | DONE: заранее закреплённые SHA-256 целевых wheel | PR #31 PASS, 211 тестов × 8, 196 записей; build-only/SCA и побайтовая сборка отдельно |
-| TDK-BUILD-01 | P2 | PARTIAL: повторяемая сборка | PR #33/main PASS; два идентичных wheel для каждого пакета на каждой ОС, межплатформенные хеши различаются; независимая машина отдельно; #41 принят, main 0.1.25 PASS; #42 принят, main 0.1.26 PASS |
+| TDK-BUILD-01 | P2 | PARTIAL: повторяемая сборка | PR #33/main PASS; два идентичных wheel для каждого пакета на каждой ОС, межплатформенные хеши различаются; кандидат 0.1.30 сравнивает отчёты двух runners на ОС; независимая организация и аттестация отдельно; #41 принят, main 0.1.25 PASS; #42 принят, main 0.1.26 PASS |
 | TDK-BRANCH-01 | P1 | DONE: remote branch hygiene | #43 принят; удаление 36 heads подтверждено владельцем, REST: только protected main, 0 PR/issues, auto-delete=true; main 0.1.27 5/5 PASS; локальные worktree отдельно |
-| TDK-CLOSE-01 | P2 | PARTIAL: локальная очистка | 15.12.2026: owner log подтверждает clean main 0.1.27 и 0/0 с origin/main, только main; остаются три detached audit worktree, 19 записей status (7/6/6), pr35 не подтверждён в проверенном локальном bundle; fetch остановлен REMOTE_MISMATCH; удаление до резервирования и проверки запрещено |
+| TDK-CLOSE-01 | P2 | PARTIAL: локальная очистка | 15.12.2026: owner log подтверждает clean main 0.1.29 и 0/0 с origin/main; отдельный bundle pr35 восстановлен, fsck PASS; остаются три detached audit worktree, ранее 19 записей status (7/6/6); дополнительные файлы и занятость ещё не проверены |
 
 Статическая проверка кандидата: `python -m tools.audit_sdk_wheel <wheel> --version 1.55.1 --sha256 <digest>` — проверяет внешний pin и RECORD без извлечения/импорта; не является аттестацией происхождения или одобрением безопасности. Реальный wheel и исходники проверены точными инструментами в локальной приёмке владельца. Сравнение: `python -m tools.compare_sdk_source` (см. --help); не аттестация сборки.
 
