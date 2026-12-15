@@ -7,7 +7,6 @@ from importlib.resources import files
 import os
 from pathlib import Path
 import shutil
-import subprocess
 from tempfile import TemporaryDirectory
 
 import grpc
@@ -19,64 +18,28 @@ from t_tech.invest.grpc import users_pb2
 from tinvest_devkit import _transport
 from tinvest_devkit.client import TInvestReadClient
 from tinvest_devkit.config import Settings
+from tools.synthetic_tls import CERT_ENV, generate, validate_directory
 
 
 @pytest.fixture(scope="module")
 def certificates():
-    openssl = shutil.which("openssl")
-    if not openssl:
+    prepared = os.environ.get(CERT_ENV)
+    if prepared is not None:
+        yield validate_directory(Path(prepared))
+        return
+    if not shutil.which("openssl"):
         if os.environ.get("GITHUB_ACTIONS") == "true":
             pytest.fail("OpenSSL required for CI TLS integration tests")
         pytest.skip("OpenSSL executable required for synthetic TLS tests")
-    openssl = str(Path(openssl).resolve())
-
     with TemporaryDirectory(prefix="tdk-synthetic-tls-") as directory:
-        root = Path(directory)
-        config = root / "synthetic.cnf"
-        config.write_text(
-            "[req]\nprompt = no\ndistinguished_name = dn\n"
-            "[dn]\nCN = synthetic-test-only\n"
-            "[ca]\nbasicConstraints = critical,CA:TRUE,pathlen:0\n"
-            "keyUsage = critical,keyCertSign,cRLSign\nsubjectKeyIdentifier = hash\n"
-            "[good]\nbasicConstraints = critical,CA:FALSE\n"
-            "keyUsage = critical,digitalSignature,keyEncipherment\n"
-            "extendedKeyUsage = serverAuth\nsubjectAltName = IP:127.0.0.1\n"
-            "[wrong]\nbasicConstraints = critical,CA:FALSE\n"
-            "keyUsage = critical,digitalSignature,keyEncipherment\n"
-            "extendedKeyUsage = serverAuth\nsubjectAltName = IP:127.0.0.2\n",
-            encoding="ascii",
-        )
-        env = dict(os.environ, OPENSSL_CONF=str(config))
-
-        def run(*args):
-            result = subprocess.run(
-                [openssl, *args], cwd=root, env=env, capture_output=True,
-                timeout=30, check=False,
-            )
-            if result.returncode:
-                raise RuntimeError(f"OpenSSL {args[0]} failed: {result.returncode}")
-
-        for name in ("trusted", "untrusted"):
-            run("req", "-new", "-x509", "-newkey", "rsa:2048", "-nodes",
-                "-sha256", "-days", "2", "-config", str(config),
-                "-extensions", "ca", "-keyout", f"{name}.key",
-                "-out", f"{name}.pem")
-        for serial, name in enumerate(("good", "wrong"), start=10):
-            run("req", "-new", "-newkey", "rsa:2048", "-nodes", "-sha256",
-                "-config", str(config), "-keyout", f"{name}.key",
-                "-out", f"{name}.csr")
-            run("x509", "-req", "-in", f"{name}.csr", "-CA", "trusted.pem",
-                "-CAkey", "trusted.key", "-set_serial", str(serial),
-                "-days", "2", "-sha256", "-extfile", str(config),
-                "-extensions", name, "-out", f"{name}.pem")
-        yield root
+        yield generate(Path(directory) / "certs")
 
 
 @pytest.mark.parametrize("leaf,trust,accepted", [
     ("good", "trusted", True),
     ("good", "untrusted", False),
     ("wrong", "trusted", False),
-])
+], ids=["trusted", "untrusted", "wrong-san"])
 def test_sdk_tls_certificate_validation(certificates, tmp_path, monkeypatch,
                                         leaf, trust, accepted):
     calls, opened = [], []

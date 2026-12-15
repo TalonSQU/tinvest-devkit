@@ -44,6 +44,10 @@ function Invoke-Worker([string]$Mode) {
     $psi.Environment['PYTEST_DISABLE_PLUGIN_AUTOLOAD'] = '1'
     $psi.Environment['TDK_DISPOSABLE_WFP_WORKER'] = '1'
     foreach ($arg in @('-B','-m','tools.windows_egress',$Mode)) { $psi.ArgumentList.Add($arg) }
+    if ($Mode -eq 'sdk') {
+        $psi.ArgumentList.Add('--cert-dir')
+        $psi.ArgumentList.Add((Join-Path $work 'certs'))
+    }
     $process = [System.Diagnostics.Process]::Start($psi)
     try {
         $workerPid = $process.Id
@@ -73,6 +77,9 @@ function Invoke-Worker([string]$Mode) {
     @{ Path = $out; Pid = $workerPid }
 }
 try {
+    # Generate only synthetic credentials before starting the PID-scoped WFP worker.
+    & $python -B -m tools.synthetic_tls (Join-Path $work 'certs')
+    if ($LASTEXITCODE -ne 0) { throw 'Synthetic TLS preparation failed' }
     Invoke-AuditPol @('/backup',"/file:$backup")
     $backedUp = $true
     Invoke-AuditPol @('/set',"/subcategory:$guid",'/success:enable','/failure:enable')

@@ -15,7 +15,7 @@ import sys
 
 CONTROL_IP = "192.0.2.1"
 CONTROL_PORT = 9
-TEST_FILES = ("tests/test_transport.py", "tests/test_sdk_logging.py", "tests/test_benchmark_rpc.py")
+
 
 
 def address(value):
@@ -114,7 +114,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="mode", required=True)
     sub.add_parser("control")
-    sub.add_parser("sdk")
+    sdk_parser = sub.add_parser("sdk")
+    sdk_parser.add_argument("--cert-dir", type=Path, required=True)
     check = sub.add_parser("check")
     check.add_argument("--control", type=Path, required=True)
     check.add_argument("--control-pid", type=int, required=True)
@@ -128,8 +129,8 @@ def main():
             if args.mode == "control":
                 control_worker()
                 return 0
-            import pytest
-            return int(pytest.main(["-q", *TEST_FILES]))
+            from tools.egress_suite import run_suite
+            return run_suite(args.cert_dir)
         if (args.sdk is None) != (args.sdk_pid is None):
             raise ValueError("incomplete SDK scope")
         control = classify(read_rows(args.control), args.control_pid)
