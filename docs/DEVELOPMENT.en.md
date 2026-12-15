@@ -144,3 +144,12 @@ In Stack and Windows WFP, `tools/prepare_build_wheelhouse.py --destination` crea
 ## Branch hygiene
 
 `python tools/branch_hygiene.py` is a read-only plan (gh/Git, separate bare clone); `--apply --backup-dir NEW_DIRECTORY` enables native auto-delete and deletes only exact merged PR heads whose merge commits are ancestors of main. Unmerged closed PRs require explicit `--archive-closed PR:SHA`; a self-contained bundle of all remote heads is saved, its refs and SHA-256 checked, actual recovery into a separate bare clone with git fsck and exact ref comparison, the API snapshot rechecked, and atomic push with exact deletion leases used. Open head/base, protected, unknown and changed refs are retained. Do not run concurrently with other merges/PR creation; GitHub PR state and Git ref deletion are not one transaction. Local worktrees, tags and releases untouched. Owner-run, not a privileged GitHub Actions workflow. Auto-delete setting still requires owner apply. Recovery: git clone --bare PATH_TO_BUNDLE NEW_DIRECTORY; if necessary push only the selected ref after inspection.
+
+
+## RPC process-resident memory measurement
+
+~~~bash
+python -m tools.benchmark_rpc_memory --samples 100 --repetitions 3
+~~~
+
+The benchmark launches a separate Python child per mode, alternates order, verifies synthetic GetAccounts and closure of every channel, and does not retain a collection of closed channels. A control in a separate process touches every page of a 32 MiB anonymous mapping and requires at least 16 MiB growth. Linux reads Rss from /proc/self/smaps_rollup; Windows uses WorkingSetSize through GetProcessMemoryInfo. Snapshots are taken after server start before warmup, after warmup, every 10 RPCs, after session exit and server shutdown; sampled_max is the maximum of these snapshots, not a continuous peak. The metric includes the whole process (server, client, Python, shared pages), not just the SDK. Compare only comparable runs on the same OS; no speedup threshold, leak or leak-free proof, TLS or live evidence. CI checks 3 repetitions × 40 RPCs per mode and logs RPC_MEMORY_SMOKE. [Linux](https://man7.org/linux/man-pages/man5/proc_pid_smaps.5.html), [Windows](https://learn.microsoft.com/windows/win32/api/psapi/nf-psapi-getprocessmemoryinfo).

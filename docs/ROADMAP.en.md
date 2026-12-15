@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-15. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.28 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-15. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.29 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -17,19 +17,19 @@ Snapshot on 2026-12-15. Product: independent read-only Python devkit. Published 
 | TDK-SCA-LOCK | P2 | DONE: SCA toolchain pinning | #38 merged, main 0.1.22 5/5 PASS; SDK/devkit SCA PARTIAL |
 | TDK-SDK-METADATA | P1 | DONE: dependency contract comparison | #39 merged, main 0.1.23 5/5 PASS, exact archive run exit 2, 20 contexts |
 | TDK-POETRY-REPRO | P1 | DONE: optional drift mechanism | #40 merged; main 0.1.24 PASS, Windows/Linux 2/2 reproduced; not publisher attestation |
-| TDK-RPC-01 | P1 | REVIEW: deadlines and failures | Unary RPC deadline, gRPC retries disabled; loopback tests; candidate 0.1.28 adds retry validation and exhaustion tests; real RPC metrics separately |
+| TDK-RPC-01 | P1 | REVIEW: deadlines and failures | Unary RPC deadline, gRPC retries disabled; loopback tests; PR #49 merged: 0.1.28, 389 tests on each of two CI platforms, main 5/5 PASS; retry validation and exhaustion tests; real RPC metrics separately |
 | TDK-ACCT-01 | P1 | BLOCKED: live multi-account acceptance | Authorized read-only token and response verification |
 | TDK-BOOT-01 | P2 | DONE: bootstrap reliability | PR #23; 140 tests per OS, fresh bootstrap and main CI/CodeQL PASS |
 | TDK-PERF-01 | P2 | DONE: instrument lookup | PR #18, main CI/CodeQL PASS; 99 tests per platform; isolated microbenchmark in report |
 | TDK-INSTR-01 | P1 | DONE: actual InstrumentShort contract | PR #21; 115 tests per platform, CodeQL PASS, full card only for unique UID |
-| TDK-PERF-02 | P2 | PARTIAL: RPC metrics | PR #25, 159 tests; loopback P50/P95/P99, CPU and throughput verified; #43 concurrent-client loopback benchmark PASS; timed handler peak 1; TLS/live/memory separate |
+| TDK-PERF-02 | P2 | PARTIAL: RPC metrics | PR #25, 159 tests; loopback P50/P95/P99, CPU and throughput verified; #43 concurrent-client loopback benchmark PASS; timed handler peak 1; candidate 0.1.29 adds separate process-residency measurement; TLS/live, continuous peak and leak/soak separate |
 | TDK-SESSION-01 | P2 | DONE: explicit read-only session | PR #26; 165 tests in each of four combinations; benchmark and lifecycle PASS |
 | TDK-STACK-01 | P2 | PARTIAL: stack and SCA | PR #29/main PASS, 188 tests × 8, 24/26 Linux and 25/27 Windows without known findings; source-only unverified |
 | TDK-LOCK-01 | P2 | DONE: fixed CI versions | PR #30/main PASS, 202 tests × 8, complete target inventory and ledger; build separate |
 | TDK-HASH-01 | P2 | DONE: pre-pinned target wheel SHA-256 | PR #31 PASS, 211 tests × 8, 196 entries; build-only/SCA and byte-reproducible build separate |
 | TDK-BUILD-01 | P2 | PARTIAL: repeatable build | PR #33/main PASS; two identical wheels per package on each OS, cross-platform hashes differ; independent machine separate; #41 merged, main 0.1.25 PASS; #42 merged, main 0.1.26 PASS |
 | TDK-BRANCH-01 | P1 | DONE: remote branch hygiene | #43 merged; deletion of 36 heads owner-attested, REST: protected main only, 0 PRs/issues, auto-delete=true; main 0.1.27 5/5 PASS; local worktrees separate |
-| TDK-CLOSE-01 | P2 | PARTIAL: local cleanup | 2026-12-15: owner log confirms clean main 0.1.27 and 0/0 against origin/main, main only; three detached audit worktrees remain, contents/occupancy and size measurements unverified |
+| TDK-CLOSE-01 | P2 | PARTIAL: local cleanup | 2026-12-15: owner log confirms clean main 0.1.27 and 0/0 against origin/main, main only; three detached audit worktrees remain, 19 status entries (7/6/6), pr35 not confirmed in verified local bundle; fetch stopped at REMOTE_MISMATCH; no deletion before backup and verification |
 
 Candidate static audit: `python -m tools.audit_sdk_wheel <wheel> --version 1.55.1 --sha256 <digest>` checks the external pin and RECORD without extraction/import; it is not provenance attestation or security approval. The real wheel and source were checked using the exact tools in owner local acceptance. Comparison: `python -m tools.compare_sdk_source` (see --help); not build attestation.
 

@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.29 — candidate
+
+- Added a separate read-only RPC RSS/working-set benchmark: a fresh process per mode, positive control and channel lifecycle checks. SDK pin unchanged; this measurement does not establish absence of leaks.
+
 ## 0.1.28 — candidate
 
 - Added early validation of retry count and delay; regression tests for retry exhaustion and preservation of the final error. SDK pin unchanged.
