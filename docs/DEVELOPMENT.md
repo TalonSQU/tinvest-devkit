@@ -144,3 +144,12 @@ locks/ содержит восемь списков публичных wheel д�
 ## Гигиена веток
 
 `python tools/branch_hygiene.py` — read-only план (gh/Git, отдельный bare clone); `--apply --backup-dir NEW_DIRECTORY` включает нативное auto-delete и удаляет только точные merged PR heads, чьи merge commits входят в main. Неслитые закрытые PR требуют явного `--archive-closed PR:SHA`; сохраняется self-contained bundle всех remote heads, проверяются его refs и SHA-256, выполняется фактическое восстановление в отдельный bare clone с git fsck и точным сравнением refs, повторно проверяется API snapshot, atomic push с exact deletion leases. Open head/base, protected, неизвестные и изменившиеся refs не удаляются. Не запускайте одновременно с другими merge/созданием PR; GitHub PR state и Git ref deletion не единая транзакция. Локальные worktrees, теги и релизы не меняются. Запуск владельцем, не GitHub Actions с расширенными правами. Настройка auto-delete пока требует owner apply. Восстановление: git clone --bare PATH_TO_BUNDLE NEW_DIRECTORY; при необходимости push только выбранного ref после проверки.
+
+
+## Измерение резидентной памяти RPC
+
+~~~bash
+python -m tools.benchmark_rpc_memory --samples 100 --repetitions 3
+~~~
+
+Стенд запускает отдельный дочерний Python-процесс для каждого режима, чередует порядок, проверяет синтетический GetAccounts и закрытие каждого канала, не удерживает коллекцию закрытых каналов. Контроль в отдельном процессе касается каждой страницы анонимного отображения 32 МиБ и требует прироста не менее 16 МиБ. Linux читает Rss из /proc/self/smaps_rollup, Windows — WorkingSetSize через GetProcessMemoryInfo. Снимки после старта сервера до прогрева, после прогрева, каждых 10 RPC, после сессии и остановки сервера; sampled_max — максимум этих снимков, не непрерывный peak. Метрика включает весь процесс (сервер, клиент, Python, разделяемые страницы), не только SDK. Сравнивать только сопоставимые запуски на одной ОС; нет порога выигрыша, доказательства утечки или её отсутствия, TLS или live. CI проверяет 3 повторения × 40 RPC на режим и пишет RPC_MEMORY_SMOKE. [Linux](https://man7.org/linux/man-pages/man5/proc_pid_smaps.5.html), [Windows](https://learn.microsoft.com/windows/win32/api/psapi/nf-psapi-getprocessmemoryinfo).
