@@ -158,3 +158,8 @@ The benchmark launches a separate Python child per mode, alternates order, verif
 ### Independent runner report comparison
 
 Build reproducibility runs two separate GitHub-hosted environments per OS (each still performs two builds). Only JSON reports are retained for 7 days, not wheels. Compare independent runner reports requires exactly four reports from the current workflow attempt, exact Git HEAD and SOURCE_DATE_EPOCH, SDK hash, builder, Python 3.11 patch, architecture and matching runner image within each OS; compares names, sizes, entries and SHA-256 of both wheels. Mismatch or incomplete set fails. Partial reruns require all four reports from the same attempt, so rerun the entire workflow. This compares hashes calculated by the builders; not rehashing downloaded wheels, independent publisher attestation or a Windows/Linux equality requirement.
+
+
+### Supplementary source commit advisory check
+
+Stack runs a separate job only in the canonical public repository. tools/audit_source_advisories.py checks HEAD against GITHUB_SHA and the SDK pin in locks/sdk-source.txt and pyproject.toml; submits only two SHAs and a public mruby control (OSV-2020-744, introduced commit) to [OSV querybatch](https://google.github.io/osv.dev/post-v1-querybatch/). Shared sca_lock transport limits responses to 1 MiB, rejects redirects and uses a 30-second timeout. Incomplete results, pagination, missing control and findings fail the job. Empty target results remain PARTIAL, query_status NO_KNOWN_FINDINGS, coverage_verified false: project indexing and correspondence to installed bytes are not established. Does not change pip-audit or transmit source files or tokens. Not run in private project copies.
