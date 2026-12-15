@@ -101,6 +101,11 @@ def validate_bounds(samples, repetitions):
 
 def run_mode(mode, samples):
     validate_bounds(samples, 1)
+    return _run_mode(mode, samples)
+
+
+def _run_mode(mode, samples, *, sample_every=10, observe=None):
+    # Internal shared workload; each caller validates its own bounded sample count.
     if mode not in MODES:
         raise ValueError("unsupported mode")
 
@@ -113,6 +118,10 @@ def run_mode(mode, samples):
     from tools.benchmark_rpc import TOKEN, ACCOUNT
 
     method, read = make_reader()
+
+    def measure(phase, completed):
+        return read() if observe is None else observe(phase, completed)
+
     calls = created = closed = 0
 
     def respond(request, context):
@@ -172,23 +181,24 @@ def run_mode(mode, samples):
                     grpc, "secure_channel", forbid_network):
                 parent = TInvestReadClient(Settings(token=TOKEN, account_id=None),
                                            retry_attempts=1, rpc_timeout_seconds=2.0)
-                baseline = read()
+                baseline = measure("baseline", 0)
                 scope = parent.session() if mode == "session" else nullcontext(parent)
                 checkpoints = []
                 with scope as client:
                     get_accounts(client)
-                    warm = read()
+                    warm = measure("warmup", 0)
                     for index in range(1, samples + 1):
                         get_accounts(client)
-                        if index % 10 == 0 or index == samples:
-                            checkpoints.append({"completed": index, "resident_bytes": read()})
+                        if index % sample_every == 0 or index == samples:
+                            checkpoints.append({"completed": index,
+                                                "resident_bytes": measure("sample", index)})
                 del client, scope
-                after_session = read()
+                after_session = measure("after_session", samples)
         finally:
             if not server.stop(0).wait(timeout=5):
                 raise RuntimeError("loopback server did not stop")
 
-    after_cleanup = read()
+    after_cleanup = measure("after_cleanup", samples)
     expected = samples + 1 if mode == "per_call" else 1
     if calls != samples + 1 or created != expected or closed != created:
         raise RuntimeError("unexpected RPC/channel lifecycle")

@@ -163,3 +163,8 @@ Build reproducibility запускает две отдельные GitHub-hosted
 ### Дополнительная проверка исходных коммитов
 
 Stack запускает отдельный job только в каноническом публичном репозитории. tools/audit_source_advisories.py сверяет HEAD с GITHUB_SHA, SDK pin в locks/sdk-source.txt и pyproject.toml; отправляет только два SHA и публичный контроль mruby (OSV-2020-744, introduced commit) в [OSV querybatch](https://google.github.io/osv.dev/post-v1-querybatch/). Используется общий транспорт sca_lock с ограничением 1 МиБ, запретом redirect и timeout 30 с. Неполный ответ, pagination, отсутствие контроля и найденные advisory блокируют job. Пустой ответ по целевым SHA — PARTIAL, query_status NO_KNOWN_FINDINGS, coverage_verified false: индексирование проекта и соответствие установленным байтам этим не доказаны. Не изменяет pip-audit и не передаёт исходные файлы или токены. Не запускается в частных копиях проекта.
+
+
+### Ограниченный RPC endurance
+
+`python -m tools.benchmark_rpc_soak --samples 2000 --repetitions 2` переиспользует синтетический loopback GetAccounts, запускает отдельный процесс на режим/повтор, измеряет RSS и private resident (Linux) либо working set и private commit (Windows), число fd (включая временный fd перечисления) либо handles. Положительный контроль: 32 МиБ private allocation, 16 открытых и затем закрытых файлов. Снимки от прогрева до завершения и дополнительного ожидания 250 мс, без гарантии quiescence. Stack на обеих ОС Python 3.11 выполняет 2 повторения × 2 режима × 2000 RPC плюс прогрев. Это ограниченный по числу запросов эксперимент, не многочасовой soak, не непрерывный peak, не тест отсутствия утечек. Метрики включают сервер и интерпретатор; сравнение только внутри ОС. Нет новой зависимости или обращения к брокеру.

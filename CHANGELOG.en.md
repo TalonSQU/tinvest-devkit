@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.32 — candidate
+
+- Added bounded RPC resource-endurance benchmark with private memory and open process resources, positive controls and separate processes. SDK pin unchanged; absence of leaks is not established.
+
 ## 0.1.31 — candidate
 
 - Added a separate OSV check of public source commit SHAs with a positive control; no findings leaves coverage PARTIAL. SDK pin unchanged.

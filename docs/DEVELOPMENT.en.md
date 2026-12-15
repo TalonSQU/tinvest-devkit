@@ -163,3 +163,8 @@ Build reproducibility runs two separate GitHub-hosted environments per OS (each 
 ### Supplementary source commit advisory check
 
 Stack runs a separate job only in the canonical public repository. tools/audit_source_advisories.py checks HEAD against GITHUB_SHA and the SDK pin in locks/sdk-source.txt and pyproject.toml; submits only two SHAs and a public mruby control (OSV-2020-744, introduced commit) to [OSV querybatch](https://google.github.io/osv.dev/post-v1-querybatch/). Shared sca_lock transport limits responses to 1 MiB, rejects redirects and uses a 30-second timeout. Incomplete results, pagination, missing control and findings fail the job. Empty target results remain PARTIAL, query_status NO_KNOWN_FINDINGS, coverage_verified false: project indexing and correspondence to installed bytes are not established. Does not change pip-audit or transmit source files or tokens. Not run in private project copies.
+
+
+### Bounded RPC resource endurance
+
+`python -m tools.benchmark_rpc_soak --samples 2000 --repetitions 2` reuses synthetic loopback GetAccounts, starts a separate process per mode/repetition, measures RSS and private resident bytes (Linux) or working set and private commit (Windows), and counts fd (including the transient enumeration descriptor) or handles. Positive control: 32 MiB private allocation, 16 opened and subsequently closed files. Samples from warmup through completion and an additional 250 ms wait, not guaranteed quiescence. Stack on both OSes with Python 3.11 executes 2 repetitions × 2 modes × 2000 RPCs plus warmup. This is bounded by request count, not a multi-hour soak, continuous peak or proof of leak absence. Metrics include server and interpreter; compare within an OS only. No added dependency or broker contact.

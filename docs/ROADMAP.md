@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Состояние на 15.12.2026. Продукт — независимый read-only Python devkit. Опубликованный релиз 0.1.1; версия 0.1.31 — кандидат до приёмки и публикации. Исходные доказательства: [отчёт аудита](DAILY_REPORT_2026-12-14.md).
+Состояние на 15.12.2026. Продукт — независимый read-only Python devkit. Опубликованный релиз 0.1.1; версия 0.1.32 — кандидат до приёмки и публикации. Исходные доказательства: [отчёт аудита](DAILY_REPORT_2026-12-14.md).
 
 | ID | Приоритет | Задача | Критерий |
 |---|---|---|---|
@@ -22,14 +22,14 @@
 | TDK-BOOT-01 | P2 | DONE: надёжность bootstrap | PR #23; 140 тестов на платформу, свежий bootstrap и main CI/CodeQL PASS |
 | TDK-PERF-01 | P2 | DONE: поиск инструмента | PR #18, main CI/CodeQL PASS; 99 тестов на платформу; изолированный микробенчмарк в отчёте |
 | TDK-INSTR-01 | P1 | DONE: фактический контракт InstrumentShort | PR #21; 115 тестов на платформу, CodeQL PASS, полная карточка только для единственного UID |
-| TDK-PERF-02 | P2 | PARTIAL: измерения RPC | PR #25, 159 тестов; loopback P50/P95/P99, CPU и throughput подтверждены; #43 concurrent-client loopback benchmark PASS; измеряемый peak handlers 1; PR #50 принят, 0.1.29 main 5/5 PASS; измерение process residency Windows/Linux подтверждено; TLS/live, непрерывный peak и leak/soak отдельно |
+| TDK-PERF-02 | P2 | PARTIAL: измерения RPC | PR #25, 159 тестов; loopback P50/P95/P99, CPU и throughput подтверждены; #43 concurrent-client loopback benchmark PASS; измеряемый peak handlers 1; PR #50 принят, 0.1.29 main 5/5 PASS; измерение process residency Windows/Linux подтверждено; кандидат 0.1.32 добавляет ограниченный endurance и частную память/дескрипторы; длительный soak, TLS/live, непрерывный peak и отсутствие утечек отдельно |
 | TDK-SESSION-01 | P2 | DONE: явная read-only сессия | PR #26; 165 тестов на каждой из четырёх комбинаций; benchmark и lifecycle PASS |
-| TDK-STACK-01 | P2 | PARTIAL: стек и SCA | PR #29/main PASS, 188 тестов × 8, 24/26 Linux и 25/27 Windows без известных находок; кандидат 0.1.31 добавляет OSV commit query для двух исходных пакетов; покрытие базы не доказано |
+| TDK-STACK-01 | P2 | PARTIAL: стек и SCA | PR #29/main PASS, 188 тестов × 8, 24/26 Linux и 25/27 Windows без известных находок; PR #52 принят, main 0.1.31 5/5 PASS; OSV commit query по двум исходным пакетам: положительный контроль PASS, находок нет, покрытие базы не доказано |
 | TDK-LOCK-01 | P2 | DONE: фиксированные CI версии | PR #30/main PASS, 202 теста × 8, полный целевой инвентарь и ledger; сборка отдельно |
 | TDK-HASH-01 | P2 | DONE: заранее закреплённые SHA-256 целевых wheel | PR #31 PASS, 211 тестов × 8, 196 записей; build-only/SCA и побайтовая сборка отдельно |
 | TDK-BUILD-01 | P2 | PARTIAL: повторяемая сборка | PR #33/main PASS; два идентичных wheel для каждого пакета на каждой ОС, межплатформенные хеши различаются; PR #51 принят, main 0.1.30 5/5 PASS; сверка отчётов двух runners на ОС подтверждена; независимая организация и аттестация отдельно; #41 принят, main 0.1.25 PASS; #42 принят, main 0.1.26 PASS |
 | TDK-BRANCH-01 | P1 | DONE: remote branch hygiene | #43 принят; удаление 36 heads подтверждено владельцем, REST: только protected main, 0 PR/issues, auto-delete=true; main 0.1.27 5/5 PASS; локальные worktree отдельно |
-| TDK-CLOSE-01 | P2 | PARTIAL: локальная очистка | 15.12.2026: owner log подтверждает clean main 0.1.30 и 0/0 с origin/main, canonical remote; отдельный bundle pr35 восстановлен, fsck PASS; три detached audit worktree содержат 19 игнорируемых записей кешей/сборок (7/6/6); содержимое и занятость отдельно |
+| TDK-CLOSE-01 | P2 | DONE: локальная очистка Git/worktree | 15.12.2026: owner log подтверждает clean main 0.1.31, 0/0, проверку обоих bundle, резервирование всех трёх audit worktree и удаление 3/3 без force; остаётся только основной worktree; экономия диска не измерена |
 
 Статическая проверка кандидата: `python -m tools.audit_sdk_wheel <wheel> --version 1.55.1 --sha256 <digest>` — проверяет внешний pin и RECORD без извлечения/импорта; не является аттестацией происхождения или одобрением безопасности. Реальный wheel и исходники проверены точными инструментами в локальной приёмке владельца. Сравнение: `python -m tools.compare_sdk_source` (см. --help); не аттестация сборки.
 
