@@ -74,13 +74,18 @@ def main():
             "assert s.connect_ex(('192.0.2.1',9)) != 0; s.close()")
         if control["non_loopback_destinations"] < 1 or control["undecoded_inet_lines"]:
             raise RuntimeError("external-attempt negative control not observed")
-        result = trace_command(path / "sdk.log", sys.executable, "-m", "pytest", "-q",
-            "tests/test_transport.py", "tests/test_sdk_logging.py", "tests/test_benchmark_rpc.py")
+        cert_dir = path / "certs"
+        prep = trace_command(path / "tls-prep.log", sys.executable,
+                             "-m", "tools.synthetic_tls", str(cert_dir))
+        if prep["non_loopback_destinations"] or prep["undecoded_inet_lines"]:
+            raise RuntimeError("unexpected TLS preparation network observation")
+        result = trace_command(path / "sdk.log", sys.executable, "-m", "tools.egress_suite",
+                               "--cert-dir", str(cert_dir))
         if not result["loopback_destinations"] or result["non_loopback_destinations"] or result["undecoded_inet_lines"]:
             raise RuntimeError("unexpected network observation: " + json.dumps(result))
     print("EGRESS_AUDIT " + json.dumps({"status": "PASS", "scope": "SYNTHETIC_LINUX_LOOPBACK",
           "isolated_namespace": True, "non_root": True, "negative_control": control,
-          "sdk_trace": result}, sort_keys=True), flush=True)
+          "sdk_trace": result, "tls_preparation_trace": prep}, sort_keys=True), flush=True)
 
 
 if __name__ == "__main__":

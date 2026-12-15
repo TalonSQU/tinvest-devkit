@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.34 — candidate
+
+- Included TLS scenarios in independent Linux/Windows egress audits; separated temporary certificate preparation from the observed Python process and added fail-closed test execution evidence. SDK pin unchanged.
+
 ## 0.1.33 — candidate
 
 - Added pinned SDK TLS integration tests: temporary trusted CA, untrusted CA, wrong IP SAN, and offline verification of default trust-bundle forwarding. Production transport and SDK pin unchanged.
