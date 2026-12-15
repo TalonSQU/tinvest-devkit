@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.33 — candidate
+
+- Added pinned SDK TLS integration tests: temporary trusted CA, untrusted CA, wrong IP SAN, and offline verification of default trust-bundle forwarding. Production transport and SDK pin unchanged.
+
 ## 0.1.32 — candidate
 
 - Added bounded RPC resource-endurance benchmark with private memory and open process resources, positive controls and separate processes. SDK pin unchanged; absence of leaks is not established.
