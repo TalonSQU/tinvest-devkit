@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from tools.compare_runner_builds import compare_reports, SDK_HASH, TOOLS, TARGETS
+from tools.compare_runner_builds import compare_reports, SDK_HASH, TOOLS, TARGETS, REPLICAS
 
 SHA = "a" * 40
 EPOCH = 1700000000
@@ -11,7 +11,7 @@ EPOCH = 1700000000
 
 def fixture_reports(root):
     for target, system in TARGETS.items():
-        for replica in (1, 2):
+        for replica in REPLICAS[target]:
             folder = root / f"wheel-repro-1-{target}-{replica}"
             folder.mkdir()
             wheels = {}
@@ -84,5 +84,72 @@ def test_closed_report_set(tmp_path, kind):
         path.parent.rmdir()
     else:
         (tmp_path / "unexpected").mkdir()
+    with pytest.raises(ValueError, match="report set"):
+        compare(tmp_path)
+
+
+def windows_row(root, replica):
+    return root / f"wheel-repro-1-windows-latest-{replica}" / "wheel-repro.json"
+
+
+def mutate_row(path, **updates):
+    row = json.loads(path.read_text())
+    row.update(updates)
+    path.write_text(json.dumps(row))
+
+
+@pytest.mark.parametrize("different", [1, 2, 3])
+def test_windows_rollout_preserves_same_image_pair(tmp_path, different):
+    fixture_reports(tmp_path)
+    mutate_row(windows_row(tmp_path, different), image_version="20261207.1")
+    row = compare(tmp_path)["results"]["windows-latest"]
+    assert row["replicas"] == 3
+    assert row["matching_replicas"] == [n for n in (1, 2, 3) if n != different]
+    assert len(row["replica_environments"]) == 3
+    assert row["image_version_drift"] is True
+
+
+def test_windows_all_three_match(tmp_path):
+    fixture_reports(tmp_path)
+    row = compare(tmp_path)["results"]["windows-latest"]
+    assert row["matching_replicas"] == [1, 2, 3]
+    assert row["image_version_drift"] is False
+
+
+def test_windows_three_distinct_images_fail(tmp_path):
+    fixture_reports(tmp_path)
+    mutate_row(windows_row(tmp_path, 1), image_version="20261207.1")
+    mutate_row(windows_row(tmp_path, 2), image_version="20261208.1")
+    with pytest.raises(ValueError, match="matching runner pair"):
+        compare(tmp_path)
+
+
+def test_extra_windows_replica_cannot_hide_wheel_mismatch(tmp_path):
+    fixture_reports(tmp_path)
+    path = windows_row(tmp_path, 3)
+    row = json.loads(path.read_text())
+    row["wheels"]["sdk"]["first"]["sha256"] = "d" * 64
+    row["wheels"]["sdk"]["second"]["sha256"] = "d" * 64
+    row["image_version"] = "other"
+    path.write_text(json.dumps(row))
+    with pytest.raises(ValueError, match="wheel mismatch"):
+        compare(tmp_path)
+
+
+@pytest.mark.parametrize("key,value", [
+    ("python", "3.11.10"), ("machine", "x86_64"), ("image_os", "another"),
+])
+def test_extra_windows_replica_cannot_hide_other_drift(tmp_path, key, value):
+    fixture_reports(tmp_path)
+    mutate_row(windows_row(tmp_path, 3), **{key: value})
+    with pytest.raises(ValueError, match="environment mismatch"):
+        compare(tmp_path)
+
+
+def test_extra_windows_replica_is_mandatory(tmp_path):
+    fixture_reports(tmp_path)
+    path = windows_row(tmp_path, 3)
+    path.unlink()
+    path.parent.rmdir()
     with pytest.raises(ValueError, match="report set"):
         compare(tmp_path)

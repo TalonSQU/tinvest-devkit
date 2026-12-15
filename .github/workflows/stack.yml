@@ -44,6 +44,11 @@ jobs:
         shell: bash
         run: |
           "$TDK_TARGET_PYTHON" -m tools.benchmark_rpc_soak --samples 2000 --repetitions 2
+      - name: Measure synthetic TLS RPC channel reuse
+        if: matrix.python == '3.11'
+        shell: bash
+        run: |
+          "$TDK_TARGET_PYTHON" -m tools.benchmark_rpc_tls --samples 200 --repetitions 2
       - name: Audit exact installed distributions
         shell: bash
         run: python tools/audit_environment.py --target-python "$TDK_TARGET_PYTHON"
