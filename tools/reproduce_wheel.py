@@ -5,10 +5,12 @@ No live broker, no installation of either resulting wheel.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import importlib.metadata
 import json
 import os
+import platform
 from pathlib import Path
 import re
 import shutil
@@ -101,6 +103,12 @@ def compare_wheels(first: Path, second: Path) -> dict:
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--report", type=Path)
+    parser.add_argument("--replica", type=int, choices=(1, 2))
+    args = parser.parse_args()
+    if (args.report is None) != (args.replica is None):
+        parser.error("--report and --replica must be supplied together")
     require_tools()
     # Ignore untracked files, but do not build modified tracked sources.
     git("diff", "--quiet", "HEAD", "--")
@@ -146,12 +154,22 @@ def main():
         if git("rev-parse", "HEAD").decode("ascii").strip() != commit:
             raise RuntimeError("checkout changed during build")
         passed = all(row["identical"] for row in comparisons.values())
-        print("WHEEL_REPRO " + json.dumps({
+        report = {
             "status": "PASS" if passed else "FAIL", "scope": "SAME_RUNNER_TWO_SOURCE_COPIES",
             "commit": commit, "source_date_epoch": int(epoch), "python": sys.version.split()[0],
             "builder": TOOLS, "sdk_source_sha256": SDK_HASH, "wheels": comparisons,
             "elapsed_seconds": round(time.monotonic() - started, 3)
-        }, sort_keys=True), flush=True)
+        }
+        if args.report is not None:
+            report.update(
+                replica=args.replica, os=platform.system(), machine=platform.machine(),
+                image_os=os.environ["ImageOS"], image_version=os.environ["ImageVersion"],
+                run_id=os.environ["GITHUB_RUN_ID"], run_attempt=os.environ["GITHUB_RUN_ATTEMPT"],
+            )
+            # Never overwrite an existing report or retain built binaries.
+            with args.report.open("x", encoding="utf-8") as output:
+                json.dump(report, output, sort_keys=True, allow_nan=False)
+        print("WHEEL_REPRO " + json.dumps(report, sort_keys=True), flush=True)
         return 0 if passed else 1
 
 

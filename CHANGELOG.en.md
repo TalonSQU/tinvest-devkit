@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.30 — candidate
+
+- Extended wheel reproducibility CI to two separate runner environments per OS, strict builder-report comparison and pinned report-transfer actions. SDK pin unchanged.
+
 ## 0.1.29 — candidate
 
 - Added a separate read-only RPC RSS/working-set benchmark: a fresh process per mode, positive control and channel lifecycle checks. SDK pin unchanged; this measurement does not establish absence of leaks.
