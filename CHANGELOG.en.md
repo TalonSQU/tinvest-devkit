@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.28 — candidate
+
+- Added early validation of retry count and delay; regression tests for retry exhaustion and preservation of the final error. SDK pin unchanged.
+
 ## 0.1.27 — candidate
 
 - Added independent read-session benchmark and owner-run remote branch hygiene with bundle recovery and atomic deletion. SDK pin unchanged; actual cleanup requires owner apply.

@@ -285,6 +285,45 @@ def test_operation_pagination_requires_positive_integer_bound(max_pages) -> None
         client.get_all_operations(max_pages=max_pages)
 
 
+@pytest.mark.parametrize("attempts", [
+    0, -1, True, False, 1.5, 2.0, "3", None, float("inf"), float("nan"),
+])
+def test_retry_attempts_requires_positive_integer(attempts):
+    with pytest.raises(ValueError, match="retry_attempts"):
+        TInvestReadClient(make_settings(), retry_attempts=attempts)
+
+
+@pytest.mark.parametrize("delay", [
+    -1, True, False, float("nan"), float("inf"), -float("inf"), "0.5", None,
+    pytest.param(10**400, id="overflowing-int"),
+])
+def test_retry_delay_requires_finite_nonnegative_number(delay):
+    with pytest.raises(ValueError, match="retry_delay_seconds"):
+        TInvestReadClient(make_settings(), retry_delay_seconds=delay)
+
+
+@pytest.mark.parametrize("attempts,delay,expected_delays", [
+    (1, 0, []),
+    (3, 0.5, [0.5, 1.0]),
+    (3, 0, [0, 0]),
+    (2, 1, [1]),
+])
+def test_retry_exhaustion_preserves_final_error(monkeypatch, attempts, delay, expected_delays):
+    errors = [unavailable_error() for _ in range(attempts)]
+    service = FakeUsersService(errors=errors)
+    monkeypatch.setattr(FakeSdkClient, "users_service", service)
+    delays = []
+    client = TInvestReadClient(
+        make_settings(), client_factory=FakeSdkClient,
+        retry_attempts=attempts, retry_delay_seconds=delay, sleep_func=delays.append,
+    )
+    with pytest.raises(RequestError) as caught:
+        client.get_accounts()
+    assert caught.value is errors[-1]
+    assert service.calls == attempts
+    assert delays == expected_delays
+
+
 def test_unavailable_is_retried() -> None:
     service = FakeUsersService(
         errors=[

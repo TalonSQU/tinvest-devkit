@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import time
 from contextlib import contextmanager
 from threading import current_thread
@@ -115,15 +116,18 @@ class TInvestReadClient:
             None,
         ] = time.sleep,
     ) -> None:
-        if retry_attempts < 1:
-            raise ValueError(
-                "retry_attempts must be at least 1"
-            )
-
-        if retry_delay_seconds < 0:
-            raise ValueError(
-                "retry_delay_seconds must not be negative"
-            )
+        if (isinstance(retry_attempts, bool) or not isinstance(retry_attempts, int)
+                or retry_attempts < 1):
+            raise ValueError("retry_attempts must be an integer and at least 1")
+        if (isinstance(retry_delay_seconds, bool)
+                or not isinstance(retry_delay_seconds, (int, float))):
+            raise ValueError("retry_delay_seconds must be finite and non-negative")
+        try:
+            valid_delay = math.isfinite(retry_delay_seconds) and retry_delay_seconds >= 0
+        except OverflowError:
+            valid_delay = False
+        if not valid_delay:
+            raise ValueError("retry_delay_seconds must be finite and non-negative")
 
         timeout = validate_rpc_timeout(rpc_timeout_seconds)
         self.settings = settings
