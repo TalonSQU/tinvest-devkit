@@ -2,7 +2,7 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.1.27 — development candidate** (published release: 0.1.1)
+**Version 0.1.28 — development candidate** (published release: 0.1.1)
 
 Reusable tools for Python projects using the T-Invest API. Broker API access is strictly read-only.
 
@@ -128,7 +128,7 @@ candles = client.get_historical_candles(
 
 money_value_to_decimal and quotation_to_decimal in tinvest_devkit.mapper convert units/nano into Decimal without intermediate float. Models: Account, Trade, Operation, LastPrice, Instrument, SecurityPosition, MoneyPosition, PositionsSnapshot, PortfolioPosition, PortfolioSnapshot and HistoricCandle. Position snapshots include money, blocked money, securities and loading-state metadata. Portfolio snapshots retain broker data rather than calculating application P&L.
 
-Three attempts by default for UNAVAILABLE with 0.5 and 1.0-second delays. The default transport uses four SDK request-object adapters, without Client/error-hub initialization or order services, and sets a 10-second deadline per unary RPC and does not retry DEADLINE_EXCEEDED. rpc_timeout_seconds configures this deadline; custom client_factory callers own transport and deadline policy. This is not an overall pagination deadline. Authentication, rate-limit and other unconfirmed transient failures are not retried automatically.
+Three attempts by default for UNAVAILABLE with 0.5 and 1.0-second delays. retry_attempts must be an integer of at least 1 and retry_delay_seconds a finite nonnegative number; booleans are rejected. The default transport uses four SDK request-object adapters, without Client/error-hub initialization or order services, and sets a 10-second deadline per unary RPC and does not retry DEADLINE_EXCEEDED. rpc_timeout_seconds configures this deadline; custom client_factory callers own transport and deadline policy. This is not an overall pagination deadline. Authentication, rate-limit and other unconfirmed transient failures are not retried automatically.
 
 ~~~python
 client = TInvestReadClient(load_settings(), retry_attempts=5, retry_delay_seconds=1.0, rpc_timeout_seconds=15.0)

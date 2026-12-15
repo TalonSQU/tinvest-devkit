@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Состояние на 14.12.2026. Продукт — независимый read-only Python devkit. Опубликованный релиз 0.1.1; версия 0.1.27 — кандидат до приёмки и публикации. Исходные доказательства: [отчёт аудита](DAILY_REPORT_2026-12-14.md).
+Состояние на 15.12.2026. Продукт — независимый read-only Python devkit. Опубликованный релиз 0.1.1; версия 0.1.28 — кандидат до приёмки и публикации. Исходные доказательства: [отчёт аудита](DAILY_REPORT_2026-12-14.md).
 
 | ID | Приоритет | Задача | Критерий |
 |---|---|---|---|
@@ -10,14 +10,14 @@
 | TDK-DOC-01 | P1 | DONE: двуязычная документация | PR #15, 83 теста на каждой платформе, 28 документов в sdist, CI/CodeQL PASS на main |
 | TDK-SEC-01 | P1 | DONE: защита диагностических данных | PR #16, 93 теста на каждой платформе, CI/CodeQL PASS на main |
 | TDK-SDK-PRIV-01 | P1 | PARTIAL: политика логов и телеметрии SDK | PR #28 и main PASS; Linux namespace/strace: 30 тестов, 21 loopback, 0 внешних назначений; Windows WFP #37 candidate PASS: 30 тестов, 42 loopback, 0 non-loopback, контроль 1 blocked; main PASS; Windows владельца/live отдельно |
-| TDK-SDK-01 | P1 | BLOCKED: проверка обновления SDK | Issue #20; TLS PEM/версия расходятся, Pillow SCA FAIL; pin 1.49.3 неизменён |
+| TDK-SDK-01 | P1 | BLOCKED: проверка обновления SDK | Issue #20 закрыт как NOT_PLANNED, не как исправленный; TLS PEM/версия расходятся, Pillow SCA FAIL; обращение владельца зарегистрировано 14.12.2026, ожидается ответ; pin 1.49.3 неизменён |
 | TDK-SDK-PROBE | P1 | PARTIAL: доказательства wheel | PR #32 принят; пользовательский Schannel probe подтвердил 326841 байт и SHA-256 5264432718d17b87cb414f164d5c5e33c26cfd024d260e32042aebb465789179; CI TLS остаётся BLOCKED; полный RECORD и независимая проверка приложенных байтов PASS; 130 файлов, 129 хешей; source-build отдельно |
 | TDK-SDK-PROVENANCE | P1 | BLOCKED: происхождение SDK | #36 detector принят, локальный exit 2 SOURCE_CONTENT_MISMATCH; требуется upstream объяснение и аттестация |
 | TDK-SDK-PLAN | P1 | BLOCKED: безопасность зависимостей | #35 закрыт без merge, evidence в #20, Pillow 12.3.0, fix 13.0.0 вне ограничений SDK |
 | TDK-SCA-LOCK | P2 | DONE: фиксация SCA toolchain | #38 принят, main 0.1.22 5/5 PASS; SCA SDK/devkit PARTIAL |
 | TDK-SDK-METADATA | P1 | DONE: сравнение dependency contract | #39 принят, main 0.1.23 5/5 PASS, exact archive run exit 2, 20 contexts |
 | TDK-POETRY-REPRO | P1 | DONE: механизм optional drift | #40 принят; main 0.1.24 PASS, Windows/Linux 2/2 reproduced; не аттестация издателя |
-| TDK-RPC-01 | P1 | REVIEW: дедлайны и сбои | Дедлайн unary RPC, отключены gRPC retries; loopback-тесты; реальные RPC-метрики отдельно |
+| TDK-RPC-01 | P1 | REVIEW: дедлайны и сбои | Дедлайн unary RPC, отключены gRPC retries; loopback-тесты; кандидат 0.1.28 добавляет валидацию и тесты исчерпания retry; реальные RPC-метрики отдельно |
 | TDK-ACCT-01 | P1 | BLOCKED: реальная приёмка нескольких счетов | Разрешённый read-only токен и сверка ответов |
 | TDK-BOOT-01 | P2 | DONE: надёжность bootstrap | PR #23; 140 тестов на платформу, свежий bootstrap и main CI/CodeQL PASS |
 | TDK-PERF-01 | P2 | DONE: поиск инструмента | PR #18, main CI/CodeQL PASS; 99 тестов на платформу; изолированный микробенчмарк в отчёте |
@@ -28,8 +28,8 @@
 | TDK-LOCK-01 | P2 | DONE: фиксированные CI версии | PR #30/main PASS, 202 теста × 8, полный целевой инвентарь и ledger; сборка отдельно |
 | TDK-HASH-01 | P2 | DONE: заранее закреплённые SHA-256 целевых wheel | PR #31 PASS, 211 тестов × 8, 196 записей; build-only/SCA и побайтовая сборка отдельно |
 | TDK-BUILD-01 | P2 | PARTIAL: повторяемая сборка | PR #33/main PASS; два идентичных wheel для каждого пакета на каждой ОС, межплатформенные хеши различаются; независимая машина отдельно; #41 принят, main 0.1.25 PASS; #42 принят, main 0.1.26 PASS |
-| TDK-BRANCH-01 | P1 | WAITING: remote branch hygiene | #43 tool/test PASS; owner apply native auto-delete и удаления отдельно |
-| TDK-CLOSE-01 | P2 | BLOCKED: локальная очистка | Локальный Git, worktrees, процессы и измерения до/после; удалять только доказанно ненужное |
+| TDK-BRANCH-01 | P1 | DONE: remote branch hygiene | #43 принят; удаление 36 heads подтверждено владельцем, REST: только protected main, 0 PR/issues, auto-delete=true; main 0.1.27 5/5 PASS; локальные worktree отдельно |
+| TDK-CLOSE-01 | P2 | PARTIAL: локальная очистка | 15.12.2026: owner log подтверждает clean main 0.1.27 и 0/0 с origin/main, только main; остаются три detached audit worktree, их содержимое/занятость и измерения не подтверждены |
 
 Статическая проверка кандидата: `python -m tools.audit_sdk_wheel <wheel> --version 1.55.1 --sha256 <digest>` — проверяет внешний pin и RECORD без извлечения/импорта; не является аттестацией происхождения или одобрением безопасности. Реальный wheel и исходники проверены точными инструментами в локальной приёмке владельца. Сравнение: `python -m tools.compare_sdk_source` (см. --help); не аттестация сборки.
 
