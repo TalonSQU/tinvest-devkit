@@ -2,14 +2,14 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-15. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.35 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-15. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.36 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
 | TDK-CI-01 | P1 | DONE: synchronized CodeQL | PR #13 and main CI/CodeQL PASS; next grouped updates not yet observed |
 | TDK-DOC-01 | P1 | DONE: bilingual documentation | PR #15, 83 tests per platform, 28 documents in sdist, main CI/CodeQL PASS |
 | TDK-SEC-01 | P1 | DONE: diagnostic data protection | PR #16, 93 tests per platform, main CI/CodeQL PASS |
-| TDK-SDK-PRIV-01 | P1 | PARTIAL: SDK log and telemetry policy | PR #28 and main PASS; Linux namespace/strace: 30 tests, 21 loopback, 0 external destinations; Windows WFP #37 candidate PASS: 30 tests, 42 loopback, 0 non-loopback, 1 blocked control; main PASS; PR #55 merged, main 0.1.34 5/5 PASS; independent TLS-inclusive audit 34/34 on both OSes; candidate 0.1.35 adds separate IPv6 WFP evidence, network unreachability leaves coverage unverified; owner's Windows/live separate |
+| TDK-SDK-PRIV-01 | P1 | PARTIAL: SDK log and telemetry policy | PR #28 and main PASS; Linux namespace/strace: 30 tests, 21 loopback, 0 external destinations; Windows WFP #37 candidate PASS: 30 tests, 42 loopback, 0 non-loopback, 1 blocked control; main PASS; PR #55 merged, main 0.1.34 5/5 PASS; independent TLS-inclusive audit 34/34 on both OSes; PR #56 merged after full Build reproducibility rerun; native IPv6 loopback PASS, Winsock 10051, IPv6 WFP UNREACHABLE_NOT_VERIFIED; owner's Windows/live separate |
 | TDK-SDK-01 | P1 | BLOCKED: SDK update verification | Issue #20 closed as NOT_PLANNED, not resolved; TLS PEM/version divergence and Pillow SCA FAIL; owner's support request registered on 2026-12-14, awaiting response; 1.49.3 pin unchanged |
 | TDK-SDK-PROBE | P1 | PARTIAL: wheel evidence | PR #32 accepted; owner Schannel probe verified 326841 bytes and SHA-256 5264432718d17b87cb414f164d5c5e33c26cfd024d260e32042aebb465789179; CI TLS remains BLOCKED; full RECORD and independent uploaded byte checks PASS; 130 files, 129 hashes; source-build separate |
 | TDK-SDK-PROVENANCE | P1 | BLOCKED: SDK provenance | #36 detector merged, local exit 2 SOURCE_CONTENT_MISMATCH; upstream explanation and attestation required |
@@ -22,7 +22,7 @@ Snapshot on 2026-12-15. Product: independent read-only Python devkit. Published 
 | TDK-BOOT-01 | P2 | DONE: bootstrap reliability | PR #23; 140 tests per OS, fresh bootstrap and main CI/CodeQL PASS |
 | TDK-PERF-01 | P2 | DONE: instrument lookup | PR #18, main CI/CodeQL PASS; 99 tests per platform; isolated microbenchmark in report |
 | TDK-INSTR-01 | P1 | DONE: actual InstrumentShort contract | PR #21; 115 tests per platform, CodeQL PASS, full card only for unique UID |
-| TDK-PERF-02 | P2 | PARTIAL: RPC metrics | PR #25, 159 tests; loopback P50/P95/P99, CPU and throughput verified; #43 concurrent-client loopback benchmark PASS; timed handler peak 1; PR #50 merged, 0.1.29 main 5/5 PASS; Windows/Linux process-residency measurements verified; PR #53 merged, main 0.1.32 5/5 PASS; bounded endurance (16008 RPCs including warmups on two OSes), private memory/open resources; PR #54 merged, main 0.1.33 5/5 PASS; four synthetic TLS controls on Windows/Linux; long-duration soak, TLS performance/live, continuous peak and absence of leaks separate |
+| TDK-PERF-02 | P2 | PARTIAL: RPC metrics | PR #25, 159 tests; loopback P50/P95/P99, CPU and throughput verified; #43 concurrent-client loopback benchmark PASS; timed handler peak 1; PR #50 merged, 0.1.29 main 5/5 PASS; Windows/Linux process-residency measurements verified; PR #53 merged, main 0.1.32 5/5 PASS; bounded endurance (16008 RPCs including warmups on two OSes), private memory/open resources; PR #54 merged, main 0.1.33 5/5 PASS; four synthetic TLS controls on Windows/Linux; candidate 0.1.36 adds TLS RPC performance with two subchannel pools; long-duration soak, handshake/live, continuous peak and absence of leaks separate |
 | TDK-SESSION-01 | P2 | DONE: explicit read-only session | PR #26; 165 tests in each of four combinations; benchmark and lifecycle PASS |
 | TDK-STACK-01 | P2 | PARTIAL: stack and SCA | PR #29/main PASS, 188 tests × 8, 24/26 Linux and 25/27 Windows without known findings; PR #52 merged, main 0.1.31 5/5 PASS; OSV commit queries for two source packages: positive control PASS, no findings, database coverage unverified |
 | TDK-LOCK-01 | P2 | DONE: fixed CI versions | PR #30/main PASS, 202 tests × 8, complete target inventory and ledger; build separate |

@@ -43,6 +43,10 @@ def summarize(samples_ns: list[int], cpu_ns: int) -> dict:
 
 
 def run_benchmark(samples: int = 200) -> dict:
+    return _run_benchmark(samples)
+
+
+def _run_benchmark(samples, tls=None):
     if isinstance(samples, bool) or not isinstance(samples, int) or not 1 <= samples <= 1000:
         raise ValueError("samples must be an integer in [1, 1000]")
     calls = 0
@@ -54,6 +58,8 @@ def run_benchmark(samples: int = 200) -> dict:
         nonlocal calls
         if dict(context.invocation_metadata()).get("authorization") != f"Bearer {TOKEN}":
             context.abort(grpc.StatusCode.UNAUTHENTICATED, "synthetic credentials required")
+        if tls is not None and b"ssl" not in context.auth_context().get("transport_security_type", ()):
+            context.abort(grpc.StatusCode.UNAUTHENTICATED, "synthetic TLS required")
         calls += 1
         return response
 
@@ -70,7 +76,8 @@ def run_benchmark(samples: int = 200) -> dict:
         server.add_generic_rpc_handlers((
             grpc.method_handlers_generic_handler(service.full_name, {"GetAccounts": method}),
         ))
-        port = server.add_insecure_port("127.0.0.1:0")
+        port = (server.add_insecure_port("127.0.0.1:0") if tls is None
+                else tls.bind(server))
         if not port:
             raise RuntimeError("could not bind loopback server")
         server.start()
@@ -78,7 +85,8 @@ def run_benchmark(samples: int = 200) -> dict:
         def create_local_channel(*, options):
             if ("grpc.enable_retries", 0) not in options:
                 raise RuntimeError("unexpected retry policy")
-            channel = grpc.insecure_channel(f"127.0.0.1:{port}", options=options)
+            channel = (grpc.insecure_channel(f"127.0.0.1:{port}", options=options)
+                       if tls is None else tls.channel(f"127.0.0.1:{port}", options))
             channels.append(channel)
             return channel
 
@@ -93,8 +101,9 @@ def run_benchmark(samples: int = 200) -> dict:
                 raise RuntimeError("unexpected mapped response")
 
         try:
-            with patch.object(_transport, "create_channel", create_local_channel), patch.object(
-                    grpc, "secure_channel", forbid_network):
+            guard = (patch.object(grpc, "secure_channel", forbid_network) if tls is None
+                     else tls.guard(f"127.0.0.1:{port}"))
+            with patch.object(_transport, "create_channel", create_local_channel), guard:
                 cold = TInvestReadClient(settings, retry_attempts=1, rpc_timeout_seconds=2.0)
                 validate(cold.get_accounts())  # warm up imports and server; not timed
                 with cold.session() as warm:
@@ -122,10 +131,12 @@ def run_benchmark(samples: int = 200) -> dict:
         finally:
             for channel in channels:
                 channel.close()
-            server.stop(0).wait(timeout=5)
+            if not server.stop(0).wait(timeout=5):
+                raise RuntimeError("loopback server did not stop")
 
     result = {
-        "scope": "SYNTHETIC_LOOPBACK_GET_ACCOUNTS_NO_TLS_NO_BROKER",
+        "scope": ("SYNTHETIC_LOOPBACK_GET_ACCOUNTS_NO_TLS_NO_BROKER" if tls is None
+                  else "SYNTHETIC_TLS_LOOPBACK_GET_ACCOUNTS_NO_BROKER"),
         "python": platform.python_version(),
         "platform": platform.platform(),
         "grpc": grpc.__version__,

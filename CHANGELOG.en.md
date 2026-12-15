@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.36 — candidate
+
+- Added synthetic TLS RPC benchmarking with default and local subchannel pools, TLS verification and channel closure checks. Handshakes are not measured. SDK pin unchanged.
+
 ## 0.1.35 — candidate
 
 - Added a separate Windows WFP IPv6 control: loopback, Winsock code and event 5157; network unreachability is not evidence of firewall denial. Firewall rules and SDK pin unchanged.
