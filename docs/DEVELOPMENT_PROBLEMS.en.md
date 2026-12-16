@@ -29,3 +29,8 @@ One cumulative technical problem registry; this file is the translation, not a s
 - Observed: 2026-12-16, CI 0.1.37. The workflow explicitly wrote dist at root; local pip builds run in-place. See [pip documentation](https://pip.pypa.io/en/stable/topics/local-project-installs/). This establishes producer behavior, not measured owner-machine clutter.
 - Candidate solution 0.1.38: reuse reproducibility tracked_copy, check HEAD/dirty tracked state before and after copying, use temporary sources outside checkout for installation, bootstrap and packaging. Inspect wheel/sdist and remove the temporary directory with TemporaryDirectory. Root gate forbids build/dist in CI. Local bootstrap behavior and SDK unchanged.
 - Verification: targeted tests, Windows/Linux CI, Stack and required checks; PR #59 merged, main 59f914e 5/5 workflow PASS; 534 tests per OS and 8/8 candidate phases. DONE for CI. Measure copy/build time and logical/physical sizes separately; hosted CI does not establish owner-disk savings.
+
+## DEV-005 — Ambiguous trade tape contract data
+
+- Observed 2026-12-16 while comparing GetLastTrades/GetClosePrices: current portal lists price_currency absent in exact pin; Trade has no ID; empty close-price list means entire market. Risks: false currency, lost identical events, accidental broad request.
+- Candidate solution 0.1.42: do not infer currency, retain all events, validate window/UID, bound batch to 100 UIDs and report missing identities; empty batch never calls RPC. Contract tests on pinned SDK; live and complete history unverified. See [platform plan](TERMINAL_PLATFORM.en.md).

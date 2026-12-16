@@ -21,6 +21,10 @@ from t_tech.invest.exceptions import RequestError
 
 from tinvest_devkit._transport import DEFAULT_RPC_TIMEOUT_SECONDS, open_read_services, validate_rpc_timeout
 from tinvest_devkit.config import Settings
+from tinvest_devkit.market_history import (
+    ClosePriceBatch, TradeSource, TradeTape, close_price_uids,
+    map_close_prices, map_trade_tape, trade_window,
+)
 from tinvest_devkit.order_reads import (
     OrderIdKind, OrderPriceKind, OrderSnapshot, StopOrderSnapshot,
     map_order, map_orders, map_stop_orders,
@@ -510,6 +514,29 @@ class TInvestReadClient:
             for value
             in response.last_prices
         ]
+
+    def get_last_trades(self, instrument_uid: str, *, from_: datetime, to: datetime,
+                        source: TradeSource = TradeSource.ALL) -> TradeTape:
+        """Read a bounded anonymous trade window, not a complete historical archive."""
+        require_uid(instrument_uid, "instrument_uid")
+        if not isinstance(source, TradeSource):
+            raise ValueError("source must be a TradeSource")
+        start, end = trade_window(from_, to)
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.market_data.get_last_trades(
+                    instrument_id=instrument_uid, from_=start, to=end, source=int(source)))
+        return map_trade_tape(response, instrument_uid, start, end, source)
+
+    def get_close_prices(self, instrument_uids: list[str] | tuple[str, ...]) -> ClosePriceBatch:
+        """Read explicit UID batch; empty input never requests the entire market."""
+        requested = close_price_uids(instrument_uids)
+        if not requested:
+            return ClosePriceBatch((), (), ())
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.market_data.get_close_prices(instrument_ids=requested))
+        return map_close_prices(response, requested)
 
     def get_order_book(self, instrument_uid: str, *, depth: int = 20) -> OrderBookSnapshot:
         """Read a single book snapshot by canonical UID; no currency conversion."""
