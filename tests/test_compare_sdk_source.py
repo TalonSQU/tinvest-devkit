@@ -122,3 +122,45 @@ def test_expanded_size_limit(monkeypatch):
     monkeypatch.setattr("tools.compare_sdk_source.MAX_ENTRY", 1)
     with pytest.raises(ComparisonRejected):
         check(archives())
+
+
+def pep639(wheel):
+    wheel[DIST + "licenses/LICENSE"] = wheel.pop(DIST + "LICENSE")
+    wheel[DIST + "METADATA"] = (
+        b"Metadata-Version: 2.4\nName: t-tech-investments\nVersion: 1.55.1\n"
+        b"License-File: LICENSE\n\n"
+    )
+
+
+def test_pep639_license_exact_bytes():
+    result = check(archives(wheel_change=pep639))
+    assert result["status"] == "SOURCE_CONTENT_MATCH"
+    assert result["wheel_license_path"] == DIST + "licenses/LICENSE"
+    assert result["license_match"]
+
+
+@pytest.mark.parametrize("case", ["missing", "ambiguous", "wrong_path", "old_metadata", "duplicate_field"])
+def test_pep639_rejects_bad_license_contract(case):
+    def mutate(wheel):
+        pep639(wheel)
+        if case == "missing":
+            wheel.pop(DIST + "licenses/LICENSE")
+        elif case == "ambiguous":
+            wheel[DIST + "LICENSE"] = b"license"
+        elif case == "wrong_path":
+            wheel[DIST + "METADATA"] = wheel[DIST + "METADATA"].replace(b"License-File: LICENSE", b"License-File: OTHER")
+        elif case == "old_metadata":
+            wheel[DIST + "METADATA"] = wheel[DIST + "METADATA"].replace(b"2.4", b"2.3")
+        else:
+            wheel[DIST + "METADATA"] = wheel[DIST + "METADATA"].replace(b"License-File: LICENSE", b"License-File: LICENSE\nLicense-File: LICENSE")
+    with pytest.raises(ComparisonRejected):
+        check(archives(wheel_change=mutate))
+
+
+def test_pep639_license_mismatch_not_normalized_away():
+    def mutate(wheel):
+        pep639(wheel)
+        wheel[DIST + "licenses/LICENSE"] = b"other"
+    result = check(archives(wheel_change=mutate))
+    assert result["status"] == "SOURCE_CONTENT_MISMATCH"
+    assert result["license_match"] is False
