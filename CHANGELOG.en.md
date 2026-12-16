@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.51 — candidate
+
+- GetPositions retains separate futures/option balances, security position UID and exchange block flag. Shared read path validates returned account_id; legacy get_security_positions projects the snapshot.
+
 ## 0.1.50 — candidate
 
 - Added OptionBy, StructuredNoteBy, DfaBy/Dfas and Indicatives. Retain structured-note terms, DFA parameters and index weights; do not fabricate fields absent from pin.

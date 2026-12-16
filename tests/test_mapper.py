@@ -138,6 +138,8 @@ def test_map_positions_response() -> None:
         == Decimal("10")
     )
     assert result.securities[0].ticker == "TEST"
+    assert result.securities[0].class_code is None
+    assert result.securities[0].position_uid == "position-1"
     assert (
         result.securities[0].balance
         == Decimal("43")
@@ -310,3 +312,19 @@ def test_map_historic_candle() -> None:
     assert result.candle_source == 1
     assert result.volume_buy == 7000
     assert result.volume_sell == 5345
+
+
+def test_positions_mapper_uses_generated_wire_contract():
+    from t_tech.invest import _grpc_helpers
+    from t_tech.invest.grpc import operations, operations_pb2
+
+    wire = operations_pb2.PositionsResponse(account_id="synthetic", limits_loading_in_progress=True)
+    wire.securities.add(instrument_uid="s", position_uid="sp", class_code="TQBR", exchange_blocked=True)
+    wire.futures.add(instrument_uid="f", position_uid="fp", class_code="FUT", balance=-5)
+    wire.options.add(instrument_uid="o", position_uid="op", class_code="OPT", balance=-3)
+    response = _grpc_helpers.protobuf_to_dataclass(wire, operations.PositionsResponse)
+    result = map_positions_response(response)
+    assert result.securities[0].class_code == "TQBR" and result.securities[0].exchange_blocked
+    assert result.futures[0].class_code == "FUT" and result.futures[0].balance == Decimal(-5)
+    assert result.options[0].class_code == "OPT" and result.options[0].balance == Decimal(-3)
+    assert result.limits_loading_in_progress

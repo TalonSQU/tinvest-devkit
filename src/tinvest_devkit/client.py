@@ -786,9 +786,9 @@ class TInvestReadClient:
                 )
             )
 
-        return map_positions_response(
-            response
-        )
+        if response.account_id != resolved_account_id:
+            raise AccountScopeError("GetPositions response account_id does not match the selected account")
+        return map_positions_response(response)
 
     def get_portfolio(
         self,
@@ -826,48 +826,8 @@ class TInvestReadClient:
         *,
         account_id: str | None = None,
     ) -> list[SecurityPosition]:
-        resolved_account_id = (
-            self._resolve_account_id(
-                account_id
-            )
-        )
-
-        with self.client_factory(
-            self.settings.token
-        ) as client:
-            response = (
-                self._call_with_retry(
-                    lambda: (
-                        client.operations
-                        .get_positions(
-                            account_id=(
-                                resolved_account_id
-                            )
-                        )
-                    )
-                )
-            )
-
-        return [
-            SecurityPosition(
-                instrument_uid=(
-                    security.instrument_uid
-                ),
-                ticker=security.ticker,
-                figi=security.figi,
-                balance=Decimal(
-                    security.balance
-                ),
-                blocked=Decimal(
-                    security.blocked
-                ),
-                instrument_type=(
-                    security.instrument_type
-                ),
-            )
-            for security
-            in response.securities
-        ]
+        """Compatibility projection of the account-validated securities snapshot."""
+        return list(self.get_positions(account_id=account_id).securities)
 
 
 @dataclass(frozen=True)
