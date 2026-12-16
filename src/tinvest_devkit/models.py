@@ -128,6 +128,16 @@ class MoneyPosition:
 
 
 @dataclass(frozen=True)
+class WithdrawLimitsSnapshot:
+    """Broker-reported amounts; account ID is request context, not echoed identity."""
+
+    requested_account_id: str
+    money: tuple[MoneyPosition, ...]
+    blocked: tuple[MoneyPosition, ...]
+    blocked_guarantee: tuple[MoneyPosition, ...]
+
+
+@dataclass(frozen=True)
 class PositionsSnapshot:
     account_id: str
     money: tuple[MoneyPosition, ...]

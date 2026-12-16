@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.54 — candidate
+
+- GetWithdrawLimits: separate money, blocked and collateral arrays by currency; requested account context, not verified echoed identity. No derived available balance.
+
 ## 0.1.53 — candidate
 
 - Added static SDK 1.51.0 candidate audit: exact Git tree/blob, SHA-256, RECORD, source/wheel content and dependency contracts. Isolated diagnostic workflow; production pin unchanged.

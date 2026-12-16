@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-16. Product: trading platform foundation, existing client read-only. [Platform plan](TERMINAL_PLATFORM.en.md). Published release 0.1.1; 0.1.53 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-16. Product: trading platform foundation, existing client read-only. [Platform plan](TERMINAL_PLATFORM.en.md). Published release 0.1.1; 0.1.54 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Snapshot on 2026-12-16. Product: trading platform foundation, existing client re
 | TDK-DOC-01 | P1 | DONE: bilingual documentation | PR #15, 83 tests per platform, 28 documents in sdist, main CI/CodeQL PASS |
 | TDK-SEC-01 | P1 | DONE: diagnostic data protection | PR #16, 93 tests per platform, main CI/CodeQL PASS |
 | TDK-SDK-PRIV-01 | P1 | PARTIAL: SDK log and telemetry policy | PR #28 and main PASS; Linux namespace/strace: 30 tests, 21 loopback, 0 external destinations; Windows WFP #37 candidate PASS: 30 tests, 42 loopback, 0 non-loopback, 1 blocked control; main PASS; PR #55 merged, main 0.1.34 5/5 PASS; independent TLS-inclusive audit 34/34 on both OSes; PR #56 merged after full Build reproducibility rerun; native IPv6 loopback PASS, Winsock 10051, IPv6 WFP UNREACHABLE_NOT_VERIFIED; owner's Windows/live separate |
-| TDK-SDK-01 | P1 | BLOCKED: SDK update verification | Issue #20 closed as NOT_PLANNED, not resolved; TLS PEM/version divergence and Pillow SCA FAIL; owner's support request registered on 2026-12-14, awaiting response; 1.49.3 pin unchanged |
+| TDK-SDK-01 | P1 | BLOCKED: SDK update verification | Issue #20 closed as NOT_PLANNED, not resolved; TLS PEM/version divergence and Pillow SCA FAIL; owner's support request registered on 2026-12-14, awaiting response; 1.49.3 pin unchanged; #74 merged, 6/6 PASS; 1.51.0 source candidate REVIEW: both OS 340 blobs MATCH, 128/129 RECORD, 124/125 source/wheel MATCH (PEM differs), Python constraints MISMATCH; source-build/runtime/SCA separate |
 | TDK-SDK-PROBE | P1 | PARTIAL: wheel evidence | PR #32 accepted; owner Schannel probe verified 326841 bytes and SHA-256 5264432718d17b87cb414f164d5c5e33c26cfd024d260e32042aebb465789179; CI TLS remains BLOCKED; full RECORD and independent uploaded byte checks PASS; 130 files, 129 hashes; source-build separate |
 | TDK-SDK-PROVENANCE | P1 | BLOCKED: SDK provenance | #36 detector merged, local exit 2 SOURCE_CONTENT_MISMATCH; upstream explanation and attestation required |
 | TDK-SDK-PLAN | P1 | BLOCKED: dependency security | #35 closed without merge, evidence in #20, Pillow 12.3.0, fix 13.0.0 outside SDK constraints |
@@ -35,7 +35,7 @@ Snapshot on 2026-12-16. Product: trading platform foundation, existing client re
 | TDK-TERM-01 | P1 | DONE: order book and trading status | PR #60 merged, 548 tests per OS, 5/5 candidate workflows, Linux egress 48/48; live separate |
 | TDK-TERM-02 | P1 | PARTIAL: reference data | PR #61/#65/#67–71 merged; main 7208101 5/5 PASS, 643 tests/OS: catalog, schedules and margin, offline valuation, coupons/dividends/events, share/ETF/future/option/note/DFA cards, indicatives. Remaining fields, clearing certificates and live separate |
 | TDK-TERM-03 | P1 | PARTIAL: market history | PR #63, main b22b43c 5/5 PASS; PR #64 merged, 596 tests/OS, 5/5 candidate workflows; GetLastTrades, GetClosePrices, offline CSV; download and coverage separate |
-| TDK-TERM-04 | P1 | PARTIAL: account audit | PR #62/#72 merged; 0.1.51 candidate 39b4011 5/5 PASS, 645 tests/OS, separate futures/options balances and account_id validation. READY: portfolio, accrued coupon interest, variation margin, withdrawal limits, reports and reconciliation |
+| TDK-TERM-04 | P1 | PARTIAL: account audit | PR #62/#72 merged; 0.1.51 candidate 39b4011 5/5 PASS, 645 tests/OS, separate futures/options balances and account_id validation. GetWithdrawLimits implemented in 0.1.54 candidate; READY: portfolio, accrued coupon interest, variation margin, reports and reconciliation |
 
 Candidate static audit: `python -m tools.audit_sdk_wheel <wheel> --version 1.55.1 --sha256 <digest>` checks the external pin and RECORD without extraction/import; it is not provenance attestation or security approval. The real wheel and source were checked using the exact tools in owner local acceptance. Comparison: `python -m tools.compare_sdk_source` (see --help); not build attestation.
 

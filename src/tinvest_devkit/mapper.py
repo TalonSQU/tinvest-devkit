@@ -31,6 +31,7 @@ from tinvest_devkit.models import (
     PositionsSnapshot,
     SecurityPosition,
     Trade,
+    WithdrawLimitsSnapshot,
 )
 
 
@@ -196,6 +197,15 @@ def map_money_position(
         amount=money_value_to_decimal(
             value
         ),
+    )
+
+
+def map_withdraw_limits(response, requested_account_id: str) -> WithdrawLimitsSnapshot:
+    return WithdrawLimitsSnapshot(
+        requested_account_id=requested_account_id,
+        money=tuple(map_money_position(value) for value in response.money),
+        blocked=tuple(map_money_position(value) for value in response.blocked),
+        blocked_guarantee=tuple(map_money_position(value) for value in response.blocked_guarantee),
     )
 
 

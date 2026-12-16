@@ -238,6 +238,11 @@ class _OperationsRead:
         return self._service.get_positions(operations.PositionsRequest(account_id=account_id))
 
     @safe_sdk_call
+    def get_withdraw_limits(self, *, account_id: str):
+        return self._service.get_withdraw_limits(
+            operations.WithdrawLimitsRequest(account_id=account_id))
+
+    @safe_sdk_call
     def get_portfolio(self, *, account_id: str):
         return self._service.get_portfolio(operations.PortfolioRequest(account_id=account_id))
 
