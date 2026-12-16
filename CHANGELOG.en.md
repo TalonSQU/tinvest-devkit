@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.43 — candidate
+
+- Added bounded streaming offline CSV readers for documented historical trades and minute candles. Exact Decimal/UTC strings, UID, schema and budget validation; no download or extraction.
+
 ## 0.1.42 — candidate
 
 - Added GetLastTrades and GetClosePrices: UTC windows up to one hour, trade source, preserve identical anonymous events, bounded close-price batches with explicit missing identities. SDK pin unchanged.
