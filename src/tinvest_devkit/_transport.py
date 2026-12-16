@@ -89,6 +89,16 @@ class _InstrumentsRead:
             instruments.FilterOptionsRequest(basic_asset_uid=basic_asset_uid))
 
     @safe_sdk_call
+    def trading_schedules(self, *, exchange: str, from_: datetime, to: datetime):
+        return self._service.trading_schedules(instruments.TradingSchedulesRequest(
+            exchange=exchange, from_=from_, to=to))
+
+    @safe_sdk_call
+    def get_futures_margin(self, *, instrument_id: str):
+        return self._service.get_futures_margin(
+            instruments.GetFuturesMarginRequest(instrument_id=instrument_id))
+
+    @safe_sdk_call
     def find_instrument(self, *, query: str):
         return self._service.find_instrument(instruments.FindInstrumentRequest(query=query))
 

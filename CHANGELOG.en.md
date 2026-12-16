@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.44 — candidate
+
+- Added TradingSchedules and GetFuturesMargin, venue and asset UID on instrument cards; unknown calendar times are not presented as 1970. SDK pin unchanged.
+
 ## 0.1.43 — candidate
 
 - Added bounded streaming offline CSV readers for documented historical trades and minute candles. Exact Decimal/UTC strings, UID, schema and budget validation; no download or extraction.

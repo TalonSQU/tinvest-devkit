@@ -96,6 +96,8 @@ def map_instrument(value) -> Instrument:
         min_price_increment=quotation_to_decimal(value.min_price_increment),
         api_trade_available=bool(value.api_trade_available_flag),
         position_uid=value.position_uid or None,
+        exchange=getattr(value, "exchange", None) or None,
+        asset_uid=getattr(value, "asset_uid", None) or None,
     )
 
 

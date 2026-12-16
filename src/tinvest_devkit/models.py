@@ -83,6 +83,8 @@ class Instrument:
     min_price_increment: Decimal
     api_trade_available: bool
     position_uid: str | None = None
+    exchange: str | None = None
+    asset_uid: str | None = None
 
 
 @dataclass(frozen=True)
