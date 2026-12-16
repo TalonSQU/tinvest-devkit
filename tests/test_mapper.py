@@ -115,6 +115,7 @@ def test_map_positions_response() -> None:
                 exchange_blocked=False,
                 instrument_type="etf",
                 ticker="TEST",
+                class_code="TQBR",
             )
         ],
         limits_loading_in_progress=False,
@@ -138,6 +139,8 @@ def test_map_positions_response() -> None:
         == Decimal("10")
     )
     assert result.securities[0].ticker == "TEST"
+    assert result.securities[0].class_code == "TQBR"
+    assert result.securities[0].position_uid == "position-1"
     assert (
         result.securities[0].balance
         == Decimal("43")

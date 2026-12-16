@@ -182,7 +182,7 @@ def test_account_scope_binds_reads_to_selected_broker_account() -> None:
     ])
     service = FakeOperationsService(positions_response=SimpleNamespace(
         account_id="account-2", money=[], blocked=[], securities=[],
-        limits_loading_in_progress=False,
+        futures=[], options=[], limits_loading_in_progress=False,
     ))
     FakeSdkClient.operations_service = service
     client = TInvestReadClient(make_settings(None), client_factory=FakeSdkClient)
