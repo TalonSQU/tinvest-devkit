@@ -335,7 +335,10 @@ def test_generated_transport_exposes_only_read_adapters(local_broker):
             assert not hasattr(services.order_reads, name)
         assert not hasattr(services, "sandbox")
         assert not hasattr(services, "market_data_stream")
-        assert not hasattr(services.operations, "get_withdraw_limits")
+        assert callable(services.operations.get_withdraw_limits)
+        # The newly reviewed read does not grant any money movement capability.
+        for name in ("withdraw", "withdraw_money", "transfer_money"):
+            assert not hasattr(services.operations, name)
         assert not hasattr(services.instruments, "get_favorites")
 
 
