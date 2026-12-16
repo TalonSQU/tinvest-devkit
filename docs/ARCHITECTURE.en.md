@@ -92,3 +92,7 @@ The [platform plan](TERMINAL_PLATFORM.en.md) expands the goal without changing t
 `history_csv.py` is an independent offline streaming text archive parser without network or writes. Validates schema, UID, line/row budgets; preserves UTC strings and Decimal. Consumer owns safe download, atomic storage and rollback after a late validation failure. See [platform plan](TERMINAL_PLATFORM.en.md).
 
 `instrument_reference.py` provides immutable venue schedules and futures parameters; SDK epoch timestamps in calendar are mapped to unknown (None), margin response does not attest requested UID. See [platform plan](TERMINAL_PLATFORM.en.md).
+
+### Monetary precision
+
+MoneyValue and Quotation are converted from integer `units * 1_000_000_000 + nano` to Decimal at up to nine fractional places without context-dependent Decimal arithmetic. The caller's context is not modified. Subsequent consumer computations have their own rounding rules.
