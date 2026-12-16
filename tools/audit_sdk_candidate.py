@@ -89,8 +89,10 @@ def observe(raw: bytes, tree: dict, *, commit: str, tree_sha: str,
         raise ComparisonRejected("tracked wheel blob differs from independent pin")
     wheel_digest = hashlib.sha256(wheel).hexdigest()
     record = audit(wheel, version, wheel_digest)
+    print("SDK_CANDIDATE_RECORD " + json.dumps(record, sort_keys=True), flush=True)
     content = compare(raw, wheel, commit=commit, version=version,
                       source_digest=source_digest, wheel_digest=wheel_digest)
+    print("SDK_CANDIDATE_CONTENT " + json.dumps(content, sort_keys=True), flush=True)
     dependencies = compare_archives(raw, wheel, commit=commit, version=version,
                                     source_digest=source_digest, wheel_digest=wheel_digest)
     return {

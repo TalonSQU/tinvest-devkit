@@ -91,10 +91,23 @@ def compare(source_raw: bytes, wheel_raw: bytes, *, commit: str, version: str,
             or poetry["name"] != "t-tech-investments" or project["name"] != "t-tech-investments"):
         raise ComparisonRejected("unsupported source packaging layout")
     dist = f"t_tech_investments-{version}.dist-info/"
-    expected_metadata = {dist + name for name in ("LICENSE", "METADATA", "RECORD", "WHEEL")}
+    expected_metadata = {dist + name for name in ("METADATA", "RECORD", "WHEEL")}
     if not expected_metadata <= wheel.keys():
         raise ComparisonRejected("required wheel metadata missing")
     metadata = BytesParser().parsebytes(wheel[dist + "METADATA"])
+    # Narrow support for the two observed packaging layouts. PEP 639 requires
+    # declared License-File paths under dist-info/licenses, not at dist-info root.
+    candidates = {dist + "LICENSE", dist + "licenses/LICENSE"} & wheel.keys()
+    if len(candidates) != 1:
+        raise ComparisonRejected("missing or ambiguous wheel LICENSE")
+    license_path = next(iter(candidates))
+    if license_path == dist + "licenses/LICENSE":
+        meta_version = metadata.get_all("Metadata-Version", [])
+        if (len(meta_version) != 1 or not re.fullmatch(r"[0-9]+\.[0-9]+", meta_version[0])
+                or tuple(map(int, meta_version[0].split("."))) < (2, 4)
+                or metadata.get_all("License-File", []) != ["LICENSE"]):
+            raise ComparisonRejected("unsupported PEP 639 license metadata")
+    expected_metadata.add(license_path)
     wheel_info = BytesParser().parsebytes(wheel[dist + "WHEEL"])
     if (metadata.get_all("Name") != ["t-tech-investments"] or metadata.get_all("Version") != [version]
             or wheel_info.get_all("Tag") != ["py3-none-any"]
@@ -108,7 +121,7 @@ def compare(source_raw: bytes, wheel_raw: bytes, *, commit: str, version: str,
     changed = sorted(p for p in common if source[p] != wheel[p])
     missing = sorted(source_package - wheel_package)
     extra = sorted(wheel_package - source_package)
-    license_match = source["LICENSE"] == wheel[dist + "LICENSE"]
+    license_match = source["LICENSE"] == wheel[license_path]
     versions_match = project["version"] == poetry["version"] == version
     match = not (changed or missing or extra) and license_match and versions_match
     return {
@@ -119,7 +132,8 @@ def compare(source_raw: bytes, wheel_raw: bytes, *, commit: str, version: str,
         "changed": changed, "missing": missing, "extra": extra,
         "tls_material_paths": [p for p in sorted(set(changed + missing + extra))
                                if p.lower().endswith((".pem", ".cer", ".crt", ".key"))],
-        "license_match": license_match, "source_project_version": project["version"],
+        "license_match": license_match, "wheel_license_path": license_path,
+        "source_project_version": project["version"],
         "source_poetry_version": poetry["version"], "wheel_version": version,
         "versions_match": versions_match, "wheel_generator": wheel_info.get("Generator"),
         "record_check": "SEPARATE", "source_build_attestation": "NOT_VERIFIED", "installed": False,
