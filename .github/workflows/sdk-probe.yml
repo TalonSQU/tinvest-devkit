@@ -5,7 +5,10 @@ on:
     branches: [main]
     paths:
       - 'tools/probe_sdk.py'
-      - 'tests/test_probe_sdk.py'
+      - 'tools/probe_sdk_matrix.py'
+      - 'tools/audit_sdk_wheel.py'
+      - 'tools/compare_sdk_source.py'
+      - 'tests/test_probe_sdk*.py'
       - '.github/workflows/sdk-probe.yml'
   workflow_dispatch:
 
@@ -14,14 +17,13 @@ permissions:
 
 jobs:
   registry:
-    name: Registry probe (${{ matrix.os }}, ${{ matrix.version }})
+    name: Registry sweep (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        version: ['1.55.1', '1.55.0']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -29,9 +31,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
-      - name: Read registry via Python TLS
-        if: runner.os == 'Linux'
-        run: python tools/probe_sdk.py --version ${{ matrix.version }} --report-only
-      - name: Read registry via native Windows TLS
+      - name: Discover and audit registry wheels via Python TLS
+        run: python -B -m tools.probe_sdk_matrix
+      - name: Independently use native Windows TLS
         if: runner.os == 'Windows'
-        run: python tools/probe_sdk.py --version ${{ matrix.version }} --windows-native --report-only
+        run: python -B -m tools.probe_sdk_matrix --windows-native
