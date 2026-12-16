@@ -42,6 +42,10 @@ On 2026-12-14 the original 0.1.1 CI confirmed 79 tests and 16 warnings on Window
 
 Cycle: inventory → small change → targeted tests → risk-based full regression → compileall and pip check → inspect diff and index → commit → required CI. Run git diff --check and git diff --cached --check before and after staging. Exclude real .env, databases, temporary directories and nested repositories.
 
+## Root and temporary-resource hygiene
+
+From a Git checkout run `python -B tools/check_root.py` after operations and before committing. The read-only gate checks first-level names and types, including ignored/untracked entries. The development profile permits .env and .venv without reading their contents; CI uses checkout, installed, tested and built, allowing only expected intermediate directories for each phase. Exit 0 = PASS, 1 = mismatch, 2 = BLOCKED. `--details` shows names for private diagnosis; do not copy them into public logs. Never automatically delete unknown entries. This check is not recursive, does not measure size and does not replace TESSERA Project Cleanup. Record new problems and repeatable solutions in the [problem log](DEVELOPMENT_PROBLEMS.en.md).
+
 ## Client and SDK
 
 For new read-only methods inspect the official contract, actual SDK signatures, request and response fields; define an application-owned model, implement mapper and client, add fake-service tests, then run targeted and full regression. SDK models are dataclass-like; use inspect.signature and dataclasses.fields rather than assuming a protobuf DESCRIPTOR.

@@ -30,8 +30,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
+      - name: Verify clean checkout root
+        run: python -B tools/check_root.py --phase checkout
       - name: Install verified target in isolated environment
         run: python tools/install_ci_target.py --profile ci
+      - name: Verify root after installation
+        run: python -B tools/check_root.py --phase installed
       - name: Run unit tests
         run: python -m pytest -q
       - name: Independently isolate and observe SDK network calls
@@ -56,6 +60,8 @@ jobs:
         run: python -m compileall -q src tests tools
       - name: Check installed dependency consistency
         run: python -m pip check
+      - name: Verify root after tests and bootstrap
+        run: python -B tools/check_root.py --phase tested
       - name: Build wheel
         run: python -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
       - name: Inspect wheel contents
@@ -66,3 +72,6 @@ jobs:
       - name: Inspect source documentation
         run: |
           python -c "from pathlib import Path; import tarfile; expected={p.as_posix() for p in Path('.').glob('*.md')} | {p.as_posix() for p in Path('docs').rglob('*.md')}; p=next(Path('dist').glob('*.tar.gz')); t=tarfile.open(p); names={n.split('/',1)[1] for n in t.getnames() if '/' in n}; assert expected and expected <= names, expected-names; assert 'LICENSE' in names and 'requirements.txt' in names; assert not any(n.split('/')[-1]=='.env' or n.endswith(('.db','.sqlite3')) for n in names); print(p.name, len(expected), 'documentation files')"
+      - name: Verify root after build or failure
+        if: ${{ !cancelled() }}
+        run: python -B tools/check_root.py --phase built
