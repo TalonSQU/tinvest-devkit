@@ -21,6 +21,10 @@ from t_tech.invest.exceptions import RequestError
 
 from tinvest_devkit._transport import DEFAULT_RPC_TIMEOUT_SECONDS, open_read_services, validate_rpc_timeout
 from tinvest_devkit.config import Settings
+from tinvest_devkit.order_reads import (
+    OrderIdKind, OrderPriceKind, OrderSnapshot, StopOrderSnapshot,
+    map_order, map_orders, map_stop_orders,
+)
 from tinvest_devkit.catalog import (
     AssetCatalog, CatalogKind, CatalogScope, OptionChain,
     map_asset_catalog, map_option_chain, require_uid,
@@ -734,3 +738,38 @@ class AccountReadScope:
             account_id=self.account_id,
             max_pages=max_pages,
         )
+
+    def get_active_orders(self) -> tuple[OrderSnapshot, ...]:
+        """GetOrders without history filters; not a historical order ledger."""
+        with self._client.client_factory(self._client.settings.token) as services:
+            response = self._client._call_with_retry(
+                lambda: services.order_reads.get_active_orders(account_id=self.account_id))
+        return map_orders(response.orders, self.account_id)
+
+    def get_order_state(
+        self, order_id: str, *, id_kind: OrderIdKind = OrderIdKind.EXCHANGE,
+        price_kind: OrderPriceKind = OrderPriceKind.CURRENCY,
+    ) -> OrderSnapshot:
+        """Read a specific order and verify the corresponding returned identity."""
+        require_uid(order_id, "order_id")
+        if not isinstance(id_kind, OrderIdKind):
+            raise ValueError("id_kind must be an OrderIdKind")
+        if not isinstance(price_kind, OrderPriceKind):
+            raise ValueError("price_kind must be an OrderPriceKind")
+        with self._client.client_factory(self._client.settings.token) as services:
+            response = self._client._call_with_retry(
+                lambda: services.order_reads.get_order_state(
+                    account_id=self.account_id, order_id=order_id,
+                    id_kind=int(id_kind), price_kind=int(price_kind)))
+        result = map_order(response, self.account_id)
+        returned = result.exchange_order_id if id_kind is OrderIdKind.EXCHANGE else result.request_id
+        if returned != order_id:
+            raise ValueError("GetOrderState returned a different order identity")
+        return result
+
+    def get_active_stop_orders(self) -> tuple[StopOrderSnapshot, ...]:
+        """Read active stop orders, without time filters."""
+        with self._client.client_factory(self._client.settings.token) as services:
+            response = self._client._call_with_retry(
+                lambda: services.order_reads.get_active_stop_orders(account_id=self.account_id))
+        return map_stop_orders(response.stop_orders, self.account_id)

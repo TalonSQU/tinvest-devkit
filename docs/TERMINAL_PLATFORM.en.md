@@ -16,9 +16,9 @@ Owner decision 2026-12-16: develop the devkit as a reusable core for custom trad
 | ID | Area | Status / criterion |
 |---|---|---|
 | TDK-TERM-01 | Book and trading status | DONE for synthetic: PR #60, 548 tests/OS, 5/5 workflows, Linux egress 48/48; live separate |
-| TDK-TERM-02 | Catalog/reference data | REVIEW: GetAssets with 11 filters and OptionsBy. READY: specialized cards for all classes, schedules, specifications, corporate actions; live coverage separate |
+| TDK-TERM-02 | Catalog/reference data | PARTIAL: PR #61, 559 tests/OS, 5/5 candidate workflows, Linux egress 59/59; GetAssets with 11 filters and OptionsBy. READY: specialized cards for all classes, schedules, specifications, corporate actions; live coverage separate |
 | TDK-TERM-03 | Market tape/history | READY: anonymous trades, closing prices, historical windows; separate API limits, gaps and sources |
-| TDK-TERM-04 | Account audit | READY: read-only orders/stops and reports, commissions, fills, reconcile operations; explicit account scope, no double counting; incomplete report not PASS |
+| TDK-TERM-04 | Account audit | REVIEW: active orders/stops and state by ID, fills and commissions. READY: reports and reconciliation, no double counting; incomplete report not PASS |
 | TDK-TERM-05 | Streams | READY for analysis: subscriptions, ping, reconnection, post-gap snapshot, bounded queues, stale/gap, TLS/egress tests; no SDK error hub |
 | TDK-TERM-06 | Offline execution | READY after contract: immutable intent, UUID, exact lots/quotations, type rules, simulator, confirmation, limits and audit; no network |
 | TDK-TERM-07 | Sandbox execution | WAITING: separate endpoint/token, Post/Cancel/Replace/GetOrderState, stops, partial fill, reconciliation; lost response is not rejection; no blind mutation retry |
@@ -34,3 +34,9 @@ Primary sources for verification: [exact marketdata.proto](https://github.com/In
 ## Catalog and options
 
 GetAssets is not a list of authorized trading orders. `CatalogScope.BASE` requests the base set and `ALL` the expanded set; a request is not a completeness guarantee. The 11 CatalogKind values match the exact SDK enum. Nested instruments and links are retained without N+1 RPCs, including references outside the returned set. OptionsBy accepts an asset UID (not instrument or position UID); the response contains the underlying position UID. When supplied, the expected position UID is checked; the response does not attest the requested asset UID. Source: [exact instruments.proto](https://github.com/Invest-SDK/invest-python/blob/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814/protos/t_tech/invest/grpc/instruments.proto).
+
+## Read-only order audit
+
+`AccountReadScope.get_active_orders()` calls GetOrders without history filters. `get_order_state()` requires an exact ID, `OrderIdKind.EXCHANGE` or `REQUEST`, and an explicit price kind (default CURRENCY); checks the corresponding response identity. `get_active_stop_orders()` requests ACTIVE without time bounds. The model's account ID is request context, not broker response attestation. MoneyValue values retain separate currencies; lots are not converted to units. SDK conversion loses presence for some fields: defaults, timestamps and trailing data do not establish presence. Do not sum fills with operations without reconciliation. Full history, reports, live token permissions and reconciliation remain open.
+
+Pinned contracts: [orders.proto](https://github.com/Invest-SDK/invest-python/blob/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814/protos/t_tech/invest/grpc/orders.proto), [stoporders.proto](https://github.com/Invest-SDK/invest-python/blob/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814/protos/t_tech/invest/grpc/stoporders.proto). Do not transfer fields from newer versions without verification.

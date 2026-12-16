@@ -8,7 +8,9 @@ import pytest
 import sentry_sdk
 from t_tech.invest import CandleInterval, GetOperationsByCursorRequest, InstrumentIdType
 from t_tech.invest.exceptions import RequestError
-from t_tech.invest.grpc import instruments_pb2, marketdata_pb2, operations_pb2, users_pb2
+from t_tech.invest.grpc import (
+    instruments_pb2, marketdata_pb2, operations_pb2, orders_pb2, stoporders_pb2, users_pb2,
+)
 
 from tinvest_devkit import _transport
 from tinvest_devkit.client import TInvestReadClient
@@ -54,6 +56,8 @@ def local_broker(monkeypatch, request):
         (marketdata_pb2, "MarketDataService", ("GetLastPrices", "GetCandles", "GetOrderBook", "GetTradingStatus")),
         (operations_pb2, "OperationsService", ("GetOperationsByCursor",
                                                "GetPositions", "GetPortfolio")),
+        (orders_pb2, "OrdersService", ("GetOrders", "GetOrderState")),
+        (stoporders_pb2, "StopOrdersService", ("GetStopOrders",)),
     )
     server = grpc.server(ThreadPoolExecutor(max_workers=2))
     for module, name, methods in services:
@@ -318,6 +322,9 @@ def test_generated_services_map_populated_financial_responses(local_broker):
 def test_generated_transport_exposes_only_read_adapters(local_broker):
     with _transport.open_read_services("synthetic") as services:
         assert not hasattr(services, "orders")
+        for name in ("post_order", "post_order_async", "cancel_order", "replace_order",
+                     "post_stop_order", "cancel_stop_order"):
+            assert not hasattr(services.order_reads, name)
         assert not hasattr(services, "sandbox")
         assert not hasattr(services, "market_data_stream")
         assert not hasattr(services.operations, "get_withdraw_limits")
@@ -671,3 +678,101 @@ def test_option_bad_identity_does_not_open_transport(asset, position):
     client = TInvestReadClient(Settings(token="synthetic", account_id=None), client_factory=forbidden)
     with pytest.raises(ValueError):
         client.get_option_chain(asset, expected_position_uid=position)
+
+
+def test_read_only_order_audit_pinned_contract(local_broker):
+    from decimal import Decimal
+    from tinvest_devkit.order_reads import OrderIdKind, OrderPriceKind
+
+    calls, channels, _, _, responses = local_broker
+    account_id = "synthetic-account"
+    accounts = users_pb2.GetAccountsResponse()
+    accounts.accounts.add(id=account_id, name="Synthetic", type=1, status=2)
+    orders = orders_pb2.GetOrdersResponse()
+    order = orders.orders.add(order_id="exchange", order_request_id="request",
+                             instrument_uid="uid", lots_requested=5, lots_executed=2,
+                             execution_report_status=5, direction=1, order_type=1,
+                             currency="rub", ticker="SYN", class_code="TQBR")
+    order.executed_commission.currency = "rub"
+    order.executed_commission.nano = 125_000_000
+    fill = order.stages.add(trade_id="fill", quantity=2)
+    fill.price.currency = "rub"
+    fill.price.units = 100
+    fill.price.nano = 500_000_000
+    now = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    fill.execution_time.FromDatetime(now)
+    stops = stoporders_pb2.GetStopOrdersResponse()
+    stop = stops.stop_orders.add(stop_order_id="stop", instrument_uid="uid",
+                                 lots_requested=1, status=2, direction=2, order_type=2)
+    stop.stop_price.currency = "rub"
+    stop.stop_price.units = 95
+    stop.trailing_data.indent.nano = 250_000_000
+    responses.update(GetAccounts=accounts, GetOrders=orders, GetOrderState=order,
+                     GetStopOrders=stops)
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    with client.session() as child:
+        scope = child.for_account(account_id)
+        row, = scope.get_active_orders()
+        assert row.requested_account_id == account_id
+        assert (row.exchange_order_id, row.request_id) == ("exchange", "request")
+        assert (row.lots_requested, row.lots_executed, row.status) == (5, 2, 5)
+        assert row.executed_commission.value == Decimal("0.125")
+        assert row.fills[0].price.value == Decimal("100.5")
+        assert row.fills[0].quantity_lots == 2 and row.fills[0].execution_time == now
+        assert scope.get_order_state("exchange") == row
+        assert scope.get_order_state("request", id_kind=OrderIdKind.REQUEST,
+                                     price_kind=OrderPriceKind.POINT) == row
+        s, = scope.get_active_stop_orders()
+        assert s.stop_order_id == "stop" and s.exchange_order_id is None
+        assert s.stop_price.value == Decimal("95") and s.stop_price.currency == "rub"
+        assert s.trailing_data.indent == Decimal("0.25")
+        assert len(channels) == 1
+    assert [name for name, *_ in calls] == [
+        "GetAccounts", "GetOrders", "GetOrderState", "GetOrderState", "GetStopOrders"]
+    assert all(req.account_id == account_id for _, req, *_ in calls[1:])
+    assert not calls[1][1].HasField("advanced_filters")
+    assert (calls[2][1].order_id_type, calls[2][1].price_type) == (1, 2)
+    assert (calls[3][1].order_id_type, calls[3][1].price_type) == (2, 1)
+    assert calls[4][1].status == 2
+    assert not calls[4][1].HasField("from") and not calls[4][1].HasField("to")
+    with pytest.raises(RuntimeError, match="closed"):
+        scope.get_active_orders()
+
+
+def test_order_audit_rejects_mismatches_and_duplicates(local_broker):
+    from tinvest_devkit.order_reads import OrderIdKind
+
+    calls, _, _, _, responses = local_broker
+    accounts = users_pb2.GetAccountsResponse()
+    accounts.accounts.add(id="account", name="Synthetic", type=1, status=2)
+    responses["GetAccounts"] = accounts
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    scope = client.for_account("account")
+    responses["GetOrderState"] = orders_pb2.OrderState(order_id="other", order_request_id="r")
+    with pytest.raises(ValueError, match="different order"):
+        scope.get_order_state("expected")
+    with pytest.raises(ValueError, match="different order"):
+        scope.get_order_state("expected", id_kind=OrderIdKind.REQUEST)
+    bad = orders_pb2.GetOrdersResponse()
+    bad.orders.add(order_id="x", lots_requested=1, lots_executed=2)
+    responses["GetOrders"] = bad
+    with pytest.raises(ValueError, match="lot counts"):
+        scope.get_active_orders()
+    bad.orders[0].lots_executed = 0
+    bad.orders.add(order_id="x")
+    with pytest.raises(ValueError, match="Duplicate"):
+        scope.get_active_orders()
+    stops = stoporders_pb2.GetStopOrdersResponse()
+    stops.stop_orders.add(stop_order_id="s")
+    stops.stop_orders.add(stop_order_id="s")
+    responses["GetStopOrders"] = stops
+    with pytest.raises(ValueError, match="duplicate"):
+        scope.get_active_stop_orders()
+    count = len(calls)
+    with pytest.raises(ValueError):
+        scope.get_order_state("id", id_kind=1)
+    with pytest.raises(ValueError):
+        scope.get_order_state("id", price_kind=2)
+    with pytest.raises(ValueError):
+        scope.get_order_state("")
+    assert len(calls) == count

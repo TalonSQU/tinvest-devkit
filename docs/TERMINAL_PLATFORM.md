@@ -16,9 +16,9 @@
 | ID | Область | Статус / критерий |
 |---|---|---|
 | TDK-TERM-01 | Стакан и статус торгов | DONE для synthetic: PR #60, 548 tests/OS, 5/5 workflows, Linux egress 48/48; live отдельно |
-| TDK-TERM-02 | Каталог и справочники | REVIEW: GetAssets с 11 фильтрами и OptionsBy. READY: специализированные карточки всех классов, расписания, спецификации, корпоративные события; полнота live отдельно |
+| TDK-TERM-02 | Каталог и справочники | PARTIAL: PR #61, 559 tests/OS, 5/5 workflow кандидата, Linux egress 59/59; GetAssets с 11 фильтрами и OptionsBy. READY: специализированные карточки всех классов, расписания, спецификации, корпоративные события; полнота live отдельно |
 | TDK-TERM-03 | Лента и история рынка | READY: обезличенные сделки, цены закрытия, исторические окна; отдельно ограничения API, пропуски и источники |
-| TDK-TERM-04 | Аудит счёта | READY: read-only заявки/стопы и отчёты, комиссии, сделки, сверка с операциями; явный account scope, отсутствие двойного учёта; неполный отчёт не PASS |
+| TDK-TERM-04 | Аудит счёта | REVIEW: активные заявки/стопы и статус по ID, исполнения и комиссии. READY: отчёты и сверка с операциями, отсутствие двойного учёта; неполный отчёт не PASS |
 | TDK-TERM-05 | Стримы | READY для анализа: подписки, ping, восстановление, снимок после разрыва, bounded queues, stale/gap, тесты TLS/egress; не запускать SDK error hub |
 | TDK-TERM-06 | Offline исполнение | READY после контракта: immutable intent, UUID, точные лоты/котировки, правила типов, симулятор, подтверждение, лимиты и аудит; никакой сети |
 | TDK-TERM-07 | Sandbox исполнение | WAITING: отдельный endpoint/token, Post/Cancel/Replace/GetOrderState, стоп-заявки, частичное исполнение, reconciliation; потерянный ответ не равен отказу; не повторять мутацию вслепую |
@@ -34,3 +34,9 @@
 ## Каталог и опционы
 
 GetAssets не равен списку доступных торговых поручений. `CatalogScope.BASE` запрашивает базовый набор, `ALL` расширенный набор; это запрос, а не гарантия полноты. 11 значений CatalogKind соответствуют точному SDK enum. Вложенные инструменты и ссылки сохраняются без N+1 RPC, включая ссылки вне полученного набора. OptionsBy принимает UID актива (не UID инструмента или позиции); ответ хранит UID позиции базового актива. При наличии ожидаемого UID позиции проверяем совпадение, не утверждаем подтверждение UID актива по ответу. Источник: [точный instruments.proto](https://github.com/Invest-SDK/invest-python/blob/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814/protos/t_tech/invest/grpc/instruments.proto).
+
+## Чтение заявок для аудита
+
+`AccountReadScope.get_active_orders()` вызывает GetOrders без фильтров истории. `get_order_state()` требует точный ID, `OrderIdKind.EXCHANGE` или `REQUEST`, и явный тип цены (по умолчанию CURRENCY); сверяет соответствующее поле ответа. `get_active_stop_orders()` запрашивает ACTIVE без временных границ. ID счёта в моделях — контекст запроса, не подтверждение ответа брокера. Суммы MoneyValue сохраняются отдельно с валютой, лоты не превращаются в штуки. SDK теряет присутствие ряда полей: значения по умолчанию, timestamp и trailing data не доказывают их наличие. Не суммировать исполнения с историей операций без сверки. Полная история, отчёт, live права токена и сверка остаются открытыми.
+
+Контракты pin: [orders.proto](https://github.com/Invest-SDK/invest-python/blob/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814/protos/t_tech/invest/grpc/orders.proto), [stoporders.proto](https://github.com/Invest-SDK/invest-python/blob/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814/protos/t_tech/invest/grpc/stoporders.proto). Поля новых версий не переносить без проверки.

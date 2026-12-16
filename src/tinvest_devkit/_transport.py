@@ -12,7 +12,7 @@ from t_tech.invest.channels import create_channel
 from t_tech.invest.metadata import get_metadata
 from t_tech.invest import CandleInterval, GetOperationsByCursorRequest, InstrumentIdType
 from t_tech.invest._grpc_helpers import PLACEHOLDER
-from t_tech.invest.grpc import instruments, marketdata, operations, users
+from t_tech.invest.grpc import instruments, marketdata, operations, orders, stoporders, users
 
 from tinvest_devkit._sdk_logging import safe_sdk_call
 
@@ -155,19 +155,48 @@ class _OperationsRead:
         return self._service.get_portfolio(operations.PortfolioRequest(account_id=account_id))
 
 
+class _OrderReads:
+    """Explicit read-only entry points; instantiate SDK services only on demand."""
+
+    def __init__(self, channel, metadata):
+        self._channel = channel
+        self._metadata = metadata
+
+    @safe_sdk_call
+    def get_active_orders(self, *, account_id: str):
+        return orders.OrdersService(self._channel, self._metadata).get_orders(
+            orders.GetOrdersRequest(account_id=account_id))
+
+    @safe_sdk_call
+    def get_order_state(self, *, account_id: str, order_id: str, id_kind: int,
+                        price_kind: int):
+        return orders.OrdersService(self._channel, self._metadata).get_order_state(
+            orders.GetOrderStateRequest(account_id=account_id, order_id=order_id,
+                                        order_id_type=orders.OrderIdType(id_kind),
+                                        price_type=orders.PriceType(price_kind)))
+
+    @safe_sdk_call
+    def get_active_stop_orders(self, *, account_id: str):
+        return stoporders.StopOrdersService(self._channel, self._metadata).get_stop_orders(
+            stoporders.GetStopOrdersRequest(
+                account_id=account_id,
+                status=stoporders.StopOrderStatusOption.STOP_ORDER_STATUS_ACTIVE))
+
+
 @dataclass(frozen=True, repr=False)
 class _ReadServices:
     users: _UsersRead
     instruments: _InstrumentsRead
     market_data: _MarketRead
     operations: _OperationsRead
+    order_reads: _OrderReads
 
 
 @contextmanager
 def open_read_services(token: str, *, timeout: float = DEFAULT_RPC_TIMEOUT_SECONDS):
     """Reuse pinned SDK TLS, metadata and unary adapters without global Sentry init.
 
-    The default path does not set up SDK streaming or order services. This is
+    The default path does not set up SDK streaming; order reads are lazy. This is
     not a sandbox for other libraries, custom logging or externally configured
     telemetry. The channel closes on initialization failure and normal exit.
     """
@@ -181,4 +210,5 @@ def open_read_services(token: str, *, timeout: float = DEFAULT_RPC_TIMEOUT_SECON
             instruments=_InstrumentsRead(intercepted, metadata),
             market_data=_MarketRead(intercepted, metadata),
             operations=_OperationsRead(intercepted, metadata),
+            order_reads=_OrderReads(intercepted, metadata),
         )

@@ -14,7 +14,7 @@ TINVEST_TOKEN is secret, TINVEST_ACCOUNT_ID is a sensitive broker identifier. Do
 
 ## Permissions and API boundary
 
-TInvestReadClient does not place or cancel orders, create stop orders or modify accounts. for_account(account_id) explicitly retrieves accounts, requires exactly one broker ID match and exposes only position, portfolio and operation reads. It neither proves account ownership nor replaces authorization; the broker can deny access. Operation history defaults to 100 pages; repeated cursors or exhaustion raise an error instead of returning partial history.
+TInvestReadClient does not place or cancel orders, create stop orders or modify accounts. for_account(account_id) explicitly retrieves accounts, requires exactly one broker ID match and exposes only position, portfolio, operation and order reads. It neither proves account ownership nor replaces authorization; the broker can deny access. Operation history defaults to 100 pages; repeated cursors or exhaustion raise an error instead of returning partial history.
 
 ## Diagnostics and tests
 
@@ -73,3 +73,5 @@ Shared tools/egress_suite.py requires execution of all collected tests, four exa
 ## Windows WFP IPv6 control (0.1.35)
 
 A separate PID performs native IPv6 loopback and attempts TCP to documentation address 2001:db8::1:9 (RFC 3849) under the existing rule. VERIFIED requires WSAEACCES (10013) and matching outbound WFP 5157 with TCP/address/port; 10051/10065 without a block event is UNREACHABLE_NOT_VERIFIED, ipv6_control=false. This does not prove a missing route or firewall enforcement. Other results, inconsistent events, missing IPv6 loopback and any allowed external event fail. IPv4 and SDK controls remain mandatory; overall PASS is scoped to them and IPv6 status is separate. No additional route, interface or rule changes. Never run on an owner workstation.
+
+Since 0.1.41 read-only AccountReadScope exposes GetOrders, GetOrderState and GetStopOrders through a narrow lazy adapter. Internal SDK services contain other methods, but the facade does not expose them. This is not a Python sandbox or evidence of live token permissions. The broker may reject a real call.

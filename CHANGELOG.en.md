@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.41 — candidate
+
+- Read-only account audit: active orders, individual order state and active stops via AccountReadScope. Separate exchange/request/stop IDs; lots, fills, commissions and trailing data retained. SDK pin unchanged; no mutations.
+
 ## 0.1.40 — candidate
 
 - Added asset catalog and option chains: 11 instrument-kind filters, distinct asset/instrument/position UIDs, links, strikes, expiry and availability flags. Reject duplicate/empty identities; SDK pin unchanged.
