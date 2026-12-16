@@ -1,0 +1,48 @@
+name: SDK source candidate audit
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/audit_sdk_candidate.py'
+      - 'tests/test_audit_sdk_candidate.py'
+      - '.github/workflows/sdk-candidate.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: Static SDK evidence (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Install only already pinned packaging in disposable venv
+        shell: bash
+        run: |
+          set -euo pipefail
+          lock="$RUNNER_TEMP/tdk-candidate-packaging.txt"
+          grep '^packaging==' locks/ubuntu-py3.11.txt > "$lock"
+          test "$(wc -l < "$lock")" -eq 1
+          grep -Fx -f "$lock" locks/windows-py3.11.txt
+          python -m venv "$RUNNER_TEMP/tdk-candidate-env"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            py="$RUNNER_TEMP/tdk-candidate-env/Scripts/python.exe"
+          else
+            py="$RUNNER_TEMP/tdk-candidate-env/bin/python"
+          fi
+          "$py" -I -m pip --isolated --disable-pip-version-check --no-input install --index-url https://pypi.org/simple --no-cache-dir --require-hashes --no-deps --only-binary=:all: -r "$lock"
+          printf '%s\n' "$(dirname "$py")" >> "$GITHUB_PATH"
+      - name: Record exact source and tracked wheel evidence without installation
+        run: python -B -m tools.audit_sdk_candidate --commit 79c1eec76a691c15b55e825a8e4d1a94abe75f67 --tree-sha 9e692777c640bbe4aa756c662aa14a949e1edf51 --version 1.51.0 --wheel-blob 115a7e84c8fbba72bdc9d590dbc99d61eecb6660
