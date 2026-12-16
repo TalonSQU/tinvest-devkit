@@ -80,3 +80,7 @@ Future work: read-only API coverage, stable models, SDK compatibility, determini
 ## Managed session
 
 TInvestReadClient.session() is an explicit context for sequential read-only RPCs. The parent opens one transport via its client_factory, and the child borrows it while retaining retry/deadline and Settings. The borrowing factory checks active state, token, thread and absence of reentrant calls; it is invalidated before the original context closes. AccountReadScope obtained in a session cannot perform RPCs after exit. No global pool, shared state across sessions, response cache or atomicity promise. Ordinary parent methods retain a channel per call. Custom factory cleanup and transport policy depend on its implementation. This is not a sandbox against deliberate Python attribute mutation or a multithreaded API.
+
+## Terminal foundation
+
+The [platform plan](TERMINAL_PLATFORM.en.md) expands the goal without changing the read-only boundary. `get_order_book(uid, depth=20)` and `get_trading_status(uid)` reuse unary deadline/retry/session and validate the response UID. Depth 1..50 is a local defensive bound, not a promise of broker support for every value. Book quantities are lots; prices are raw Decimal quotations, not universal cash values. Timestamps and values are retained as decoded by the SDK; absent timestamp/price cannot reliably be distinguished from SDK defaults, and freshness or trading permission is not inferred. Separate execution remains unimplemented.

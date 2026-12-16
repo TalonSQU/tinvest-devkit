@@ -27,6 +27,8 @@ from tinvest_devkit.mapper import (
     map_instrument_candidate,
     map_last_price,
     map_operation_item,
+    map_order_book,
+    map_trading_status,
     map_portfolio_response,
     map_positions_response,
 )
@@ -37,6 +39,8 @@ from tinvest_devkit.models import (
     InstrumentCandidate,
     LastPrice,
     Operation,
+    OrderBookSnapshot,
+    TradingStatus,
     PortfolioSnapshot,
     PositionsSnapshot,
     SecurityPosition,
@@ -46,6 +50,7 @@ from tinvest_devkit.models import (
 T = TypeVar("T")
 
 DEFAULT_MAX_OPERATION_PAGES = 100
+MAX_ORDER_BOOK_DEPTH = 50
 
 
 class OperationPaginationError(RuntimeError):
@@ -473,6 +478,37 @@ class TInvestReadClient:
             for value
             in response.last_prices
         ]
+
+    def get_order_book(self, instrument_uid: str, *, depth: int = 20) -> OrderBookSnapshot:
+        """Read a single book snapshot by canonical UID; no currency conversion."""
+        self._validate_market_uid(instrument_uid)
+        if type(depth) is not int or not 1 <= depth <= MAX_ORDER_BOOK_DEPTH:
+            raise ValueError("depth must be an integer in [1, 50]")
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.market_data.get_order_book(instrument_id=instrument_uid, depth=depth))
+        if response.instrument_uid != instrument_uid:
+            raise InstrumentResolutionError("GetOrderBook returned a different instrument UID")
+        if (not 1 <= response.depth <= depth or len(response.bids) > response.depth
+                or len(response.asks) > response.depth):
+            raise ValueError("GetOrderBook response exceeds requested depth or has invalid depth")
+        return map_order_book(response)
+
+    def get_trading_status(self, instrument_uid: str) -> TradingStatus:
+        """Read instrument flags; these do not authorize any account or trade."""
+        self._validate_market_uid(instrument_uid)
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.market_data.get_trading_status(instrument_id=instrument_uid))
+        if response.instrument_uid != instrument_uid:
+            raise InstrumentResolutionError("GetTradingStatus returned a different instrument UID")
+        return map_trading_status(response)
+
+    @staticmethod
+    def _validate_market_uid(instrument_uid: str) -> None:
+        if (not isinstance(instrument_uid, str) or not instrument_uid
+                or any(c.isspace() for c in instrument_uid)):
+            raise ValueError("canonical instrument_uid is required")
 
     def get_historical_candles(
         self,

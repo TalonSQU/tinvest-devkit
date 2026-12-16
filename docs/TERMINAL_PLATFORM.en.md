@@ -1,0 +1,32 @@
+# Trading terminal foundation
+
+[Русский — оригинал](TERMINAL_PLATFORM.md) | [English](TERMINAL_PLATFORM.en.md)
+
+Owner decision 2026-12-16: develop the devkit as a reusable core for custom trading, monitoring and audit terminals. Baseline main 0.1.38, 59f914e, 5/5 workflows PASS. This is a plan, not a claim of full readiness or API coverage.
+
+## Boundaries
+
+- TInvestReadClient and its transport stay read-only; do not add trading mutations or change existing consumer behavior.
+- Separate execution module with explicit mode and separate permissions; no submission capability by default. Offline models/simulator first, then isolated sandbox. Do not implement or enable production without a separately verified contract, acceptance and owner authorization.
+- UI, strategies and application accounting remain in consumers. Core provides its own models, adapters and testable contracts; trading availability is not uniform across instruments.
+- Keep SDK 1.49.3 pinned until provenance/SCA blockers are resolved. Check methods on exact pin; distinguish current portal from available SDK.
+
+## Implementation queue
+
+| ID | Area | Status / criterion |
+|---|---|---|
+| TDK-TERM-01 | Book and trading status | REVIEW: GetOrderBook/GetTradingStatus; UID, Decimal, lots, timestamps, shape checks, synthetic egress |
+| TDK-TERM-02 | Catalog/reference data | READY: equities, bonds, ETFs, currencies, futures, options, other classes only as supported; schedules, specifications, corporate actions and availability |
+| TDK-TERM-03 | Market tape/history | READY: anonymous trades, closing prices, historical windows; separate API limits, gaps and sources |
+| TDK-TERM-04 | Account audit | READY: read-only orders/stops and reports, commissions, fills, reconcile operations; explicit account scope, no double counting; incomplete report not PASS |
+| TDK-TERM-05 | Streams | READY for analysis: subscriptions, ping, reconnection, post-gap snapshot, bounded queues, stale/gap, TLS/egress tests; no SDK error hub |
+| TDK-TERM-06 | Offline execution | READY after contract: immutable intent, UUID, exact lots/quotations, type rules, simulator, confirmation, limits and audit; no network |
+| TDK-TERM-07 | Sandbox execution | WAITING: separate endpoint/token, Post/Cancel/Replace/GetOrderState, stops, partial fill, reconciliation; lost response is not rejection; no blind mutation retry |
+| TDK-TERM-08 | Production | BLOCKED: SDK/account permission verification, explicit enablement, risk limits, intent journal, kill switch and uncertain outcome reconciliation; separate manual acceptance, never CI |
+| TDK-TERM-09 | Terminal consumer | WAITING: example application and independent UI architecture; no GUI/OS coupling in core |
+
+## Contract control
+
+Separate command and exchange order states; store intent ID, request ID and exchange ID separately. Instrument flags are not account authorization or execution guarantees. Reuse UUID for reconciliation only according to actual idempotency contract; do not apply read retry to mutations. Validate ordering and recovery according to protocol. Do not promise exactly-once. No secrets/private data in Git/CI.
+
+Primary sources for verification: [exact marketdata.proto](https://github.com/Invest-SDK/invest-python/blob/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814/protos/t_tech/invest/grpc/marketdata.proto), [exact generated adapter](https://github.com/Invest-SDK/invest-python/blob/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814/t_tech/invest/grpc/marketdata.py). Current T-Bank portal is search-indexed; direct opening of individual pages in research environment not confirmed; do not transfer new fields to old SDK without checking.

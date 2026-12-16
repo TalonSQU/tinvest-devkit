@@ -51,7 +51,7 @@ def local_broker(monkeypatch, request):
     services = (
         (users_pb2, "UsersService", ("GetAccounts",)),
         (instruments_pb2, "InstrumentsService", ("GetInstrumentBy", "FindInstrument")),
-        (marketdata_pb2, "MarketDataService", ("GetLastPrices", "GetCandles")),
+        (marketdata_pb2, "MarketDataService", ("GetLastPrices", "GetCandles", "GetOrderBook", "GetTradingStatus")),
         (operations_pb2, "OperationsService", ("GetOperationsByCursor",
                                                "GetPositions", "GetPortfolio")),
     )
@@ -459,3 +459,107 @@ def test_real_sdk_logging_does_not_emit_synthetic_secret(local_broker, caplog):
     assert any(r.getMessage() == "T-Invest SDK request event" for r in records)
     assert all(marker not in r.getMessage() and tracking not in r.getMessage() for r in records)
     assert tuple(logger.filters) == initial_filters
+
+
+def test_market_depth_and_trading_status_on_pinned_sdk(local_broker):
+    from decimal import Decimal
+    from tinvest_devkit.models import OrderBookLevel
+
+    calls, channels, _, _, responses = local_broker
+    now = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    book = marketdata_pb2.GetOrderBookResponse(instrument_uid="uid", depth=2,
+                                              ticker="SYN", class_code="TEST")
+    bid = book.bids.add(quantity=7)
+    bid.price.units, bid.price.nano = 10, 123_456_789
+    ask = book.asks.add(quantity=3)
+    ask.price.units, ask.price.nano = 10, 234_567_891
+    book.last_price.units = 10
+    book.close_price.units = 9
+    book.limit_up.units = 12
+    book.limit_down.units = 8
+    for timestamp in (book.orderbook_ts, book.last_price_ts, book.close_price_ts):
+        timestamp.FromDatetime(now)
+    status = marketdata_pb2.GetTradingStatusResponse(
+        instrument_uid="uid", ticker="SYN", class_code="TEST", trading_status=5,
+        limit_order_available_flag=True, market_order_available_flag=False,
+        api_trade_available_flag=True, bestprice_order_available_flag=True,
+        only_best_price=False)
+    responses.update(GetOrderBook=book, GetTradingStatus=status)
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    with client.session() as session:
+        result = session.get_order_book("uid", depth=2)
+        flags = session.get_trading_status("uid")
+    assert result.bids == (OrderBookLevel(Decimal("10.123456789"), 7),)
+    assert result.asks == (OrderBookLevel(Decimal("10.234567891"), 3),)
+    assert result.depth == 2 and result.timestamp == now
+    assert result.last_price_timestamp == now and result.close_price_timestamp == now
+    assert (result.last_price, result.close_price, result.limit_up, result.limit_down) == (
+        Decimal("10"), Decimal("9"), Decimal("12"), Decimal("8"))
+    assert flags.trading_status == 5 and flags.limit_order_available and flags.api_trade_available
+    assert flags.bestprice_order_available and not flags.market_order_available and not flags.only_best_price
+    assert [row[0] for row in calls] == ["GetOrderBook", "GetTradingStatus"]
+    assert calls[0][1].instrument_id == calls[1][1].instrument_id == "uid"
+    assert calls[0][1].depth == 2
+    assert len(channels) == 1
+    with pytest.raises(ValueError):
+        channels[0].unary_unary("/unused")(b"", timeout=0.1)
+
+
+@pytest.mark.parametrize("depth", [0, -1, 51, True, 2.5, "20"])
+def test_market_depth_rejected_before_rpc(depth):
+    def forbidden(*args):
+        pytest.fail("invalid depth reached transport")
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None), client_factory=forbidden)
+    with pytest.raises(ValueError, match="depth"):
+        client.get_order_book("uid", depth=depth)
+
+
+@pytest.mark.parametrize("uid", ["", " ", "uid ", None, 123])
+def test_market_uid_rejected_before_rpc(uid):
+    def forbidden(*args):
+        pytest.fail("invalid UID reached transport")
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None), client_factory=forbidden)
+    for method in (client.get_order_book, client.get_trading_status):
+        with pytest.raises(ValueError, match="instrument_uid"):
+            method(uid)
+
+
+def test_market_response_identity_and_depth(local_broker):
+    from tinvest_devkit.client import InstrumentResolutionError
+
+    calls, _, _, _, responses = local_broker
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    responses["GetOrderBook"] = marketdata_pb2.GetOrderBookResponse(instrument_uid="other", depth=1)
+    responses["GetTradingStatus"] = marketdata_pb2.GetTradingStatusResponse(instrument_uid="other")
+    with pytest.raises(InstrumentResolutionError, match="different instrument"):
+        client.get_order_book("uid")
+    with pytest.raises(InstrumentResolutionError, match="different instrument"):
+        client.get_trading_status("uid")
+    book = marketdata_pb2.GetOrderBookResponse(instrument_uid="uid", depth=3)
+    responses["GetOrderBook"] = book
+    with pytest.raises(ValueError, match="depth"):
+        client.get_order_book("uid", depth=2)
+    book.depth = 1
+    book.bids.add(quantity=1)
+    book.bids.add(quantity=1)
+    with pytest.raises(ValueError, match="depth"):
+        client.get_order_book("uid", depth=2)
+    del book.bids[:]
+    result = client.get_order_book("uid", depth=2)
+    assert result.bids == result.asks == ()
+    assert result.depth == 1
+
+
+def test_market_read_retry_policy(local_broker):
+    calls, _, behavior, _, responses = local_broker
+    responses["GetTradingStatus"] = marketdata_pb2.GetTradingStatusResponse(instrument_uid="uid")
+    delays = []
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None), sleep_func=delays.append)
+    behavior.append(grpc.StatusCode.UNAVAILABLE)
+    assert client.get_trading_status("uid").instrument_uid == "uid"
+    assert delays == [0.5]
+    behavior.append(grpc.StatusCode.PERMISSION_DENIED)
+    with pytest.raises(RequestError) as error:
+        client.get_order_book("uid")
+    assert error.value.code == grpc.StatusCode.PERMISSION_DENIED
+    assert [row[0] for row in calls] == ["GetTradingStatus", "GetTradingStatus", "GetOrderBook"]
