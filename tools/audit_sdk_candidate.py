@@ -13,6 +13,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 from tools.audit_sdk_dependency_contract import compare_archives
 from tools.audit_sdk_wheel import audit
+from tools.probe_sdk import ProbeRejected
 from tools.compare_sdk_source import MAX_ARCHIVE, ComparisonRejected, compare, read_archive
 
 REPO = "Invest-SDK/invest-python"
@@ -108,20 +109,28 @@ def main() -> int:
     for name in ("commit", "tree-sha", "version", "wheel-blob"):
         parser.add_argument("--" + name, required=True)
     args = parser.parse_args()
+    stage = "validate_pins"
     try:
         if not all(HEX40.fullmatch(v) for v in (args.commit, args.tree_sha, args.wheel_blob)):
             raise ComparisonRejected("invalid Git pin")
         if not VERSION.fullmatch(args.version):
             raise ComparisonRejected("invalid version")
+        stage = "fetch_tree"
         tree = json.loads(fetch_exact(
             f"https://api.github.com/repos/{REPO}/git/trees/{args.tree_sha}?recursive=1", MAX_TREE))
+        stage = "fetch_archive"
         raw = fetch_exact(f"https://codeload.github.com/{REPO}/zip/{args.commit}", MAX_ARCHIVE)
+        print("SDK_CANDIDATE_INPUT " + json.dumps({"source_sha256": hashlib.sha256(raw).hexdigest(),
+              "source_bytes": len(raw), "tree_sha": tree.get("sha"), "tree_truncated": tree.get("truncated")}), flush=True)
+        stage = "verify_archive_and_contracts"
         result = observe(raw, tree, commit=args.commit, tree_sha=args.tree_sha,
                          version=args.version, wheel_blob=args.wheel_blob)
     except Exception as exc:
         # Report no remote body, local path, headers or credential details.
         print("SDK_CANDIDATE " + json.dumps({"status": "BLOCKED_OR_REJECTED",
-              "error_type": type(exc).__name__, "installed": False,
+              "stage": stage, "error_type": type(exc).__name__,
+              "reason": str(exc) if isinstance(exc, (ComparisonRejected, ProbeRejected)) else "unavailable or invalid evidence",
+              "installed": False,
               "security_approval": "NOT_VERIFIED"}), flush=True)
         return 2
     print("SDK_CANDIDATE " + json.dumps(result, sort_keys=True), flush=True)
