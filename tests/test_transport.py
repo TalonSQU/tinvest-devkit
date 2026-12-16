@@ -724,9 +724,13 @@ def test_read_only_order_audit_pinned_contract(local_broker):
         assert row.executed_commission.value == Decimal("0.125")
         assert row.fills[0].price.value == Decimal("100.5")
         assert row.fills[0].quantity_lots == 2 and row.fills[0].execution_time == now
-        assert scope.get_order_state("exchange") == row
+        from dataclasses import replace
+        assert row.requested_price_kind is None
+        assert scope.get_order_state("exchange") == replace(
+            row, requested_price_kind=OrderPriceKind.CURRENCY)
         assert scope.get_order_state("request", id_kind=OrderIdKind.REQUEST,
-                                     price_kind=OrderPriceKind.POINT) == row
+                                     price_kind=OrderPriceKind.POINT) == replace(
+            row, requested_price_kind=OrderPriceKind.POINT)
         s, = scope.get_active_stop_orders()
         assert s.stop_order_id == "stop" and s.exchange_order_id is None
         assert s.stop_price.value == Decimal("95") and s.stop_price.currency == "rub"

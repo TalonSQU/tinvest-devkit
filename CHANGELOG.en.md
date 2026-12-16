@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.45 — candidate
+
+- Preserve requested GetOrderState price kind; GetOrders leaves request context unknown. Retire the separate problem log per owner decision; history remains in Git.
+
 ## 0.1.44 — candidate
 
 - Added TradingSchedules and GetFuturesMargin, venue and asset UID on instrument cards; unknown calendar times are not presented as 1970. SDK pin unchanged.

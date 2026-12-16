@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-16. Product: trading platform foundation, existing client read-only. [Platform plan](TERMINAL_PLATFORM.en.md). Published release 0.1.1; 0.1.44 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-16. Product: trading platform foundation, existing client read-only. [Platform plan](TERMINAL_PLATFORM.en.md). Published release 0.1.1; 0.1.45 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -33,7 +33,7 @@ Snapshot on 2026-12-16. Product: trading platform foundation, existing client re
 | TDK-ROOT-01 | P2 | DONE: root hygiene | PR #58 merged: 525 tests per OS, 8/8 phases PASS, 5/5 candidate workflows; local inventory separate |
 | TDK-ROOT-02 | P2 | DONE: producer isolation | PR #59 merged, main 59f914e 5/5 workflow PASS; 534 tests per OS and 8/8 candidate phases |
 | TDK-TERM-01 | P1 | DONE: order book and trading status | PR #60 merged, 548 tests per OS, 5/5 candidate workflows, Linux egress 48/48; live separate |
-| TDK-TERM-02 | P1 | REVIEW: reference data | PR #61 merged, 559 tests/OS; TradingSchedules and GetFuturesMargin; specialized cards and corporate actions separate |
+| TDK-TERM-02 | P1 | PARTIAL: reference data | PR #61/#65 merged; main 87ba69a, 604 tests/OS candidate, 5/5 main workflows; TradingSchedules and GetFuturesMargin; specialized cards and corporate actions separate |
 | TDK-TERM-03 | P1 | PARTIAL: market history | PR #63, main b22b43c 5/5 PASS; PR #64 merged, 596 tests/OS, 5/5 candidate workflows; GetLastTrades, GetClosePrices, offline CSV; download and coverage separate |
 | TDK-TERM-04 | P1 | PARTIAL: order audit | PR #62, main 41df7bd 5/5 PASS, 561 tests/OS; reports and reconciliation separate |
 

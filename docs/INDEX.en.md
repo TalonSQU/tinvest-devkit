@@ -18,7 +18,6 @@ Russian is primary; .en.md files are English translations.
 | Rust | [Rust](RUST_ENGINEERING_GUIDE.md) | [Rust](RUST_ENGINEERING_GUIDE.en.md) |
 | Release 0.1.1 | [Релиз 0.1.1](RELEASE_0_1_1.md) | [Release 0.1.1](RELEASE_0_1_1.en.md) |
 | Report 2026-12-14 | [Отчёт 14.12.2026](DAILY_REPORT_2026-12-14.md) | [Report 2026-12-14](DAILY_REPORT_2026-12-14.en.md) |
-| Development problem log | [Журнал проблем](DEVELOPMENT_PROBLEMS.md) | [Problem log](DEVELOPMENT_PROBLEMS.en.md) |
 | Platform plan | [План платформы](TERMINAL_PLATFORM.md) | [Platform plan](TERMINAL_PLATFORM.en.md) |
 | Roadmap | [Дорожная карта](ROADMAP.md) | [Roadmap](ROADMAP.en.md) |
 

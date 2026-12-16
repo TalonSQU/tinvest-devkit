@@ -62,6 +62,7 @@ class OrderSnapshot:
     executed_commission: OrderMoney
     service_commission: OrderMoney
     fills: tuple[OrderFill, ...]
+    requested_price_kind: OrderPriceKind | None = None
 
 
 @dataclass(frozen=True)
@@ -112,7 +113,8 @@ def _identity(value: str | None) -> str | None:
     return value
 
 
-def map_order(value, account_id: str) -> OrderSnapshot:
+def map_order(value, account_id: str, *,
+              requested_price_kind: OrderPriceKind | None = None) -> OrderSnapshot:
     exchange_id = _identity(value.order_id)
     request_id = _identity(value.order_request_id)
     if exchange_id is None and request_id is None:
@@ -134,6 +136,7 @@ def map_order(value, account_id: str) -> OrderSnapshot:
         _money(value.total_order_amount), _money(value.average_position_price),
         _money(value.initial_security_price), _money(value.initial_commission),
         _money(value.executed_commission), _money(value.service_commission), fills,
+        requested_price_kind,
     )
 
 
