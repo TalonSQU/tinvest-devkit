@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.47 — candidate
+
+- Added offline quotation estimates for shares/ETFs, currencies, bonds and futures notional. Exact rational intermediates, explicit FX/accrual, deterministic Decimal estimate with Inexact flag; no broker or fees.
+
 ## 0.1.46 — candidate
 
 - Added BondBy/CurrencyBy and immutable specialized cards. Nominal, accrued coupon and settlement currency remain separate; no valuation or implicit FX.
