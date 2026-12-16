@@ -53,7 +53,7 @@ def local_broker(monkeypatch, request):
     services = (
         (users_pb2, "UsersService", ("GetAccounts",)),
         (instruments_pb2, "InstrumentsService", ("GetInstrumentBy", "FindInstrument", "GetAssets", "OptionsBy",
-                                                   "TradingSchedules", "GetFuturesMargin")),
+                                                   "TradingSchedules", "GetFuturesMargin", "BondBy", "CurrencyBy")),
         (marketdata_pb2, "MarketDataService", ("GetLastPrices", "GetCandles", "GetOrderBook", "GetTradingStatus",
                                                "GetLastTrades", "GetClosePrices")),
         (operations_pb2, "OperationsService", ("GetOperationsByCursor",
@@ -1042,3 +1042,63 @@ def test_futures_margin_pinned_contract(local_broker):
     assert delays == [0.5]
     assert [row[0] for row in calls] == ["GetFuturesMargin", "GetFuturesMargin"]
     assert all(row[1].instrument_id == "future" and not row[1].figi for row in calls)
+
+
+def test_specialized_cards_on_pinned_sdk(local_broker):
+    from decimal import Decimal
+
+    calls, channels, _, _, responses = local_broker
+    bond = instruments_pb2.BondResponse()
+    item = bond.instrument
+    item.uid, item.ticker, item.class_code, item.currency = "bond", "SYN", "TEST", "rub"
+    item.lot = 2
+    item.nominal.currency, item.nominal.units = "usd", 1000
+    item.initial_nominal.currency, item.initial_nominal.units = "usd", 1200
+    item.aci_value.currency, item.aci_value.nano = "rub", 125000000
+    item.amortization_flag = item.floating_coupon_flag = True
+    item.coupon_quantity_per_year = 4
+    item.maturity_date.FromDatetime(datetime(2030, 1, 1, tzinfo=timezone.utc))
+    item.asset_uid, item.position_uid = "asset", "position"
+    currency = instruments_pb2.CurrencyResponse()
+    item = currency.instrument
+    item.uid, item.currency, item.iso_currency_name = "currency", "rub", "jpy"
+    item.lot = 1000
+    item.nominal.units, item.nominal.currency = 100, "jpy"
+    responses.update(BondBy=bond, CurrencyBy=currency)
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    with client.session() as child:
+        b = child.get_bond_card("bond")
+        c = child.get_currency_card("currency")
+        assert b.reference.asset_uid == "asset" and b.reference.position_uid == "position"
+        assert b.reference.settlement_currency == "rub" and b.reference.lot == 2
+        assert (b.nominal.value, b.nominal.currency) == (Decimal(1000), "usd")
+        assert b.initial_nominal.value == Decimal(1200)
+        assert b.aci_value.value == Decimal("0.125") and b.aci_value.currency == "rub"
+        assert b.maturity_date == datetime(2030, 1, 1, tzinfo=timezone.utc)
+        assert b.call_date is None and b.amortization and b.floating_coupon
+        assert b.coupon_quantity_per_year == 4
+        assert c.iso_currency_name == "jpy" and c.nominal.value == Decimal(100)
+        assert c.reference.lot == 1000
+    assert len(channels) == 1
+    assert [(row[0], row[1].id_type, row[1].id) for row in calls] == [
+        ("BondBy", 3, "bond"), ("CurrencyBy", 3, "currency")]
+
+
+def test_specialized_cards_reject_mismatch(local_broker):
+    _, _, _, _, responses = local_broker
+    responses["BondBy"] = instruments_pb2.BondResponse()
+    responses["CurrencyBy"] = instruments_pb2.CurrencyResponse()
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    for method in (client.get_bond_card, client.get_currency_card):
+        with pytest.raises(ValueError, match="different instrument"):
+            method("uid")
+
+
+def test_specialized_cards_invalid_uid_before_rpc():
+    def forbidden(*args):
+        pytest.fail("invalid UID reached transport")
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None), client_factory=forbidden)
+    for method in (client.get_bond_card, client.get_currency_card):
+        for uid in ("", " ", None, 123):
+            with pytest.raises(ValueError):
+                method(uid)

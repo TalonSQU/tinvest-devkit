@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.46 — candidate
+
+- Added BondBy/CurrencyBy and immutable specialized cards. Nominal, accrued coupon and settlement currency remain separate; no valuation or implicit FX.
+
 ## 0.1.45 — candidate
 
 - Preserve requested GetOrderState price kind; GetOrders leaves request context unknown. Retire the separate problem log per owner decision; history remains in Git.

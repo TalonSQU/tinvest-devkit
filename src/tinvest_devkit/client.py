@@ -21,6 +21,7 @@ from t_tech.invest.exceptions import RequestError
 
 from tinvest_devkit._transport import DEFAULT_RPC_TIMEOUT_SECONDS, open_read_services, validate_rpc_timeout
 from tinvest_devkit.config import Settings
+from tinvest_devkit.instrument_cards import BondCard, CurrencyCard, map_bond, map_currency
 from tinvest_devkit.instrument_reference import (
     FuturesMargin, TradingSchedule, map_futures_margin, map_trading_schedule,
     schedule_window,
@@ -306,6 +307,22 @@ class TInvestReadClient:
             response = self._call_with_retry(
                 lambda: client.instruments.options_by(basic_asset_uid=basic_asset_uid))
         return map_option_chain(response, basic_asset_uid, expected_position_uid)
+
+    def get_bond_card(self, instrument_uid: str) -> BondCard:
+        """Read nominal, accrued coupon and other bond reference parameters."""
+        require_uid(instrument_uid, "instrument_uid")
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.instruments.bond_by(instrument_id=instrument_uid))
+        return map_bond(response.instrument, instrument_uid)
+
+    def get_currency_card(self, instrument_uid: str) -> CurrencyCard:
+        """Read quote denomination and settlement currency, not an FX rate."""
+        require_uid(instrument_uid, "instrument_uid")
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.instruments.currency_by(instrument_id=instrument_uid))
+        return map_currency(response.instrument, instrument_uid)
 
     def get_trading_schedule(self, exchange: str, *, from_: datetime,
                              to: datetime) -> TradingSchedule:
