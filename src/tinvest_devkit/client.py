@@ -828,9 +828,12 @@ class TInvestReadClient:
                 )
             )
 
-        return map_portfolio_response(
-            response
-        )
+        snapshot = map_portfolio_response(response)
+        if snapshot.account_id != resolved_account_id:
+            raise AccountScopeError(
+                "GetPortfolio response account_id does not match the selected account"
+            )
+        return snapshot
 
     def get_security_positions(
         self,
