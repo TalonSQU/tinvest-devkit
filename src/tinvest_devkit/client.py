@@ -26,8 +26,9 @@ from tinvest_devkit.corporate_actions import (
     event_window, map_bond_events, map_coupons, map_dividends,
 )
 from tinvest_devkit.instrument_cards import (
-    BondCard, CurrencyCard, EtfCard, FutureCard, ShareCard,
-    map_bond, map_currency, map_etf, map_future, map_share,
+    BondCard, CurrencyCard, DfaCard, EtfCard, FutureCard, IndicativeCard, ShareCard, StructuredNoteCard,
+    map_bond, map_currency, map_dfa, map_dfas, map_etf, map_future, map_indicatives,
+    map_share, map_structured_note,
 )
 from tinvest_devkit.instrument_reference import (
     FuturesMargin, TradingSchedule, map_futures_margin, map_trading_schedule,
@@ -42,8 +43,8 @@ from tinvest_devkit.order_reads import (
     map_order, map_orders, map_stop_orders,
 )
 from tinvest_devkit.catalog import (
-    AssetCatalog, CatalogKind, CatalogScope, OptionChain,
-    map_asset_catalog, map_option_chain, require_uid,
+    AssetCatalog, CatalogKind, CatalogScope, OptionChain, OptionContract,
+    map_asset_catalog, map_option, map_option_chain, require_uid,
 )
 from tinvest_devkit.mapper import (
     map_historic_candle,
@@ -348,6 +349,44 @@ class TInvestReadClient:
             response = self._call_with_retry(lambda: client.instruments.get_bond_events(
                 instrument_id=instrument_uid, from_=window.from_, to=window.to, kind=int(kind)))
         return map_bond_events(response, window, kind, expected_response_id)
+
+    def get_option_card(self, instrument_uid: str) -> OptionContract:
+        """Read a single option using the same model as OptionsBy."""
+        require_uid(instrument_uid, "instrument_uid")
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.instruments.option_by(instrument_id=instrument_uid))
+        if response.instrument.uid != instrument_uid:
+            raise ValueError("option card returned a different instrument UID")
+        return map_option(response.instrument)
+
+    def get_structured_note_card(self, instrument_uid: str) -> StructuredNoteCard:
+        """Read structured-note terms, not a payoff forecast."""
+        require_uid(instrument_uid, "instrument_uid")
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.instruments.structured_note_by(instrument_id=instrument_uid))
+        return map_structured_note(response.instrument, instrument_uid)
+
+    def get_dfa_card(self, instrument_uid: str) -> DfaCard:
+        """Read a digital financial asset card, not a crypto market order."""
+        require_uid(instrument_uid, "instrument_uid")
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.instruments.dfa_by(instrument_id=instrument_uid))
+        return map_dfa(response, instrument_uid)
+
+    def list_dfa_cards(self) -> tuple[DfaCard, ...]:
+        """Read the broker's DFA list; no completeness or trading-access guarantee."""
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(client.instruments.dfas)
+        return map_dfas(response)
+
+    def list_indicatives(self) -> tuple[IndicativeCard, ...]:
+        """Read indicative instruments and raw index composition weights."""
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(client.instruments.indicatives)
+        return map_indicatives(response)
 
     def get_share_card(self, instrument_uid: str) -> ShareCard:
         """Read a share's reference metadata by canonical UID."""

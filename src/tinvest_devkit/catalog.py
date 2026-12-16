@@ -133,8 +133,8 @@ def map_asset_catalog(response, scope, kind):
     return AssetCatalog(scope, kind, _unique(assets, "asset"))
 
 
-def map_option_chain(response, asset_uid, expected_position_uid=None):
-    rows = tuple(OptionContract(
+def map_option(value) -> OptionContract:
+    return OptionContract(
         uid=require_uid(value.uid, "option_uid"), position_uid=value.position_uid or None,
         ticker=value.ticker, class_code=value.class_code, name=value.name,
         currency=value.currency, settlement_currency=value.settlement_currency, lot=value.lot,
@@ -147,7 +147,11 @@ def map_option_chain(response, asset_uid, expected_position_uid=None):
         trading_status=int(value.trading_status), api_trade_available=value.api_trade_available_flag,
         buy_available=value.buy_available_flag, sell_available=value.sell_available_flag,
         for_qual_investor=value.for_qual_investor_flag,
-    ) for value in response.instruments)
+    )
+
+
+def map_option_chain(response, asset_uid, expected_position_uid=None):
+    rows = tuple(map_option(value) for value in response.instruments)
     if expected_position_uid is not None and any(
             row.basic_asset_position_uid != expected_position_uid for row in rows):
         raise ValueError("option underlying position UID differs from expected")

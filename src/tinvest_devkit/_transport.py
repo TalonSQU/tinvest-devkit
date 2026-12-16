@@ -77,6 +77,29 @@ class _InstrumentsRead:
         ))
 
     @safe_sdk_call
+    def option_by(self, *, instrument_id: str):
+        return self._service.option_by(instruments.InstrumentRequest(
+            id_type=instruments.InstrumentIdType(3), id=instrument_id))
+
+    @safe_sdk_call
+    def structured_note_by(self, *, instrument_id: str):
+        return self._service.structured_note_by(instruments.InstrumentRequest(
+            id_type=instruments.InstrumentIdType(3), id=instrument_id))
+
+    @safe_sdk_call
+    def dfa_by(self, *, instrument_id: str):
+        return self._service.dfa_by(instruments.InstrumentRequest(
+            id_type=instruments.InstrumentIdType(3), id=instrument_id))
+
+    @safe_sdk_call
+    def dfas(self):
+        return self._service.dfas(instruments.DfasRequest())
+
+    @safe_sdk_call
+    def indicatives(self):
+        return self._service.indicatives(instruments.IndicativesRequest())
+
+    @safe_sdk_call
     def share_by(self, *, instrument_id: str):
         return self._service.share_by(instruments.InstrumentRequest(
             id_type=instruments.InstrumentIdType(3), id=instrument_id))

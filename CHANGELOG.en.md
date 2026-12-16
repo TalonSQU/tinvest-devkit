@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.50 — candidate
+
+- Added OptionBy, StructuredNoteBy, DfaBy/Dfas and Indicatives. Retain structured-note terms, DFA parameters and index weights; do not fabricate fields absent from pin.
+
 ## 0.1.49 — candidate
 
 - Added ShareBy, EtfBy and FutureBy, extended shared reference flags across five classes. Futures underlying position UID does not substitute for asset UID; commissions and collateral are reference parameters.

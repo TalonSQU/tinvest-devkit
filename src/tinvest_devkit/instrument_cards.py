@@ -116,7 +116,8 @@ class FutureCard:
     min_price_increment_amount: Decimal
 
 
-def _reference(value, uid: str, *, has_asset_uid: bool = True) -> InstrumentReference:
+def _reference(value, uid: str, *, has_asset_uid: bool = True,
+               has_blocked_tca: bool = True) -> InstrumentReference:
     if value.uid != uid:
         raise ValueError("specialized card returned a different instrument UID")
     return InstrumentReference(
@@ -127,7 +128,8 @@ def _reference(value, uid: str, *, has_asset_uid: bool = True) -> InstrumentRefe
         int(value.trading_status), value.api_trade_available_flag,
         value.buy_available_flag, value.sell_available_flag, value.for_qual_investor_flag,
         int(value.real_exchange), tuple(value.required_tests),
-        value.short_enabled_flag, value.for_iis_flag, value.blocked_tca_flag,
+        value.short_enabled_flag, value.for_iis_flag,
+        value.blocked_tca_flag if has_blocked_tca else None,
         _date(value.first_1min_candle_date), _date(value.first_1day_candle_date),
     )
 
@@ -183,3 +185,172 @@ def map_future(value, uid: str) -> FutureCard:
         value.sector, _money(value.initial_margin_on_buy), _money(value.initial_margin_on_sell),
         quotation_to_decimal(value.min_price_increment_amount),
     )
+
+
+@dataclass(frozen=True)
+class OrderTypeFlags:
+    limit: bool
+    market: bool
+    bestprice: bool
+
+
+@dataclass(frozen=True)
+class StructuredUnderlying:
+    asset_uid: str
+    asset_type: int
+    initial_price: Decimal
+
+
+@dataclass(frozen=True)
+class StructuredYield:
+    yield_type: int
+    value: Decimal
+
+
+@dataclass(frozen=True)
+class StructuredNoteCard:
+    reference: InstrumentReference
+    isin: str
+    nominal: ReferenceMoney
+    maturity_date: datetime | None
+    placement_date: datetime | None
+    issue_kind: str
+    issue_size: int
+    issue_size_plan: int
+    order_types: OrderTypeFlags
+    pawnshop_list_flag: bool
+    liquidity_flag: bool
+    borrow_name: str
+    note_type: str
+    logic_portfolio: int
+    asset_type: int
+    basic_assets: tuple[StructuredUnderlying, ...]
+    safety_barrier: Decimal
+    coupon_period_base: str
+    observation_principle: int
+    observation_frequency: str
+    initial_price_fixing_date: datetime | None
+    yields: tuple[StructuredYield, ...]
+    coupon_saving: bool
+    sector: str
+    country_of_risk: str
+
+
+@dataclass(frozen=True)
+class DfaCard:
+    """Pinned DfaResponse has no FIGI, class code or trading-status field."""
+
+    uid: str
+    ticker: str
+    name: str
+    position_uid: str | None
+    min_price_increment: Decimal
+    lot: int
+    nominal: ReferenceMoney
+    currency: str
+    maturity_date: datetime | None
+    short_enabled: bool
+    api_trade_available: bool
+    buy_available: bool
+    sell_available: bool
+    order_types: OrderTypeFlags
+    for_iis: bool
+    for_qual_investor: bool
+    dfa_type: str
+    basic_asset_uids: tuple[str, ...]
+    forecast_yield_min: Decimal
+    forecast_yield_max: Decimal
+    yield_to_maturity: Decimal
+    coupon_value: Decimal
+    coupon_payment_frequency: int
+    coupon_payment_date: datetime | None
+    aci_value: Decimal
+
+
+@dataclass(frozen=True)
+class IndexConstituent:
+    instrument_uid: str
+    weight_percent: Decimal
+
+
+@dataclass(frozen=True)
+class IndicativeCard:
+    """Reference market series; no lot, tick or API trade flag in pinned schema."""
+
+    uid: str
+    figi: str | None
+    ticker: str
+    class_code: str
+    currency: str
+    instrument_kind: int
+    name: str
+    exchange: str
+    buy_available: bool
+    sell_available: bool
+    index_composition: tuple[IndexConstituent, ...]
+
+
+def _order_types(value) -> OrderTypeFlags:
+    return OrderTypeFlags(value.limit_order_available_flag,
+                          value.market_order_available_flag, value.bestprice_order_available_flag)
+
+
+def map_structured_note(value, uid: str) -> StructuredNoteCard:
+    from tinvest_devkit.catalog import require_uid
+
+    return StructuredNoteCard(
+        _reference(value, uid, has_blocked_tca=False), value.isin, _money(value.nominal),
+        _date(value.maturity_date), _date(value.placement_date), value.issue_kind,
+        value.issue_size, value.issue_size_plan, _order_types(value),
+        value.pawnshop_list_flag, value.liquidity_flag, value.borrow_name,
+        value.type, int(value.logic_portfolio), int(value.asset_type),
+        tuple(StructuredUnderlying(require_uid(row.uid, "underlying_asset_uid"), int(row.type),
+                                   quotation_to_decimal(row.initial_price)) for row in value.basic_assets),
+        quotation_to_decimal(value.safety_barrier), value.coupon_period_base,
+        int(value.observation_principle), value.observation_frequency,
+        _date(value.initial_price_fixing_date),
+        tuple(StructuredYield(int(row.type), quotation_to_decimal(row.value)) for row in value.yield_),
+        value.coupon_saving_flag, value.sector, value.country_of_risk,
+    )
+
+
+def map_dfa(value, uid: str) -> DfaCard:
+    from tinvest_devkit.catalog import require_uid
+
+    if value.uid != uid:
+        raise ValueError("digital asset card returned a different instrument UID")
+    return DfaCard(
+        require_uid(value.uid, "instrument_uid"), value.ticker, value.name, value.position_uid or None,
+        quotation_to_decimal(value.min_price_increment), value.lot, _money(value.nominal),
+        value.currency, _date(value.maturity_date), value.short_enabled_flag,
+        value.api_trade_available_flag, value.buy_available_flag, value.sell_available_flag,
+        _order_types(value), value.for_iis_flag, value.for_qual_investor_flag, value.type,
+        tuple(require_uid(row.uid, "underlying_asset_uid") for row in value.basic_assets),
+        quotation_to_decimal(value.forecast_yield.min_value),
+        quotation_to_decimal(value.forecast_yield.max_value),
+        quotation_to_decimal(value.yield_to_maturity), quotation_to_decimal(value.coupon_value),
+        value.coupon_payment_frequency, _date(value.coupon_payment_date),
+        quotation_to_decimal(value.aci_value),
+    )
+
+
+def map_dfas(response) -> tuple[DfaCard, ...]:
+    rows = tuple(map_dfa(value, value.uid) for value in response.instruments)
+    if len({row.uid for row in rows}) != len(rows):
+        raise ValueError("duplicate digital asset UID")
+    return rows
+
+
+def map_indicatives(response) -> tuple[IndicativeCard, ...]:
+    from tinvest_devkit.catalog import require_uid
+
+    rows = tuple(IndicativeCard(
+        require_uid(value.uid, "indicative_uid"), value.figi or None, value.ticker, value.class_code,
+        value.currency, int(value.instrument_kind), value.name, value.exchange,
+        value.buy_available_flag, value.sell_available_flag,
+        tuple(IndexConstituent(require_uid(row.uid, "constituent_uid"),
+                               quotation_to_decimal(row.weight)) for row in value.index_composition),
+    ) for value in response.instruments)
+    if len({row.uid for row in rows}) != len(rows):
+        raise ValueError("duplicate indicative UID")
+    return rows
