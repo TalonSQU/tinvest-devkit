@@ -106,7 +106,7 @@ class FuturesPosition:
     position_uid: str | None
     figi: str | None
     ticker: str
-    class_code: str
+    class_code: str | None
     balance: Decimal
     blocked: Decimal
 
@@ -116,7 +116,7 @@ class OptionsPosition:
     instrument_uid: str
     position_uid: str | None
     ticker: str
-    class_code: str
+    class_code: str | None
     balance: Decimal
     blocked: Decimal
 
