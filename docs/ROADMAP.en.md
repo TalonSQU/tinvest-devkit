@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-16. Product: trading platform foundation, existing client read-only. [Platform plan](TERMINAL_PLATFORM.en.md). Published release 0.1.1; 0.1.42 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-16. Product: trading platform foundation, existing client read-only. [Platform plan](TERMINAL_PLATFORM.en.md). Published release 0.1.1; 0.1.43 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -34,7 +34,7 @@ Snapshot on 2026-12-16. Product: trading platform foundation, existing client re
 | TDK-ROOT-02 | P2 | DONE: producer isolation | PR #59 merged, main 59f914e 5/5 workflow PASS; 534 tests per OS and 8/8 candidate phases |
 | TDK-TERM-01 | P1 | DONE: order book and trading status | PR #60 merged, 548 tests per OS, 5/5 candidate workflows, Linux egress 48/48; live separate |
 | TDK-TERM-02 | P1 | PARTIAL: catalog and options | PR #61 merged, 559 tests/OS; specialized cards and reference data separate |
-| TDK-TERM-03 | P1 | REVIEW: trades and session closes | GetLastTrades, GetClosePrices; storage and complete history separate |
+| TDK-TERM-03 | P1 | REVIEW: market history | GetLastTrades, GetClosePrices, offline archive CSVs; download and coverage separate |
 | TDK-TERM-04 | P1 | PARTIAL: order audit | PR #62, main 41df7bd 5/5 PASS, 561 tests/OS; reports and reconciliation separate |
 
 Candidate static audit: `python -m tools.audit_sdk_wheel <wheel> --version 1.55.1 --sha256 <digest>` checks the external pin and RECORD without extraction/import; it is not provenance attestation or security approval. The real wheel and source were checked using the exact tools in owner local acceptance. Comparison: `python -m tools.compare_sdk_source` (see --help); not build attestation.
