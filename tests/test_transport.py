@@ -53,7 +53,8 @@ def local_broker(monkeypatch, request):
     services = (
         (users_pb2, "UsersService", ("GetAccounts",)),
         (instruments_pb2, "InstrumentsService", ("GetInstrumentBy", "FindInstrument", "GetAssets", "OptionsBy")),
-        (marketdata_pb2, "MarketDataService", ("GetLastPrices", "GetCandles", "GetOrderBook", "GetTradingStatus")),
+        (marketdata_pb2, "MarketDataService", ("GetLastPrices", "GetCandles", "GetOrderBook", "GetTradingStatus",
+                                               "GetLastTrades", "GetClosePrices")),
         (operations_pb2, "OperationsService", ("GetOperationsByCursor",
                                                "GetPositions", "GetPortfolio")),
         (orders_pb2, "OrdersService", ("GetOrders", "GetOrderState")),
@@ -776,3 +777,137 @@ def test_order_audit_rejects_mismatches_and_duplicates(local_broker):
     with pytest.raises(ValueError):
         scope.get_order_state("")
     assert len(calls) == count
+
+
+def test_trade_tape_pinned_contract(local_broker):
+    from datetime import timedelta
+    from decimal import Decimal
+    from tinvest_devkit.market_history import TradeSource
+
+    calls, channels, _, _, responses = local_broker
+    start = datetime(2026, 1, 2, 12, tzinfo=timezone.utc)
+    end = start + timedelta(hours=1)
+    zone = timezone(timedelta(hours=3))
+    response = marketdata_pb2.GetLastTradesResponse()
+    trade = response.trades.add(instrument_uid="uid", ticker="SYN", class_code="TEST",
+                                quantity=7, direction=1, trade_source=1)
+    trade.price.units, trade.price.nano = 10, 123456789
+    trade.time.FromDatetime(start + timedelta(seconds=1))
+    response.trades.add().CopyFrom(trade)
+    responses["GetLastTrades"] = response
+    parent = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    with parent.session() as child:
+        tape = child.get_last_trades("uid", from_=start.astimezone(zone),
+                                     to=end.astimezone(zone), source=TradeSource.EXCHANGE)
+        assert tape.from_ == start and tape.to == end and tape.source is TradeSource.EXCHANGE
+        assert tape.trades[0] == tape.trades[1] and len(tape.trades) == 2
+        assert tape.trades[0].price == Decimal("10.123456789")
+        assert tape.trades[0].quantity_lots == 7 and tape.trades[0].direction == 1
+        assert tape.trades[0].source == 1
+        del response.trades[:]
+        assert child.get_last_trades("uid", from_=start, to=end).trades == ()
+    assert len(channels) == 1
+    assert [row[0] for row in calls] == ["GetLastTrades", "GetLastTrades"]
+    assert calls[0][1].instrument_id == "uid" and not calls[0][1].HasField("figi")
+    assert calls[0][1].trade_source == 1 and calls[1][1].trade_source == 3
+    assert getattr(calls[0][1], "from").ToDatetime(tzinfo=timezone.utc) == start
+    assert calls[0][1].to.ToDatetime(tzinfo=timezone.utc) == end
+
+
+def test_trade_tape_rejects_bad_response(local_broker):
+    from datetime import timedelta
+
+    _, _, _, _, responses = local_broker
+    start = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    end = start + timedelta(hours=1)
+    response = marketdata_pb2.GetLastTradesResponse()
+    trade = response.trades.add(instrument_uid="other", quantity=1)
+    trade.time.FromDatetime(start)
+    responses["GetLastTrades"] = response
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    with pytest.raises(ValueError, match="different instrument"):
+        client.get_last_trades("uid", from_=start, to=end)
+    trade.instrument_uid = "uid"
+    trade.quantity = 0
+    with pytest.raises(ValueError, match="lot count"):
+        client.get_last_trades("uid", from_=start, to=end)
+    trade.quantity = 1
+    trade.time.FromDatetime(end + timedelta(seconds=1))
+    with pytest.raises(ValueError, match="timestamp"):
+        client.get_last_trades("uid", from_=start, to=end)
+
+
+@pytest.mark.parametrize("case", ["naive", "reverse", "equal", "long", "source", "uid"])
+def test_bad_trade_window_before_rpc(case):
+    from datetime import timedelta
+    from tinvest_devkit.market_history import TradeSource
+
+    def forbidden(*args):
+        pytest.fail("invalid trade window reached transport")
+    start = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    end = start + timedelta(hours=1)
+    uid, source = "uid", TradeSource.ALL
+    if case == "naive":
+        start = start.replace(tzinfo=None)
+    elif case == "reverse":
+        start, end = end, start
+    elif case == "equal":
+        end = start
+    elif case == "long":
+        end += timedelta(microseconds=1)
+    elif case == "source":
+        source = 3
+    else:
+        uid = " "
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None), client_factory=forbidden)
+    with pytest.raises(ValueError):
+        client.get_last_trades(uid, from_=start, to=end, source=source)
+
+
+def test_close_price_batch_pinned_contract(local_broker):
+    from decimal import Decimal
+
+    calls, _, _, _, responses = local_broker
+    now = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    response = marketdata_pb2.GetClosePricesResponse()
+    item = response.close_prices.add(instrument_uid="b", ticker="SYN")
+    item.price.units, item.price.nano = 20, 125000000
+    item.evening_session_price.units = 21
+    item.time.FromDatetime(now)
+    item.evening_session_price_time.FromDatetime(now)
+    responses["GetClosePrices"] = response
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    result = client.get_close_prices(["a", "b", "c"])
+    assert result.requested_uids == ("a", "b", "c")
+    assert result.missing_uids == ("a", "c")
+    row, = result.prices
+    assert row.instrument_uid == "b" and row.price == Decimal("20.125")
+    assert row.evening_session_price == Decimal("21") and row.timestamp == now
+    assert row.evening_session_timestamp == now
+    assert [item.instrument_id for item in calls[0][1].instruments] == ["a", "b", "c"]
+    response.close_prices.add().CopyFrom(item)
+    with pytest.raises(ValueError, match="duplicate"):
+        client.get_close_prices(["b"])
+    del response.close_prices[1:]
+    with pytest.raises(ValueError, match="unexpected"):
+        client.get_close_prices(["a"])
+    del response.close_prices[:]
+    assert client.get_close_prices(["b"]).missing_uids == ("b",)
+
+
+@pytest.mark.parametrize("uids", ["uid", ["a", "a"], [" "], [None],
+                                  [str(i) for i in range(101)]])
+def test_bad_close_price_batch_before_rpc(uids):
+    def forbidden(*args):
+        pytest.fail("invalid close price batch reached transport")
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None), client_factory=forbidden)
+    with pytest.raises(ValueError):
+        client.get_close_prices(uids)
+
+
+def test_empty_close_price_batch_never_fetches_market():
+    def forbidden(*args):
+        pytest.fail("empty batch reached transport")
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None), client_factory=forbidden)
+    result = client.get_close_prices([])
+    assert result.requested_uids == result.prices == result.missing_uids == ()

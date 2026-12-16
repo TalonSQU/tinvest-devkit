@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.42 — candidate
+
+- Added GetLastTrades and GetClosePrices: UTC windows up to one hour, trade source, preserve identical anonymous events, bounded close-price batches with explicit missing identities. SDK pin unchanged.
+
 ## 0.1.41 — candidate
 
 - Read-only account audit: active orders, individual order state and active stops via AccountReadScope. Separate exchange/request/stop IDs; lots, fills, commissions and trailing data retained. SDK pin unchanged; no mutations.

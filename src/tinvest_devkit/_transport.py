@@ -114,6 +114,19 @@ class _MarketRead:
             marketdata.GetTradingStatusRequest(instrument_id=instrument_id))
 
     @safe_sdk_call
+    def get_last_trades(self, *, instrument_id: str, from_: datetime, to: datetime,
+                        source: int):
+        return self._service.get_last_trades(marketdata.GetLastTradesRequest(
+            instrument_id=instrument_id, from_=from_, to=to,
+            trade_source=marketdata.TradeSourceType(source)))
+
+    @safe_sdk_call
+    def get_close_prices(self, *, instrument_ids: tuple[str, ...]):
+        return self._service.get_close_prices(marketdata.GetClosePricesRequest(
+            instruments=[marketdata.InstrumentClosePriceRequest(instrument_id=uid)
+                         for uid in instrument_ids]))
+
+    @safe_sdk_call
     def get_candles(self, *, instrument_id: str, from_: datetime, to: datetime,
                     interval: CandleInterval, limit: int | None = None):
         return self._service.get_candles(marketdata.GetCandlesRequest(
