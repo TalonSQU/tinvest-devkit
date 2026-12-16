@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, Inexact, Rounded, localcontext
+
+import pytest
 
 from t_tech.invest import (
     HistoricCandle as SdkHistoricCandle,
@@ -328,3 +330,35 @@ def test_positions_mapper_uses_generated_wire_contract():
     assert result.futures[0].class_code == "FUT" and result.futures[0].balance == Decimal(-5)
     assert result.options[0].class_code == "OPT" and result.options[0].balance == Decimal(-3)
     assert result.limits_loading_in_progress
+
+
+@pytest.mark.parametrize(
+    "units,nano,expected",
+    [
+        (2**63 - 1, 999_999_999, "9223372036854775807.999999999"),
+        (-2**63, -999_999_999, "-9223372036854775808.999999999"),
+        (0, -1, "-1E-9"),
+        (0, 1, "1E-9"),
+        (0, 0, "0"),
+        (1, 250_000_000, "1.25"),
+        (-326, -100_000_000, "-326.1"),
+        (42, 0, "42"),
+    ],
+)
+def test_sdk_decimal_conversion_is_context_independent(
+    units: int, nano: int, expected: str,
+) -> None:
+    quotation = Quotation(units=units, nano=nano)
+    money = MoneyValue(currency="rub", units=units, nano=nano)
+    with localcontext() as ctx:
+        ctx.prec = 2
+        ctx.Emax = 2
+        ctx.Emin = -2
+        ctx.traps[Inexact] = True
+        ctx.traps[Rounded] = True
+        ctx.clear_flags()
+        for result in (quotation_to_decimal(quotation), money_value_to_decimal(money)):
+            assert result == Decimal(expected)
+            assert str(result) == expected
+        assert not any(ctx.flags.values())
+        assert ctx.prec == 2 and ctx.Emax == 2 and ctx.Emin == -2

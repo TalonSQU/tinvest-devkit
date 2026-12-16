@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.52 — candidate
+
+- Exact MoneyValue/Quotation conversion through integer units and nano, independently of the caller's Decimal precision, exponent limits and traps. Boundary-value and sign regressions.
+
 ## 0.1.51 — candidate
 
 - GetPositions retains separate futures/option balances, security position UID and exchange block flag. Shared read path validates returned account_id; legacy get_security_positions projects the snapshot.

@@ -16,9 +16,9 @@
 | ID | Область | Статус / критерий |
 |---|---|---|
 | TDK-TERM-01 | Стакан и статус торгов | DONE для synthetic: PR #60, 548 tests/OS, 5/5 workflows, Linux egress 48/48; live отдельно |
-| TDK-TERM-02 | Каталог и справочники | PARTIAL: PR #61, 559 tests/OS, 5/5 workflow кандидата, Linux egress 59/59; GetAssets с 11 фильтрами и OptionsBy. PARTIAL: PR #65 принят, main 87ba69a 5/5 PASS; TradingSchedules, GetFuturesMargin; PARTIAL: PR #67/#68, main bb528a8 5/5 PASS, 631 тест/ОС, BondBy/CurrencyBy и offline-оценка; REVIEW: корпоративные события; READY: остальные карточки и спецификации; полнота live отдельно |
+| TDK-TERM-02 | Каталог и справочники | PARTIAL: PR #61/#65/#67–71 приняты; main 7208101 5/5 PASS, 643 теста/ОС. GetAssets с 11 фильтрами, OptionsBy, TradingSchedules, GetFuturesMargin, offline-оценка, корпоративные события, специализированные карточки и индикативы. READY: остаток справочных полей и клиринговые сертификаты; полнота live отдельно |
 | TDK-TERM-03 | Лента и история рынка | PARTIAL: PR #63/#64 приняты, 596 тестов/ОС, 5/5 workflow кандидата; GetLastTrades, GetClosePrices, offline CSV; READY: безопасная загрузка архивов, хранение и полнота отдельно |
-| TDK-TERM-04 | Аудит счёта | PARTIAL: PR #62 принят, main 41df7bd 5/5 PASS, 561 тест/ОС, активные заявки/стопы и статус по ID, исполнения и комиссии. READY: отчёты и сверка с операциями, отсутствие двойного учёта; неполный отчёт не PASS |
+| TDK-TERM-04 | Аудит счёта | PARTIAL: PR #62/#72 приняты; 0.1.51 candidate 39b4011 5/5 PASS, 645 тестов/ОС. Активные заявки/стопы и статус по ID, исполнения и комиссии, полные массивы GetPositions с проверкой account_id. READY: поля портфеля, отдельные виртуальные позиции, лимиты вывода, отчёты и сверка с операциями; неполный отчёт не PASS |
 | TDK-TERM-05 | Стримы | READY для анализа: подписки, ping, восстановление, снимок после разрыва, bounded queues, stale/gap, тесты TLS/egress; не запускать SDK error hub |
 | TDK-TERM-06 | Offline исполнение | READY после контракта: immutable intent, UUID, точные лоты/котировки, правила типов, симулятор, подтверждение, лимиты и аудит; никакой сети |
 | TDK-TERM-07 | Sandbox исполнение | WAITING: отдельный endpoint/token, Post/Cancel/Replace/GetOrderState, стоп-заявки, частичное исполнение, reconciliation; потерянный ответ не равен отказу; не повторять мутацию вслепую |

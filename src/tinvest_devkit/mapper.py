@@ -37,20 +37,26 @@ from tinvest_devkit.models import (
 NANO_FACTOR = Decimal("1000000000")
 
 
+def _decimal_from_parts(units: int, nano: int) -> Decimal:
+    """Preserve the exact wire value independently of the caller's Decimal context."""
+    total = units * 1_000_000_000 + nano
+    scale = 9
+    while scale and total % 10 == 0:
+        total //= 10
+        scale -= 1
+    return Decimal(f"{total}e-{scale}")
+
+
 def quotation_to_decimal(
     value: Quotation,
 ) -> Decimal:
-    return Decimal(value.units) + (
-        Decimal(value.nano) / NANO_FACTOR
-    )
+    return _decimal_from_parts(value.units, value.nano)
 
 
 def money_value_to_decimal(
     value: MoneyValue,
 ) -> Decimal:
-    return Decimal(value.units) + (
-        Decimal(value.nano) / NANO_FACTOR
-    )
+    return _decimal_from_parts(value.units, value.nano)
 
 
 def map_last_price(
