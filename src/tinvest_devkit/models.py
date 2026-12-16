@@ -163,3 +163,45 @@ class HistoricCandle:
     candle_source: int
     volume_buy: int
     volume_sell: int
+
+
+@dataclass(frozen=True)
+class OrderBookLevel:
+    """Broker quotation per instrument, volume in lots, not cash value."""
+
+    price: Decimal
+    quantity_lots: int
+
+
+@dataclass(frozen=True)
+class OrderBookSnapshot:
+    instrument_uid: str
+    figi: str
+    ticker: str
+    class_code: str
+    depth: int
+    bids: tuple[OrderBookLevel, ...]
+    asks: tuple[OrderBookLevel, ...]
+    last_price: Decimal
+    close_price: Decimal
+    limit_up: Decimal
+    limit_down: Decimal
+    last_price_timestamp: datetime
+    close_price_timestamp: datetime
+    timestamp: datetime
+
+
+@dataclass(frozen=True)
+class TradingStatus:
+    """Broker instrument capabilities, not account authorization."""
+
+    instrument_uid: str
+    figi: str
+    ticker: str
+    class_code: str
+    trading_status: int
+    limit_order_available: bool
+    market_order_available: bool
+    api_trade_available: bool
+    bestprice_order_available: bool
+    only_best_price: bool

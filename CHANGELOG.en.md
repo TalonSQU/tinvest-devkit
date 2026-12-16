@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.39 — candidate
+
+- Started custom terminal foundation: read-only order book and trading status by UID, response validation and synthetic integration tests. Separate execution layer planned, not implemented. SDK pin unchanged.
+
 ## 0.1.38 — candidate
 
 - CI target installation, bootstrap smoke and wheel/sdist checks use temporary tracked source copies. CI forbids build/dist at checkout root; temporary sources and distributions are removed after checks. SDK pin unchanged.

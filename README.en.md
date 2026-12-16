@@ -2,9 +2,9 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.1.38 — development candidate** (published release: 0.1.1)
+**Version 0.1.39 — development candidate** (published release: 0.1.1)
 
-Reusable tools for Python projects using the T-Invest API. Broker API access is strictly read-only.
+Reusable tools for Python projects using the T-Invest API. The existing client is strictly read-only. The target is a foundation for custom trading terminals with a separate, not yet implemented execution layer. See the [platform plan](docs/TERMINAL_PLATFORM.en.md).
 
 The package isolates application code from official SDK structures, providing application-owned models, mapping, configuration, diagnostics and new-project scaffolding and bootstrap.
 
@@ -12,6 +12,7 @@ The package isolates application code from official SDK structures, providing ap
 
 - Python 3.11+; t-tech-investments SDK 1.49.3 pinned: 1.55.1 upgrade BLOCKED by source/wheel TLS bundle discrepancy and Pillow SCA.
 - Account discovery, money and security positions, portfolio snapshots, last prices, historical candles and executed operations.
+- Order book snapshots and trading status by UID: Decimal quotations, lot quantities, timestamps and order-type availability flags (not account permissions).
 - Canonical instrument UID, explicit class_code for ambiguous tickers, lot, currency and minimum price increment metadata.
 - Exact Decimal financial values, application-owned models and .env configuration.
 - Validated account-bound read scope, bounded pagination and repeated-cursor detection.

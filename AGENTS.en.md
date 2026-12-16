@@ -3,7 +3,7 @@
 [Русский — оригинал](AGENTS.md) | [English](AGENTS.en.md)
 
 - Work only in the selected repository; verify HEAD, changes, active goal, [roadmap](docs/ROADMAP.en.md) and latest evidence first. Preserve other people's changes.
-- The public API is read-only. Do not add trading operations or application accounting. Use Decimal, canonical IDs, explicit account selection, bounded retries and pagination.
+- TInvestReadClient and its transport remain read-only. The owner expanded the goal to a [trading platform foundation](docs/TERMINAL_PLATFORM.en.md); execution must be a separate opt-in boundary, never add mutations to the read-only client. Real trading actions are outside development and CI. Application accounting and UI remain outside the core. Use Decimal, canonical IDs, explicit account selection, bounded retries and pagination.
 - Never request or publish real tokens, .env or private data. Ordinary tests must be deterministic and broker-free; live checks require separate authorization.
 - Reuse verified tools and applicable TESSERA skills; do not change shared environment or stack without a goal-related need and compatibility checks.
 - Russian is primary; update source Markdown and .en.md in the same PR. Do not translate program identifiers, commands, API fields, test expectations or the original LICENSE.

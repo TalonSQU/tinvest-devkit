@@ -92,6 +92,16 @@ class _MarketRead:
         )
 
     @safe_sdk_call
+    def get_order_book(self, *, instrument_id: str, depth: int):
+        return self._service.get_order_book(
+            marketdata.GetOrderBookRequest(instrument_id=instrument_id, depth=depth))
+
+    @safe_sdk_call
+    def get_trading_status(self, *, instrument_id: str):
+        return self._service.get_trading_status(
+            marketdata.GetTradingStatusRequest(instrument_id=instrument_id))
+
+    @safe_sdk_call
     def get_candles(self, *, instrument_id: str, from_: datetime, to: datetime,
                     interval: CandleInterval, limit: int | None = None):
         return self._service.get_candles(marketdata.GetCandlesRequest(

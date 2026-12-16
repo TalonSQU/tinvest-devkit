@@ -18,6 +18,9 @@ from tinvest_devkit.models import (
     InstrumentCandidate,
     LastPrice,
     MoneyPosition,
+    OrderBookLevel,
+    OrderBookSnapshot,
+    TradingStatus,
     Operation,
     PortfolioPosition,
     PortfolioSnapshot,
@@ -359,4 +362,36 @@ def map_historic_candle(
         ),
         volume_buy=value.volume_buy,
         volume_sell=value.volume_sell,
+    )
+
+
+def map_order_book(value) -> OrderBookSnapshot:
+    def levels(rows):
+        return tuple(OrderBookLevel(quotation_to_decimal(row.price), row.quantity)
+                     for row in rows)
+
+    return OrderBookSnapshot(
+        instrument_uid=value.instrument_uid, figi=value.figi,
+        ticker=value.ticker, class_code=value.class_code, depth=value.depth,
+        bids=levels(value.bids), asks=levels(value.asks),
+        last_price=quotation_to_decimal(value.last_price),
+        close_price=quotation_to_decimal(value.close_price),
+        limit_up=quotation_to_decimal(value.limit_up),
+        limit_down=quotation_to_decimal(value.limit_down),
+        last_price_timestamp=value.last_price_ts,
+        close_price_timestamp=value.close_price_ts,
+        timestamp=value.orderbook_ts,
+    )
+
+
+def map_trading_status(value) -> TradingStatus:
+    return TradingStatus(
+        instrument_uid=value.instrument_uid, figi=value.figi,
+        ticker=value.ticker, class_code=value.class_code,
+        trading_status=int(value.trading_status),
+        limit_order_available=value.limit_order_available_flag,
+        market_order_available=value.market_order_available_flag,
+        api_trade_available=value.api_trade_available_flag,
+        bestprice_order_available=value.bestprice_order_available_flag,
+        only_best_price=value.only_best_price,
     )
