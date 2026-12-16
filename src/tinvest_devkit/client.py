@@ -21,6 +21,10 @@ from t_tech.invest.exceptions import RequestError
 
 from tinvest_devkit._transport import DEFAULT_RPC_TIMEOUT_SECONDS, open_read_services, validate_rpc_timeout
 from tinvest_devkit.config import Settings
+from tinvest_devkit.corporate_actions import (
+    BondEvent, BondEventKind, CouponEvent, DividendEvent, EventCalendar,
+    event_window, map_bond_events, map_coupons, map_dividends,
+)
 from tinvest_devkit.instrument_cards import BondCard, CurrencyCard, map_bond, map_currency
 from tinvest_devkit.instrument_reference import (
     FuturesMargin, TradingSchedule, map_futures_margin, map_trading_schedule,
@@ -307,6 +311,40 @@ class TInvestReadClient:
             response = self._call_with_retry(
                 lambda: client.instruments.options_by(basic_asset_uid=basic_asset_uid))
         return map_option_chain(response, basic_asset_uid, expected_position_uid)
+
+    def get_bond_coupons(self, instrument_uid: str, *, from_: datetime, to: datetime,
+                         expected_figi: str | None = None) -> EventCalendar[CouponEvent]:
+        """Reference coupon calendar filtered by payment date, not account receipts."""
+        window = event_window(instrument_uid, from_, to)
+        if expected_figi is not None:
+            require_uid(expected_figi, "expected_figi")
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(lambda: client.instruments.get_bond_coupons(
+                instrument_id=instrument_uid, from_=window.from_, to=window.to))
+        return map_coupons(response, window, expected_figi)
+
+    def get_dividends(self, instrument_uid: str, *, from_: datetime,
+                      to: datetime) -> EventCalendar[DividendEvent]:
+        """Reference dividend calendar filtered by record date; identity is request context."""
+        window = event_window(instrument_uid, from_, to)
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(lambda: client.instruments.get_dividends(
+                instrument_id=instrument_uid, from_=window.from_, to=window.to))
+        return map_dividends(response, window)
+
+    def get_bond_events(self, instrument_uid: str, *, from_: datetime, to: datetime,
+                        kind: BondEventKind,
+                        expected_response_id: str | None = None) -> EventCalendar[BondEvent]:
+        """Read one event type; an alternate returned identity must be verified by caller."""
+        window = event_window(instrument_uid, from_, to)
+        if not isinstance(kind, BondEventKind):
+            raise ValueError("kind must be a BondEventKind")
+        if expected_response_id is not None:
+            require_uid(expected_response_id, "expected_response_id")
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(lambda: client.instruments.get_bond_events(
+                instrument_id=instrument_uid, from_=window.from_, to=window.to, kind=int(kind)))
+        return map_bond_events(response, window, kind, expected_response_id)
 
     def get_bond_card(self, instrument_uid: str) -> BondCard:
         """Read nominal, accrued coupon and other bond reference parameters."""

@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.48 — candidate
+
+- Added GetBondCoupons, GetDividends and GetBondEvents with explicit UTC window, separate event dates/currencies and validation of available identities and event type. Reference events are not account cash movements.
+
 ## 0.1.47 — candidate
 
 - Added offline quotation estimates for shares/ETFs, currencies, bonds and futures notional. Exact rational intermediates, explicit FX/accrual, deterministic Decimal estimate with Inexact flag; no broker or fees.

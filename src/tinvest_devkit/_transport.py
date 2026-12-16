@@ -87,6 +87,22 @@ class _InstrumentsRead:
             id_type=instruments.InstrumentIdType(3), id=instrument_id))
 
     @safe_sdk_call
+    def get_bond_coupons(self, *, instrument_id: str, from_: datetime, to: datetime):
+        return self._service.get_bond_coupons(instruments.GetBondCouponsRequest(
+            instrument_id=instrument_id, from_=from_, to=to))
+
+    @safe_sdk_call
+    def get_dividends(self, *, instrument_id: str, from_: datetime, to: datetime):
+        return self._service.get_dividends(instruments.GetDividendsRequest(
+            instrument_id=instrument_id, from_=from_, to=to))
+
+    @safe_sdk_call
+    def get_bond_events(self, *, instrument_id: str, from_: datetime, to: datetime, kind: int):
+        return self._service.get_bond_events(instruments.GetBondEventsRequest(
+            instrument_id=instrument_id, from_=from_, to=to,
+            type=instruments.GetBondEventsRequest.EventType(kind)))
+
+    @safe_sdk_call
     def get_assets(self, *, scope: int, kind: int | None):
         fields = {"instrument_status": instruments.InstrumentStatus(scope)}
         if kind is not None:
