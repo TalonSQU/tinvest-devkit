@@ -1366,3 +1366,46 @@ def test_specialized_derivatives_identity_and_duplicate_guard(local_broker):
     del dfas.instruments[:]
     del indices.instruments[:]
     assert client.list_dfa_cards() == client.list_indicatives() == ()
+
+
+def test_all_position_classes_and_identity_on_pinned_sdk(local_broker):
+    from decimal import Decimal
+
+    calls, channels, _, _, responses = local_broker
+    account_id = "synthetic-account"
+    accounts = users_pb2.GetAccountsResponse()
+    accounts.accounts.add(id=account_id, name="Synthetic", type=1, status=2)
+    positions = operations_pb2.PositionsResponse(account_id=account_id, limits_loading_in_progress=True)
+    positions.money.add(currency="rub", units=100)
+    positions.blocked.add(currency="rub", units=10)
+    positions.securities.add(instrument_uid="share", position_uid="sp", class_code="TEST",
+                             exchange_blocked=True, balance=7, blocked=2)
+    positions.futures.add(instrument_uid="future", position_uid="fp", figi="figi",
+                          class_code="FUT", balance=-5, blocked=3)
+    positions.options.add(instrument_uid="option", position_uid="op", class_code="OPT",
+                          balance=-4, blocked=1)
+    responses.update(GetAccounts=accounts, GetPositions=positions)
+    client = TInvestReadClient(Settings(token="synthetic", account_id=account_id))
+    with client.session() as child:
+        scope = child.for_account(account_id)
+        result = scope.get_positions()
+        assert result.limits_loading_in_progress
+        assert result.money[0].amount == Decimal(100) and result.blocked_money[0].amount == Decimal(10)
+        security, = result.securities
+        assert security.exchange_blocked and security.position_uid == "sp" and security.class_code == "TEST"
+        future, = result.futures
+        option, = result.options
+        assert (future.instrument_uid, future.position_uid, future.figi) == ("future", "fp", "figi")
+        assert future.balance == Decimal(-5) and future.blocked == Decimal(3)
+        assert option.balance == Decimal(-4) and option.blocked == Decimal(1)
+        assert option.position_uid == "op" and not hasattr(option, "figi")
+        assert child.get_security_positions() == [security]
+        assert scope.get_security_positions() == [security]
+        positions.account_id = "other"
+        from tinvest_devkit.client import AccountScopeError
+        with pytest.raises(AccountScopeError, match="response account_id"):
+            child.get_positions()
+        with pytest.raises(AccountScopeError, match="response account_id"):
+            child.get_security_positions()
+    assert len(channels) == 1
+    assert all(row[1].account_id == account_id for row in calls if row[0] == "GetPositions")

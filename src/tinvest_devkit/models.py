@@ -95,6 +95,31 @@ class SecurityPosition:
     balance: Decimal
     blocked: Decimal
     instrument_type: str
+    position_uid: str | None = None
+    class_code: str | None = None
+    exchange_blocked: bool | None = None
+
+
+@dataclass(frozen=True)
+class FuturesPosition:
+    instrument_uid: str
+    position_uid: str | None
+    figi: str | None
+    ticker: str
+    class_code: str
+    balance: Decimal
+    blocked: Decimal
+
+
+@dataclass(frozen=True)
+class OptionsPosition:
+    instrument_uid: str
+    position_uid: str | None
+    ticker: str
+    class_code: str
+    balance: Decimal
+    blocked: Decimal
+
 
 @dataclass(frozen=True)
 class MoneyPosition:
@@ -109,6 +134,8 @@ class PositionsSnapshot:
     blocked_money: tuple[MoneyPosition, ...]
     securities: tuple[SecurityPosition, ...]
     limits_loading_in_progress: bool
+    futures: tuple[FuturesPosition, ...] = ()
+    options: tuple[OptionsPosition, ...] = ()
 
 
 @dataclass(frozen=True)

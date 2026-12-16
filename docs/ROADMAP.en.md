@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-16. Product: trading platform foundation, existing client read-only. [Platform plan](TERMINAL_PLATFORM.en.md). Published release 0.1.1; 0.1.50 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-16. Product: trading platform foundation, existing client read-only. [Platform plan](TERMINAL_PLATFORM.en.md). Published release 0.1.1; 0.1.51 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -35,7 +35,7 @@ Snapshot on 2026-12-16. Product: trading platform foundation, existing client re
 | TDK-TERM-01 | P1 | DONE: order book and trading status | PR #60 merged, 548 tests per OS, 5/5 candidate workflows, Linux egress 48/48; live separate |
 | TDK-TERM-02 | P1 | PARTIAL: reference data | PR #61/#65 merged; main 87ba69a, 604 tests/OS candidate, 5/5 main workflows; TradingSchedules and GetFuturesMargin; BondBy/CurrencyBy and offline valuation of four groups (PR #67/#68, main bb528a8 5/5 PASS, 631 tests/OS); corporate actions; ShareBy/EtfBy/FutureBy; REVIEW: OptionBy/StructuredNoteBy/DfaBy/Dfas/Indicatives; remaining reference fields and clearing certificates to assess |
 | TDK-TERM-03 | P1 | PARTIAL: market history | PR #63, main b22b43c 5/5 PASS; PR #64 merged, 596 tests/OS, 5/5 candidate workflows; GetLastTrades, GetClosePrices, offline CSV; download and coverage separate |
-| TDK-TERM-04 | P1 | PARTIAL: order audit | PR #62, main 41df7bd 5/5 PASS, 561 tests/OS; reports and reconciliation separate |
+| TDK-TERM-04 | P1 | PARTIAL: order audit | PR #62, main 41df7bd 5/5 PASS, 561 tests/OS; REVIEW: separate futures and option balances; reports and reconciliation separate |
 
 Candidate static audit: `python -m tools.audit_sdk_wheel <wheel> --version 1.55.1 --sha256 <digest>` checks the external pin and RECORD without extraction/import; it is not provenance attestation or security approval. The real wheel and source were checked using the exact tools in owner local acceptance. Comparison: `python -m tools.compare_sdk_source` (see --help); not build attestation.
 

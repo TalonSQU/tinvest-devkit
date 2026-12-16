@@ -87,7 +87,8 @@ class FakeOperationsService:
             return self.positions_response
 
         return SimpleNamespace(
-            securities=[]
+            account_id=kwargs["account_id"], money=[], blocked=[], securities=[],
+            futures=[], options=[], limits_loading_in_progress=False,
         )
 
     def get_portfolio(self, **kwargs):
@@ -221,7 +222,7 @@ def test_account_scope_rejects_mismatched_positions_response() -> None:
     FakeSdkClient.operations_service = FakeOperationsService(
         positions_response=SimpleNamespace(
             account_id="account-1", money=[], blocked=[], securities=[],
-            limits_loading_in_progress=False,
+            futures=[], options=[], limits_loading_in_progress=False,
         )
     )
     client = TInvestReadClient(make_settings(None), client_factory=FakeSdkClient)
@@ -455,7 +456,7 @@ def test_get_positions_returns_snapshot() -> None:
             money=[],
             blocked=[],
             securities=[],
-            limits_loading_in_progress=False,
+            futures=[], options=[], limits_loading_in_progress=False,
         )
     )
 

@@ -14,6 +14,8 @@ from t_tech.invest import (
 
 from tinvest_devkit.models import (
     HistoricCandle,
+    FuturesPosition,
+    OptionsPosition,
     Instrument,
     InstrumentCandidate,
     LastPrice,
@@ -172,6 +174,9 @@ def map_security_position(
             security.blocked
         ),
         instrument_type=security.instrument_type,
+        position_uid=security.position_uid or None,
+        class_code=security.class_code or None,
+        exchange_blocked=security.exchange_blocked,
     )
 
 
@@ -206,6 +211,16 @@ def map_positions_response(
         limits_loading_in_progress=(
             response.limits_loading_in_progress
         ),
+        futures=tuple(FuturesPosition(
+            instrument_uid=value.instrument_uid, position_uid=value.position_uid or None,
+            figi=value.figi or None, ticker=value.ticker, class_code=value.class_code,
+            balance=Decimal(value.balance), blocked=Decimal(value.blocked),
+        ) for value in response.futures),
+        options=tuple(OptionsPosition(
+            instrument_uid=value.instrument_uid, position_uid=value.position_uid or None,
+            ticker=value.ticker, class_code=value.class_code,
+            balance=Decimal(value.balance), blocked=Decimal(value.blocked),
+        ) for value in response.options),
     )
 
 
