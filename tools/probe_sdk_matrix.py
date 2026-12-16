@@ -70,16 +70,25 @@ def sweep(fetch):
     try:
         page = fetch(INDEX, MAX_INDEX, "text/html")
         versions, discovered = discover(page)
-    except (ProbeBlocked, ProbeRejected, UnicodeError, ValueError) as exc:
-        return {"index_status": "BLOCKED_OR_REJECTED", "discovered": None,
+    except ProbeBlocked as exc:
+        return {"index_status": "BLOCKED", "discovered": None,
                 "rows": [{"version": v, "status": "INDEX_UNAVAILABLE"} for v in KNOWN],
+                "error_type": type(exc).__name__, "reason": str(exc)}
+    except (ProbeRejected, UnicodeError, ValueError) as exc:
+        return {"index_status": "REJECTED", "discovered": None,
+                "rows": [{"version": v, "status": "INDEX_REJECTED"} for v in KNOWN],
                 "error_type": type(exc).__name__,
-                "reason": str(exc) if isinstance(exc, (ProbeBlocked, ProbeRejected)) else "invalid index"}
+                "reason": str(exc) if isinstance(exc, ProbeRejected) else "invalid index"}
     rows = []
     for version in versions:
         row = {"version": version, "installed": False}
         try:
-            url, digest, _ = select_wheel(page, version)
+            try:
+                url, digest, _ = select_wheel(page, version)
+            except ProbeBlocked as exc:
+                row.update(status="NOT_LISTED", reason=str(exc))
+                rows.append(row)
+                continue
             raw = fetch(url, MAX_WHEEL, "application/octet-stream")
             row.update(metadata=inspect_wheel(raw, digest, version),
                        record=audit(raw, version, digest))
@@ -109,7 +118,9 @@ def main():
                   security_approval="NOT_VERIFIED", runtime_compatibility="NOT_RUN",
                   installed=False)
     print("SDK_MATRIX " + json.dumps(report, sort_keys=True), flush=True)
-    return 0
+    # A transport block is diagnostic; rejected evidence is an integrity failure.
+    return int(report["index_status"] == "REJECTED"
+               or any(row["status"] == "REJECTED" for row in report["rows"]))
 
 
 if __name__ == "__main__":

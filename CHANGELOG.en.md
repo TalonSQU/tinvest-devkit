@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file.
 
 ## 0.1.55 — candidate
 
-- Bounded public SDK registry sweep: baseline 1.49.3, all four known newer releases and additional discovered stable universal wheels. RECORD and DER fingerprints without installation, separate unavailable and rejected statuses.
+- Bounded public SDK registry sweep: baseline 1.49.3, all four known newer releases and additional discovered stable universal wheels. RECORD and DER fingerprints without installation, separate unavailable index, version not listed in the observed index, and rejected evidence statuses. Integrity rejection exits 1; transport blocks remain diagnostic.
 
 ## 0.1.54 — candidate
 

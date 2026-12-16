@@ -1,7 +1,10 @@
 import hashlib
+import json
+import sys
 import pytest
 
 from tools.probe_sdk import INDEX, PREFIX, ORIGIN, ProbeBlocked, ProbeRejected
+from tools import probe_sdk_matrix
 from tools.probe_sdk_matrix import KNOWN, discover, pem_fingerprints, sweep
 
 
@@ -25,6 +28,7 @@ def test_unavailable_index_attempted_only_once():
         raise ProbeBlocked("synthetic TLS")
     report = sweep(fetch)
     assert calls == [INDEX]
+    assert report["index_status"] == "BLOCKED"
     assert report["discovered"] is None
     assert [r["version"] for r in report["rows"]] == list(KNOWN)
     assert all(r["status"] == "INDEX_UNAVAILABLE" for r in report["rows"])
@@ -41,7 +45,10 @@ def test_one_missing_artifact_does_not_hide_other_candidates():
     assert report["index_status"] == "OBSERVED"
     assert len(calls) == 3
     assert len(report["rows"]) == len(KNOWN)
-    assert all(r["status"] == "BLOCKED" for r in report["rows"])
+    assert {r["version"]: r["status"] for r in report["rows"]} == {
+        v: "BLOCKED" if v in ("1.51.0", "1.55.0") else "NOT_LISTED"
+        for v in KNOWN
+    }
 
 
 def test_discovery_budget():
@@ -60,3 +67,51 @@ def test_pem_fingerprints_do_not_normalize_away_added_block():
 def test_bad_pem(data):
     with pytest.raises(ProbeRejected):
         pem_fingerprints(data)
+
+
+@pytest.mark.parametrize("mode,expected,expected_status", [
+    ("unavailable", 0, "BLOCKED"),
+    ("invalid_index", 1, "REJECTED"),
+    ("not_listed", 0, "OBSERVED"),
+    ("invalid_wheel", 1, "OBSERVED"),
+])
+def test_cli_separates_diagnostic_block_and_rejection(monkeypatch, capsys, mode,
+                                                     expected, expected_status):
+    calls = []
+
+    def fetch(url, *_):
+        calls.append(url)
+        if url == INDEX:
+            if mode == "unavailable":
+                raise ProbeBlocked("synthetic TLS")
+            if mode == "invalid_index":
+                return b"\xff"
+            if mode == "not_listed":
+                return b"<html></html>"
+            return link("1.51.0") + link("1.55.0")
+        if "1.51.0" in url:
+            return b"wrong bytes"
+        raise ProbeBlocked("synthetic download failure")
+
+    monkeypatch.setattr(sys, "argv", ["probe_sdk_matrix"])
+    monkeypatch.setattr(probe_sdk_matrix, "get_bytes", fetch)
+    assert probe_sdk_matrix.main() == expected
+    output = capsys.readouterr().out
+    assert output.startswith("SDK_MATRIX ")
+    report = json.loads(output.removeprefix("SDK_MATRIX "))
+    assert report["index_status"] == expected_status
+    assert report["security_approval"] == "NOT_VERIFIED"
+    assert report["runtime_compatibility"] == "NOT_RUN"
+    assert not report["installed"]
+    statuses = {row["version"]: row["status"] for row in report["rows"]}
+    assert set(statuses) == set(KNOWN)
+    if mode == "invalid_index":
+        assert set(statuses.values()) == {"INDEX_REJECTED"}
+    elif mode == "unavailable":
+        assert set(statuses.values()) == {"INDEX_UNAVAILABLE"}
+    elif mode == "not_listed":
+        assert set(statuses.values()) == {"NOT_LISTED"}
+    else:
+        assert statuses["1.51.0"] == "REJECTED"
+        assert statuses["1.55.0"] == "BLOCKED"
+        assert len(calls) == 3

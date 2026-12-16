@@ -29,10 +29,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        id: python
         with:
           python-version: '3.11'
       - name: Discover and audit registry wheels via Python TLS
         run: python -B -m tools.probe_sdk_matrix
       - name: Independently use native Windows TLS
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.python.outcome == 'success' }}
         run: python -B -m tools.probe_sdk_matrix --windows-native
