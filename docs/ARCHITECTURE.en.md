@@ -19,7 +19,7 @@ T-Invest API → SDK response → mapper.py → models.py → Application
 | models.py | Frozen application-owned dataclasses: Account, Trade, Operation, LastPrice, Instrument, SecurityPosition, MoneyPosition, PositionsSnapshot, PortfolioPosition, PortfolioSnapshot, HistoricCandle. |
 | mapper.py | Map SDK responses to models: Quotation, MoneyValue, operations, prices, instruments, positions, portfolio and candles; no accounting policy. |
 | client.py | Read accounts, operations, market data, positions and portfolio; ID resolution, pagination and bounded retry. |
-| _transport.py | SDK TLS channel and four generated unary-service adapters; per-RPC deadline, no SDK error-hub initialization. |
+| _transport.py | SDK TLS channel and read-only generated unary-service adapters; per-RPC deadline, no SDK error-hub initialization. |
 | doctor.py | Environment and broker API readiness checks. |
 | scaffold.py | Deterministic file generation without network or installation. |
 | bootstrap.py | Plan and execute project setup commands sequentially. |
@@ -35,7 +35,7 @@ Never use float as an intermediate monetary type. Models belong to the devkit, n
 
 ## Read-only client and accounts
 
-The facade intentionally excludes order placement, cancellation, stop orders and account modification. This is a persistent architectural boundary. Any future execution layer must be separate, with its own safety model.
+The facade intentionally excludes placement or cancellation of regular and stop orders, and account modification. This is a persistent architectural boundary. Any future execution layer must be separate, with its own safety model.
 
 TInvestReadClient.for_account reads GetAccounts, requires exactly one ID match and returns AccountReadScope without an override ID argument. Position and portfolio snapshots must echo the chosen ID. The account is not cached or persisted. The scope aids routing, not token authorization.
 
@@ -45,7 +45,7 @@ GetInstrumentBy uses UID and checks the response identity. Ticker discovery filt
 
 ## Retries and operations
 
-Only UNAVAILABLE is retried automatically: three attempts by default with 0.5/1.0-second delays. UNAUTHENTICATED, rate limits and other failures are not retried without a separate policy. Default transport sets rpc_timeout_seconds=10.0 per unary RPC (not per whole method or pagination), disables internal gRPC retries, and does not retry DEADLINE_EXCEEDED. Custom client_factory callers own deadline policy. TLS and metadata are reused from the pinned SDK. Adapters construct request objects, retain the previous custom client_factory call contract and do not instantiate stream/order services.
+Only UNAVAILABLE is retried automatically: three attempts by default with 0.5/1.0-second delays. UNAUTHENTICATED, rate limits and other failures are not retried without a separate policy. Default transport sets rpc_timeout_seconds=10.0 per unary RPC (not per whole method or pagination), disables internal gRPC retries, and does not retry DEADLINE_EXCEEDED. Custom client_factory callers own deadline policy. TLS and metadata are reused from the pinned SDK. Adapters construct request objects, retain the previous custom client_factory call contract and do not instantiate stream services. Order/stop-order SDK services are instantiated on demand for reads only; mutations are not exposed.
 
 GetOperationsByCursor reads executed operations until has_next=false. Default max_pages=100, limit=1000. A repeated or missing next cursor while has_next, or exceeding the bound, raises OperationPaginationError. Partial lists must not masquerade as complete history.
 
