@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-16. Product: trading platform foundation, existing client read-only. [Platform plan](TERMINAL_PLATFORM.en.md). Published release 0.1.1; 0.1.39 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-16. Product: trading platform foundation, existing client read-only. [Platform plan](TERMINAL_PLATFORM.en.md). Published release 0.1.1; 0.1.40 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -32,7 +32,8 @@ Snapshot on 2026-12-16. Product: trading platform foundation, existing client re
 | TDK-CLOSE-01 | P2 | DONE: local Git/worktree cleanup | 2026-12-15: owner log confirms clean main 0.1.31, 0/0, both bundles verified, all three audit worktrees backed up and 3/3 removed without force; only primary worktree remains; disk savings not measured |
 | TDK-ROOT-01 | P2 | DONE: root hygiene | PR #58 merged: 525 tests per OS, 8/8 phases PASS, 5/5 candidate workflows; local inventory separate |
 | TDK-ROOT-02 | P2 | DONE: producer isolation | PR #59 merged, main 59f914e 5/5 workflow PASS; 534 tests per OS and 8/8 candidate phases |
-| TDK-TERM-01 | P1 | REVIEW: order book and trading status | Two new read-only RPCs, synthetic SDK integration and egress, UID/Decimal/lots |
+| TDK-TERM-01 | P1 | DONE: order book and trading status | PR #60 merged, 548 tests per OS, 5/5 candidate workflows, Linux egress 48/48; live separate |
+| TDK-TERM-02 | P1 | REVIEW: catalog and options | GetAssets, 11 kind filters, OptionsBy, identity validation; specialized cards and reference data separate |
 
 Candidate static audit: `python -m tools.audit_sdk_wheel <wheel> --version 1.55.1 --sha256 <digest>` checks the external pin and RECORD without extraction/import; it is not provenance attestation or security approval. The real wheel and source were checked using the exact tools in owner local acceptance. Comparison: `python -m tools.compare_sdk_source` (see --help); not build attestation.
 

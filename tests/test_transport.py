@@ -50,7 +50,7 @@ def local_broker(monkeypatch, request):
 
     services = (
         (users_pb2, "UsersService", ("GetAccounts",)),
-        (instruments_pb2, "InstrumentsService", ("GetInstrumentBy", "FindInstrument")),
+        (instruments_pb2, "InstrumentsService", ("GetInstrumentBy", "FindInstrument", "GetAssets", "OptionsBy")),
         (marketdata_pb2, "MarketDataService", ("GetLastPrices", "GetCandles", "GetOrderBook", "GetTradingStatus")),
         (operations_pb2, "OperationsService", ("GetOperationsByCursor",
                                                "GetPositions", "GetPortfolio")),
@@ -563,3 +563,111 @@ def test_market_read_retry_policy(local_broker):
         client.get_order_book("uid")
     assert error.value.code == grpc.StatusCode.PERMISSION_DENIED
     assert [row[0] for row in calls] == ["GetTradingStatus", "GetTradingStatus", "GetOrderBook"]
+
+
+def test_asset_catalog_pinned_contract(local_broker):
+    from tinvest_devkit.catalog import CatalogKind, CatalogScope, InstrumentLink
+
+    calls, channels, _, _, responses = local_broker
+    catalog = instruments_pb2.AssetsResponse()
+    asset = catalog.assets.add(uid="asset", name="Synthetic", type=4)
+    item = asset.instruments.add(uid="uid", position_uid="position", ticker="SYN",
+                                 class_code="TEST", instrument_type="share", instrument_kind=2)
+    item.links.add(type="underlying", instrument_uid="external")
+    asset.instruments.add(uid="other", ticker="OTHER", instrument_kind=11)
+    catalog.assets.add(uid="second", name="Second", type=3).instruments.add(uid="uid")
+    responses["GetAssets"] = catalog
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    with client.session() as child:
+        result = child.get_asset_catalog(scope=CatalogScope.ALL)
+        assert result.scope is CatalogScope.ALL and result.kind is None
+        assert [x.uid for x in result.assets] == ["asset", "second"]
+        assert result.assets[0].asset_type == 4
+        assert result.assets[0].instruments[0].position_uid == "position"
+        assert result.assets[0].instruments[0].links == (InstrumentLink("underlying", "external"),)
+        assert result.assets[0].instruments[1].instrument_kind == 11
+        assert result.assets[0].instruments[1].figi is None
+        for kind in CatalogKind:
+            assert child.get_asset_catalog(kind=kind).kind is kind
+    assert len(channels) == 1
+    assert all(row[0] == "GetAssets" for row in calls)
+    assert calls[0][1].instrument_status == 2
+    assert not calls[0][1].HasField("instrument_type")
+    assert [row[1].instrument_type for row in calls[1:]] == list(range(1, 12))
+    assert all(row[1].instrument_status == 1 for row in calls[1:])
+
+
+def test_asset_catalog_rejects_malformed_identity(local_broker):
+    calls, _, _, _, responses = local_broker
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    response = instruments_pb2.AssetsResponse()
+    asset = response.assets.add(uid="asset")
+    asset.instruments.add(uid="uid")
+    asset.instruments.add(uid="uid")
+    responses["GetAssets"] = response
+    with pytest.raises(ValueError, match="duplicate instrument"):
+        client.get_asset_catalog()
+    del asset.instruments[:]
+    response.assets.add(uid="asset")
+    with pytest.raises(ValueError, match="duplicate asset"):
+        client.get_asset_catalog()
+    del response.assets[:]
+    response.assets.add(uid="")
+    with pytest.raises(ValueError, match="asset_uid"):
+        client.get_asset_catalog()
+    del response.assets[:]
+    assert client.get_asset_catalog().assets == ()
+
+
+def test_option_chain_pinned_contract(local_broker):
+    from decimal import Decimal
+
+    calls, _, _, _, responses = local_broker
+    response = instruments_pb2.OptionsResponse()
+    option = response.instruments.add(uid="option", ticker="SYN-C", class_code="OPT",
+        position_uid="option-position", basic_asset_position_uid="underlying-position",
+        basic_asset="SYN", lot=10, currency="rub", settlement_currency="rub",
+        direction=2, payment_type=1, style=2, settlement_type=1,
+        trading_status=5, api_trade_available_flag=True, buy_available_flag=True,
+        for_qual_investor_flag=True)
+    option.strike_price.currency = "rub"
+    option.strike_price.units, option.strike_price.nano = 100, 123456789
+    option.basic_asset_size.units = 10
+    option.min_price_increment.nano = 10_000_000
+    now = datetime(2026, 12, 31, tzinfo=timezone.utc)
+    option.expiration_date.FromDatetime(now)
+    responses["OptionsBy"] = response
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    result = client.get_option_chain("asset", expected_position_uid="underlying-position")
+    assert result.requested_asset_uid == "asset"
+    row = result.options[0]
+    assert row.strike_price == Decimal("100.123456789") and row.strike_currency == "rub"
+    assert row.min_price_increment == Decimal("0.01") and row.basic_asset_size == Decimal(10)
+    assert row.direction == 2 and row.expiration == now
+    assert row.api_trade_available and row.buy_available and not row.sell_available
+    assert row.for_qual_investor and row.lot == 10
+    assert calls[0][0] == "OptionsBy" and calls[0][1].basic_asset_uid == "asset"
+    assert not calls[0][1].HasField("basic_asset_position_uid")
+    with pytest.raises(ValueError, match="underlying position"):
+        client.get_option_chain("asset", expected_position_uid="wrong")
+    response.instruments.add().CopyFrom(option)
+    with pytest.raises(ValueError, match="duplicate option"):
+        client.get_option_chain("asset")
+
+
+@pytest.mark.parametrize("kwargs", [{"scope": 1}, {"scope": True}, {"kind": 2}, {"kind": "share"}])
+def test_catalog_bad_filters_do_not_open_transport(kwargs):
+    def forbidden(*args):
+        pytest.fail("invalid filters reached transport")
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None), client_factory=forbidden)
+    with pytest.raises(ValueError):
+        client.get_asset_catalog(**kwargs)
+
+
+@pytest.mark.parametrize("asset,position", [("", None), (" ", None), (None, None), ("asset", "")])
+def test_option_bad_identity_does_not_open_transport(asset, position):
+    def forbidden(*args):
+        pytest.fail("invalid identity reached transport")
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None), client_factory=forbidden)
+    with pytest.raises(ValueError):
+        client.get_option_chain(asset, expected_position_uid=position)
