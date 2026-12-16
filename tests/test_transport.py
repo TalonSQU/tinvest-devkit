@@ -54,7 +54,8 @@ def local_broker(monkeypatch, request):
         (users_pb2, "UsersService", ("GetAccounts",)),
         (instruments_pb2, "InstrumentsService", ("GetInstrumentBy", "FindInstrument", "GetAssets", "OptionsBy",
                                                    "TradingSchedules", "GetFuturesMargin", "BondBy", "CurrencyBy",
-                                                   "GetBondCoupons", "GetDividends", "GetBondEvents")),
+                                                   "GetBondCoupons", "GetDividends", "GetBondEvents",
+                                                   "ShareBy", "EtfBy", "FutureBy")),
         (marketdata_pb2, "MarketDataService", ("GetLastPrices", "GetCandles", "GetOrderBook", "GetTradingStatus",
                                                "GetLastTrades", "GetClosePrices")),
         (operations_pb2, "OperationsService", ("GetOperationsByCursor",
@@ -1211,3 +1212,71 @@ def test_corporate_action_invalid_inputs_before_rpc(case):
     client = TInvestReadClient(Settings(token="synthetic", account_id=None), client_factory=forbidden)
     with pytest.raises(ValueError):
         client.get_bond_events(uid, from_=start, to=end, kind=kind, expected_response_id=alias)
+
+
+def test_share_etf_future_cards_on_pinned_sdk(local_broker):
+    from decimal import Decimal
+
+    calls, channels, _, _, responses = local_broker
+    share = instruments_pb2.ShareResponse()
+    item = share.instrument
+    item.uid, item.currency, item.asset_uid, item.lot = "share", "rub", "asset", 10
+    item.share_type, item.issue_size, item.issue_size_plan = 2, 123, 456
+    item.nominal.currency, item.nominal.nano = "rub", 125000001
+    item.div_yield_flag = item.short_enabled_flag = item.for_iis_flag = True
+    item.required_tests.extend(["synthetic-test"])
+    item.first_1min_candle_date.FromDatetime(datetime(2020, 1, 1, tzinfo=timezone.utc))
+    etf = instruments_pb2.EtfResponse()
+    item = etf.instrument
+    item.uid, item.focus_type, item.rebalancing_freq = "etf", "equity", "Quarterly"
+    item.fixed_commission.nano = 125000000
+    item.num_shares.units = 123456
+    future = instruments_pb2.FutureResponse()
+    item = future.instrument
+    item.uid, item.position_uid, item.basic_asset_position_uid = "future", "position", "underlying-position"
+    item.basic_asset, item.futures_type, item.asset_type = "SYN", "cash_settlement", "index"
+    item.basic_asset_size.units = 100
+    item.initial_margin_on_buy.currency, item.initial_margin_on_buy.units = "rub", 1000
+    item.initial_margin_on_sell.currency, item.initial_margin_on_sell.units = "usd", 200
+    item.min_price_increment.nano = 100000000
+    item.min_price_increment_amount.nano = 500000000
+    item.expiration_date.FromDatetime(datetime(2027, 1, 1, tzinfo=timezone.utc))
+    responses.update(ShareBy=share, EtfBy=etf, FutureBy=future)
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    with client.session() as child:
+        a = child.get_share_card("share")
+        e = child.get_etf_card("etf")
+        f = child.get_future_card("future")
+        assert a.share_type == 2 and a.issue_size_plan == 456
+        assert a.nominal.value == Decimal("0.125000001") and a.div_yield_flag
+        assert a.reference.required_tests == ("synthetic-test",)
+        assert a.reference.short_enabled and a.reference.for_iis
+        assert a.reference.asset_uid == "asset"
+        assert a.reference.first_minute_candle_date == datetime(2020, 1, 1, tzinfo=timezone.utc)
+        assert a.reference.first_daily_candle_date is None
+        assert e.fixed_commission == Decimal("0.125") and e.num_shares == Decimal(123456)
+        assert e.rebalancing_freq == "Quarterly" and e.focus_type == "equity"
+        assert f.reference.asset_uid is None and f.reference.position_uid == "position"
+        assert f.basic_asset_position_uid == "underlying-position"
+        assert f.basic_asset_size == Decimal(100) and f.futures_type == "cash_settlement"
+        assert f.initial_margin_on_buy.currency == "rub" and f.initial_margin_on_sell.currency == "usd"
+        assert f.min_price_increment_amount == Decimal("0.5")
+        assert f.expiration_date == datetime(2027, 1, 1, tzinfo=timezone.utc)
+        assert f.last_trade_date is None
+    assert len(channels) == 1
+    assert [(row[0], row[1].id_type, row[1].id) for row in calls] == [
+        ("ShareBy", 3, "share"), ("EtfBy", 3, "etf"), ("FutureBy", 3, "future")]
+
+
+def test_share_etf_future_card_identity_and_input_guard(local_broker):
+    calls, _, _, _, _ = local_broker
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    methods = (client.get_share_card, client.get_etf_card, client.get_future_card)
+    for method in methods:
+        with pytest.raises(ValueError, match="instrument_uid"):
+            method(" ")
+    assert calls == []
+    for method in methods:
+        with pytest.raises(ValueError, match="different instrument"):
+            method("uid")
+    assert len(calls) == 3

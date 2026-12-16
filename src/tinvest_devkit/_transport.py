@@ -77,6 +77,21 @@ class _InstrumentsRead:
         ))
 
     @safe_sdk_call
+    def share_by(self, *, instrument_id: str):
+        return self._service.share_by(instruments.InstrumentRequest(
+            id_type=instruments.InstrumentIdType(3), id=instrument_id))
+
+    @safe_sdk_call
+    def etf_by(self, *, instrument_id: str):
+        return self._service.etf_by(instruments.InstrumentRequest(
+            id_type=instruments.InstrumentIdType(3), id=instrument_id))
+
+    @safe_sdk_call
+    def future_by(self, *, instrument_id: str):
+        return self._service.future_by(instruments.InstrumentRequest(
+            id_type=instruments.InstrumentIdType(3), id=instrument_id))
+
+    @safe_sdk_call
     def bond_by(self, *, instrument_id: str):
         return self._service.bond_by(instruments.InstrumentRequest(
             id_type=instruments.InstrumentIdType(3), id=instrument_id))

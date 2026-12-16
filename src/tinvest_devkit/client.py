@@ -25,7 +25,10 @@ from tinvest_devkit.corporate_actions import (
     BondEvent, BondEventKind, CouponEvent, DividendEvent, EventCalendar,
     event_window, map_bond_events, map_coupons, map_dividends,
 )
-from tinvest_devkit.instrument_cards import BondCard, CurrencyCard, map_bond, map_currency
+from tinvest_devkit.instrument_cards import (
+    BondCard, CurrencyCard, EtfCard, FutureCard, ShareCard,
+    map_bond, map_currency, map_etf, map_future, map_share,
+)
 from tinvest_devkit.instrument_reference import (
     FuturesMargin, TradingSchedule, map_futures_margin, map_trading_schedule,
     schedule_window,
@@ -345,6 +348,30 @@ class TInvestReadClient:
             response = self._call_with_retry(lambda: client.instruments.get_bond_events(
                 instrument_id=instrument_uid, from_=window.from_, to=window.to, kind=int(kind)))
         return map_bond_events(response, window, kind, expected_response_id)
+
+    def get_share_card(self, instrument_uid: str) -> ShareCard:
+        """Read a share's reference metadata by canonical UID."""
+        require_uid(instrument_uid, "instrument_uid")
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.instruments.share_by(instrument_id=instrument_uid))
+        return map_share(response.instrument, instrument_uid)
+
+    def get_etf_card(self, instrument_uid: str) -> EtfCard:
+        """Read fund metadata; fixed commission is not total expense or a trade fee."""
+        require_uid(instrument_uid, "instrument_uid")
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.instruments.etf_by(instrument_id=instrument_uid))
+        return map_etf(response.instrument, instrument_uid)
+
+    def get_future_card(self, instrument_uid: str) -> FutureCard:
+        """Read contract specification, not account collateral or trade permission."""
+        require_uid(instrument_uid, "instrument_uid")
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.instruments.future_by(instrument_id=instrument_uid))
+        return map_future(response.instrument, instrument_uid)
 
     def get_bond_card(self, instrument_uid: str) -> BondCard:
         """Read nominal, accrued coupon and other bond reference parameters."""

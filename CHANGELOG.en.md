@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.49 — candidate
+
+- Added ShareBy, EtfBy and FutureBy, extended shared reference flags across five classes. Futures underlying position UID does not substitute for asset UID; commissions and collateral are reference parameters.
+
 ## 0.1.48 — candidate
 
 - Added GetBondCoupons, GetDividends and GetBondEvents with explicit UTC window, separate event dates/currencies and validation of available identities and event type. Reference events are not account cash movements.
