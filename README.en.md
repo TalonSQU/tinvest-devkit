@@ -2,7 +2,7 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.1.49 — development candidate** (published release: 0.1.1)
+**Version 0.1.50 — development candidate** (published release: 0.1.1)
 
 Reusable tools for Python projects using the T-Invest API. The existing client is strictly read-only. The target is a foundation for custom trading terminals with a separate, not yet implemented execution layer. See the [platform plan](docs/TERMINAL_PLATFORM.en.md).
 
@@ -19,6 +19,7 @@ The package isolates application code from official SDK structures, providing ap
 - Trading venue schedules and futures margin/tick parameters; venue and asset UID in instrument cards. Schedules do not prove current trading access.
 - Offline quotation estimates for shares/ETFs, currencies, bonds and futures notional; explicit lots, currency, accrual and FX; inexact flag, no fee or collateral estimate.
 - Corporate event calendars: coupons, dividends, calls, maturities and conversions; issuer reference data, not account cash flows.
+- Option, structured-note and DFA cards; indicative directory and index constituents. Distinct schemas without fabricated fields.
 - Specialized share, ETF and future cards: type, issuance, fund parameters, expiry and underlying position; reference trading flags.
 - Specialized bond and currency cards by UID: nominal, accrued coupon, settlement currency, maturity and coupon flags; no implicit conversion.
 - GetAssets catalog with 11 instrument-kind filters and BASE/ALL, instrument links; OptionsBy chains by underlying asset UID. Not a completeness or trade-access guarantee.

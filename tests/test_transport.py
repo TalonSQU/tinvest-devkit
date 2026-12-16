@@ -55,7 +55,8 @@ def local_broker(monkeypatch, request):
         (instruments_pb2, "InstrumentsService", ("GetInstrumentBy", "FindInstrument", "GetAssets", "OptionsBy",
                                                    "TradingSchedules", "GetFuturesMargin", "BondBy", "CurrencyBy",
                                                    "GetBondCoupons", "GetDividends", "GetBondEvents",
-                                                   "ShareBy", "EtfBy", "FutureBy")),
+                                                   "ShareBy", "EtfBy", "FutureBy", "OptionBy", "StructuredNoteBy",
+                                                   "DfaBy", "Dfas", "Indicatives")),
         (marketdata_pb2, "MarketDataService", ("GetLastPrices", "GetCandles", "GetOrderBook", "GetTradingStatus",
                                                "GetLastTrades", "GetClosePrices")),
         (operations_pb2, "OperationsService", ("GetOperationsByCursor",
@@ -1280,3 +1281,88 @@ def test_share_etf_future_card_identity_and_input_guard(local_broker):
         with pytest.raises(ValueError, match="different instrument"):
             method("uid")
     assert len(calls) == 3
+
+
+def test_specialized_derivatives_and_indicatives_on_pinned_sdk(local_broker):
+    from decimal import Decimal
+
+    calls, channels, _, _, responses = local_broker
+    option = instruments_pb2.OptionResponse()
+    item = option.instrument
+    item.uid, item.basic_asset_position_uid = "option", "underlying-position"
+    item.strike_price.currency, item.strike_price.units = "rub", 100
+    item.expiration_date.FromDatetime(datetime(2027, 1, 1, tzinfo=timezone.utc))
+    chain = instruments_pb2.OptionsResponse()
+    chain.instruments.add().CopyFrom(item)
+    note = instruments_pb2.StructuredNoteResponse()
+    item = note.instrument
+    item.uid, item.asset_uid, item.type = "note", "note-asset", "synthetic"
+    item.safety_barrier.units = 80
+    item.observation_principle = 1
+    item.basic_assets.add(uid="asset", type=4).initial_price.units = 101
+    getattr(item, "yield").add(type=2).value.nano = 125000001
+    item.limit_order_available_flag = True
+    dfa = instruments_pb2.DfaResponse(uid="dfa", type="debt_dfa", lot=1)
+    dfa.nominal.currency, dfa.nominal.units = "rub", 1000
+    dfa.basic_assets.add(uid="asset")
+    dfa.forecast_yield.min_value.units, dfa.forecast_yield.max_value.units = 10, 12
+    dfa.aci_value.nano = 125000000
+    dfa.market_order_available_flag = True
+    dfas = instruments_pb2.DfasResponse()
+    dfas.instruments.add().CopyFrom(dfa)
+    indices = instruments_pb2.IndicativesResponse()
+    index = indices.instruments.add(uid="index", instrument_kind=9)
+    index.index_composition.add(uid="share").weight.nano = 125000001
+    responses.update(OptionBy=option, OptionsBy=chain, StructuredNoteBy=note,
+                     DfaBy=dfa, Dfas=dfas, Indicatives=indices)
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    with client.session() as child:
+        o = child.get_option_card("option")
+        assert child.get_option_chain("asset").options == (o,)
+        assert o.strike_price == Decimal(100) and o.basic_asset_position_uid == "underlying-position"
+        n = child.get_structured_note_card("note")
+        assert n.reference.asset_uid == "note-asset" and n.reference.blocked_tca is None
+        assert n.safety_barrier == Decimal(80) and n.observation_principle == 1
+        assert n.basic_assets[0].asset_uid == "asset"
+        assert n.yields[0].value == Decimal("0.125000001")
+        assert n.order_types.limit and not n.order_types.market
+        d = child.get_dfa_card("dfa")
+        assert child.list_dfa_cards() == (d,)
+        assert d.nominal.value == Decimal(1000) and d.basic_asset_uids == ("asset",)
+        assert (d.forecast_yield_min, d.forecast_yield_max) == (Decimal(10), Decimal(12))
+        assert d.aci_value == Decimal("0.125") and d.order_types.market
+        assert not hasattr(d, "figi") and not hasattr(d, "trading_status")
+        i, = child.list_indicatives()
+        assert i.instrument_kind == 9 and not hasattr(i, "lot")
+        assert i.index_composition[0].weight_percent == Decimal("0.125000001")
+    assert len(channels) == 1
+    assert [row[0] for row in calls] == [
+        "OptionBy", "OptionsBy", "StructuredNoteBy", "DfaBy", "Dfas", "Indicatives"]
+    assert [(calls[i][1].id_type, calls[i][1].id) for i in (0, 2, 3)] == [
+        (3, "option"), (3, "note"), (3, "dfa")]
+
+
+def test_specialized_derivatives_identity_and_duplicate_guard(local_broker):
+    calls, _, _, _, responses = local_broker
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    for method in (client.get_option_card, client.get_structured_note_card, client.get_dfa_card):
+        with pytest.raises(ValueError, match="instrument_uid"):
+            method("")
+    assert calls == []
+    for method in (client.get_option_card, client.get_structured_note_card, client.get_dfa_card):
+        with pytest.raises(ValueError, match="different instrument"):
+            method("uid")
+    dfas = instruments_pb2.DfasResponse()
+    dfas.instruments.add(uid="duplicate")
+    dfas.instruments.add(uid="duplicate")
+    indices = instruments_pb2.IndicativesResponse()
+    indices.instruments.add(uid="duplicate")
+    indices.instruments.add(uid="duplicate")
+    responses.update(Dfas=dfas, Indicatives=indices)
+    with pytest.raises(ValueError, match="duplicate digital asset"):
+        client.list_dfa_cards()
+    with pytest.raises(ValueError, match="duplicate indicative"):
+        client.list_indicatives()
+    del dfas.instruments[:]
+    del indices.instruments[:]
+    assert client.list_dfa_cards() == client.list_indicatives() == ()
