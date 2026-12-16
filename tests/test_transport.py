@@ -53,7 +53,8 @@ def local_broker(monkeypatch, request):
     services = (
         (users_pb2, "UsersService", ("GetAccounts",)),
         (instruments_pb2, "InstrumentsService", ("GetInstrumentBy", "FindInstrument", "GetAssets", "OptionsBy",
-                                                   "TradingSchedules", "GetFuturesMargin", "BondBy", "CurrencyBy")),
+                                                   "TradingSchedules", "GetFuturesMargin", "BondBy", "CurrencyBy",
+                                                   "GetBondCoupons", "GetDividends", "GetBondEvents")),
         (marketdata_pb2, "MarketDataService", ("GetLastPrices", "GetCandles", "GetOrderBook", "GetTradingStatus",
                                                "GetLastTrades", "GetClosePrices")),
         (operations_pb2, "OperationsService", ("GetOperationsByCursor",
@@ -1102,3 +1103,111 @@ def test_specialized_cards_invalid_uid_before_rpc():
         for uid in ("", " ", None, 123):
             with pytest.raises(ValueError):
                 method(uid)
+
+
+def test_corporate_action_calendars_on_pinned_sdk(local_broker):
+    from datetime import timedelta
+    from decimal import Decimal
+    from tinvest_devkit.corporate_actions import BondEventKind
+
+    calls, channels, _, _, responses = local_broker
+    start = datetime(2026, 12, 16, tzinfo=timezone.utc)
+    end = start + timedelta(days=30)
+    zone = timezone(timedelta(hours=3))
+    coupons = instruments_pb2.GetBondCouponsResponse()
+    coupon = coupons.events.add(figi="figi", coupon_number=3, coupon_type=2)
+    coupon.coupon_date.FromDatetime(start)
+    coupon.pay_one_bond.currency, coupon.pay_one_bond.nano = "rub", 125000001
+    dividends = instruments_pb2.GetDividendsResponse()
+    dividend = dividends.dividends.add(dividend_type="Cancelled")
+    dividend.record_date.FromDatetime(start)
+    dividend.payment_date.FromDatetime(end + timedelta(days=10))
+    dividend.dividend_net.currency, dividend.dividend_net.units = "usd", 2
+    dividends.dividends.add().CopyFrom(dividend)
+    bond = instruments_pb2.GetBondEventsResponse()
+    item = bond.events.add(instrument_id="figi", event_type=3, event_number=4,
+                           execution="unknown", operation_type="raw-operation")
+    item.event_date.FromDatetime(end)
+    item.pay_one_bond.currency, item.pay_one_bond.units = "rub", 500
+    item.money_flow_val.currency, item.money_flow_val.units = "rub", 100000
+    item.value.units = 50
+    responses.update(GetBondCoupons=coupons, GetDividends=dividends, GetBondEvents=bond)
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    with client.session() as child:
+        c = child.get_bond_coupons("bond", from_=start.astimezone(zone),
+                                   to=end, expected_figi="figi")
+        d = child.get_dividends("share", from_=start, to=end)
+        b = child.get_bond_events("bond", from_=start, to=end,
+                                  kind=BondEventKind.MATURITY, expected_response_id="figi")
+        assert c.filter_basis == "coupon_date" and c.window.from_ == start
+        assert c.events[0].pay_one_bond.value == Decimal("0.125000001")
+        assert c.events[0].fix_date is None and c.events[0].coupon_type == 2
+        assert d.filter_basis == "record_date" and d.window.requested_instrument_uid == "share"
+        assert d.events[0].payment_date > d.window.to
+        assert d.events[0].dividend_type == "Cancelled"
+        assert d.events[0].dividend_net.currency == "usd"
+        assert len(d.events) == 2 and d.events[0] == d.events[1]
+        assert b.requested_kind is BondEventKind.MATURITY
+        assert b.events[0].returned_instrument_id == "figi"
+        assert b.events[0].operation_type == "raw-operation"
+        assert b.events[0].pay_one_bond.value == Decimal(500)
+        assert b.events[0].money_flow_val.value == Decimal(100000)
+        assert b.events[0].real_pay_date is None
+    assert len(channels) == 1
+    assert [row[0] for row in calls] == ["GetBondCoupons", "GetDividends", "GetBondEvents"]
+    assert [row[1].instrument_id for row in calls] == ["bond", "share", "bond"]
+    assert all(getattr(row[1], "from").ToDatetime(tzinfo=timezone.utc) == start for row in calls)
+    assert all(row[1].to.ToDatetime(tzinfo=timezone.utc) == end for row in calls)
+    assert calls[2][1].type == 3
+
+
+def test_corporate_actions_reject_identity_and_kind_mismatch(local_broker):
+    from datetime import timedelta
+    from tinvest_devkit.corporate_actions import BondEventKind
+
+    _, _, _, _, responses = local_broker
+    start = datetime(2026, 12, 16, tzinfo=timezone.utc)
+    end = start + timedelta(days=1)
+    coupons = instruments_pb2.GetBondCouponsResponse()
+    coupons.events.add(figi="other")
+    bond = instruments_pb2.GetBondEventsResponse()
+    row = bond.events.add(instrument_id="other", event_type=3)
+    responses.update(GetBondCoupons=coupons, GetBondEvents=bond)
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    with pytest.raises(ValueError, match="coupon FIGI"):
+        client.get_bond_coupons("bond", from_=start, to=end, expected_figi="figi")
+    with pytest.raises(ValueError, match="instrument identity"):
+        client.get_bond_events("bond", from_=start, to=end, kind=BondEventKind.MATURITY)
+    row.instrument_id = "bond"
+    with pytest.raises(ValueError, match="event type"):
+        client.get_bond_events("bond", from_=start, to=end, kind=BondEventKind.CALL)
+    del bond.events[:]
+    assert client.get_bond_events("bond", from_=start, to=end,
+                                  kind=BondEventKind.CALL).events == ()
+
+
+@pytest.mark.parametrize("case", ["naive", "reverse", "too_long", "uid", "kind", "alias"])
+def test_corporate_action_invalid_inputs_before_rpc(case):
+    from datetime import timedelta
+    from tinvest_devkit.corporate_actions import BondEventKind
+
+    def forbidden(*args):
+        pytest.fail("invalid corporate action input reached transport")
+    start = datetime(2026, 12, 16, tzinfo=timezone.utc)
+    end = start + timedelta(days=366)
+    uid, kind, alias = "bond", BondEventKind.COUPON, None
+    if case == "naive":
+        start = start.replace(tzinfo=None)
+    elif case == "reverse":
+        end = start
+    elif case == "too_long":
+        end += timedelta(seconds=1)
+    elif case == "uid":
+        uid = ""
+    elif case == "kind":
+        kind = 1
+    else:
+        alias = " "
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None), client_factory=forbidden)
+    with pytest.raises(ValueError):
+        client.get_bond_events(uid, from_=start, to=end, kind=kind, expected_response_id=alias)
