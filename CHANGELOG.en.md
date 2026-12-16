@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.37 — candidate
+
+- Added a read-only root check after checkout, installation, tests and build; unknown entries are detected without automatic deletion. Started a cumulative development problem log. SDK pin unchanged.
+
 ## 0.1.36 — candidate
 
 - Added synthetic TLS RPC benchmarking with default and local subchannel pools, TLS verification and channel closure checks. Handshakes are not measured. SDK pin unchanged.
