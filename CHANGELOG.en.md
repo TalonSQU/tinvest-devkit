@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.40 — candidate
+
+- Added asset catalog and option chains: 11 instrument-kind filters, distinct asset/instrument/position UIDs, links, strikes, expiry and availability flags. Reject duplicate/empty identities; SDK pin unchanged.
+
 ## 0.1.39 — candidate
 
 - Started custom terminal foundation: read-only order book and trading status by UID, response validation and synthetic integration tests. Separate execution layer planned, not implemented. SDK pin unchanged.

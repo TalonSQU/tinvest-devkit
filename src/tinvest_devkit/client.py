@@ -21,6 +21,10 @@ from t_tech.invest.exceptions import RequestError
 
 from tinvest_devkit._transport import DEFAULT_RPC_TIMEOUT_SECONDS, open_read_services, validate_rpc_timeout
 from tinvest_devkit.config import Settings
+from tinvest_devkit.catalog import (
+    AssetCatalog, CatalogKind, CatalogScope, OptionChain,
+    map_asset_catalog, map_option_chain, require_uid,
+)
 from tinvest_devkit.mapper import (
     map_historic_candle,
     map_instrument,
@@ -266,6 +270,30 @@ class TInvestReadClient:
                 "GetInstrumentBy returned a different instrument UID"
             )
         return map_instrument(raw_instrument)
+
+    def get_asset_catalog(self, *, scope: CatalogScope = CatalogScope.BASE,
+                          kind: CatalogKind | None = None) -> AssetCatalog:
+        """List assets and their instrument identities in one read-only RPC."""
+        if not isinstance(scope, CatalogScope):
+            raise ValueError("scope must be a CatalogScope")
+        if kind is not None and not isinstance(kind, CatalogKind):
+            raise ValueError("kind must be a CatalogKind or None")
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.instruments.get_assets(scope=int(scope),
+                                                       kind=None if kind is None else int(kind)))
+        return map_asset_catalog(response, scope, kind)
+
+    def get_option_chain(self, basic_asset_uid: str, *,
+                         expected_position_uid: str | None = None) -> OptionChain:
+        """Read options by asset UID, optionally checking underlying position UID."""
+        require_uid(basic_asset_uid, "basic_asset_uid")
+        if expected_position_uid is not None:
+            require_uid(expected_position_uid, "expected_position_uid")
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.instruments.options_by(basic_asset_uid=basic_asset_uid))
+        return map_option_chain(response, basic_asset_uid, expected_position_uid)
 
     def get_instrument(self, instrument_uid: str) -> Instrument:
         if not isinstance(instrument_uid, str) or not instrument_uid.strip():

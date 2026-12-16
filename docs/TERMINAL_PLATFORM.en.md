@@ -15,8 +15,8 @@ Owner decision 2026-12-16: develop the devkit as a reusable core for custom trad
 
 | ID | Area | Status / criterion |
 |---|---|---|
-| TDK-TERM-01 | Book and trading status | REVIEW: GetOrderBook/GetTradingStatus; UID, Decimal, lots, timestamps, shape checks, synthetic egress |
-| TDK-TERM-02 | Catalog/reference data | READY: equities, bonds, ETFs, currencies, futures, options, other classes only as supported; schedules, specifications, corporate actions and availability |
+| TDK-TERM-01 | Book and trading status | DONE for synthetic: PR #60, 548 tests/OS, 5/5 workflows, Linux egress 48/48; live separate |
+| TDK-TERM-02 | Catalog/reference data | REVIEW: GetAssets with 11 filters and OptionsBy. READY: specialized cards for all classes, schedules, specifications, corporate actions; live coverage separate |
 | TDK-TERM-03 | Market tape/history | READY: anonymous trades, closing prices, historical windows; separate API limits, gaps and sources |
 | TDK-TERM-04 | Account audit | READY: read-only orders/stops and reports, commissions, fills, reconcile operations; explicit account scope, no double counting; incomplete report not PASS |
 | TDK-TERM-05 | Streams | READY for analysis: subscriptions, ping, reconnection, post-gap snapshot, bounded queues, stale/gap, TLS/egress tests; no SDK error hub |
@@ -30,3 +30,7 @@ Owner decision 2026-12-16: develop the devkit as a reusable core for custom trad
 Separate command and exchange order states; store intent ID, request ID and exchange ID separately. Instrument flags are not account authorization or execution guarantees. Reuse UUID for reconciliation only according to actual idempotency contract; do not apply read retry to mutations. Validate ordering and recovery according to protocol. Do not promise exactly-once. No secrets/private data in Git/CI.
 
 Primary sources for verification: [exact marketdata.proto](https://github.com/Invest-SDK/invest-python/blob/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814/protos/t_tech/invest/grpc/marketdata.proto), [exact generated adapter](https://github.com/Invest-SDK/invest-python/blob/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814/t_tech/invest/grpc/marketdata.py). Current T-Bank portal is search-indexed; direct opening of individual pages in research environment not confirmed; do not transfer new fields to old SDK without checking.
+
+## Catalog and options
+
+GetAssets is not a list of authorized trading orders. `CatalogScope.BASE` requests the base set and `ALL` the expanded set; a request is not a completeness guarantee. The 11 CatalogKind values match the exact SDK enum. Nested instruments and links are retained without N+1 RPCs, including references outside the returned set. OptionsBy accepts an asset UID (not instrument or position UID); the response contains the underlying position UID. When supplied, the expected position UID is checked; the response does not attest the requested asset UID. Source: [exact instruments.proto](https://github.com/Invest-SDK/invest-python/blob/5b3bcca6af9d3a4e0bc347261ee6f6493acfe814/protos/t_tech/invest/grpc/instruments.proto).

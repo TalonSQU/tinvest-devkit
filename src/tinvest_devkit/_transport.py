@@ -77,6 +77,18 @@ class _InstrumentsRead:
         ))
 
     @safe_sdk_call
+    def get_assets(self, *, scope: int, kind: int | None):
+        fields = {"instrument_status": instruments.InstrumentStatus(scope)}
+        if kind is not None:
+            fields["instrument_type"] = instruments.InstrumentType(kind)
+        return self._service.get_assets(instruments.AssetsRequest(**fields))
+
+    @safe_sdk_call
+    def options_by(self, *, basic_asset_uid: str):
+        return self._service.options_by(
+            instruments.FilterOptionsRequest(basic_asset_uid=basic_asset_uid))
+
+    @safe_sdk_call
     def find_instrument(self, *, query: str):
         return self._service.find_instrument(instruments.FindInstrumentRequest(query=query))
 
