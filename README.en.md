@@ -2,7 +2,7 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.1.53 — development candidate** (published release: 0.1.1)
+**Version 0.1.54 — development candidate** (published release: 0.1.1)
 
 Reusable tools for Python projects using the T-Invest API. The existing client is strictly read-only. The target is a foundation for custom trading terminals with a separate, not yet implemented execution layer. See the [platform plan](docs/TERMINAL_PLATFORM.en.md).
 
@@ -12,6 +12,7 @@ The package isolates application code from official SDK structures, providing ap
 
 - Python 3.11+; t-tech-investments SDK 1.49.3 pinned: 1.55.1 upgrade BLOCKED by source/wheel TLS bundle discrepancy and Pillow SCA.
 - Account discovery, money and security positions, portfolio snapshots, last prices, historical candles and executed operations.
+- Account withdrawal limits: separate money, blocked and blocked_guarantee arrays, without deriving a net available balance.
 - Order book snapshots and trading status by UID: Decimal quotations, lot quantities, timestamps and order-type availability flags (not account permissions).
 - Read active orders, individual order state by exchange ID or request ID, and active stop orders via AccountReadScope; Decimal money and commissions. Not full order history or reconciliation.
 - Offline streaming readers for T-Invest archived trade/minute-candle CSVs, Decimal and exact UTC strings, row and line budgets; no download or extraction.

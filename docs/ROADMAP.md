@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Состояние на 16.12.2026. Продукт — ядро будущей торговой платформы, существующий клиент read-only. [План платформы](TERMINAL_PLATFORM.md). Опубликованный релиз 0.1.1; версия 0.1.53 — кандидат до приёмки и публикации. Исходные доказательства: [отчёт аудита](DAILY_REPORT_2026-12-14.md).
+Состояние на 16.12.2026. Продукт — ядро будущей торговой платформы, существующий клиент read-only. [План платформы](TERMINAL_PLATFORM.md). Опубликованный релиз 0.1.1; версия 0.1.54 — кандидат до приёмки и публикации. Исходные доказательства: [отчёт аудита](DAILY_REPORT_2026-12-14.md).
 
 | ID | Приоритет | Задача | Критерий |
 |---|---|---|---|
@@ -10,7 +10,7 @@
 | TDK-DOC-01 | P1 | DONE: двуязычная документация | PR #15, 83 теста на каждой платформе, 28 документов в sdist, CI/CodeQL PASS на main |
 | TDK-SEC-01 | P1 | DONE: защита диагностических данных | PR #16, 93 теста на каждой платформе, CI/CodeQL PASS на main |
 | TDK-SDK-PRIV-01 | P1 | PARTIAL: политика логов и телеметрии SDK | PR #28 и main PASS; Linux namespace/strace: 30 тестов, 21 loopback, 0 внешних назначений; Windows WFP #37 candidate PASS: 30 тестов, 42 loopback, 0 non-loopback, контроль 1 blocked; main PASS; PR #55 принят, main 0.1.34 5/5 PASS; TLS-сценарии 34/34 в независимом аудите обеих ОС; PR #56 принят после полного rerun Build reproducibility; native IPv6 loopback PASS, Winsock 10051, IPv6 WFP UNREACHABLE_NOT_VERIFIED; Windows владельца/live отдельно |
-| TDK-SDK-01 | P1 | BLOCKED: проверка обновления SDK | Issue #20 закрыт как NOT_PLANNED, не как исправленный; TLS PEM/версия расходятся, Pillow SCA FAIL; обращение владельца зарегистрировано 14.12.2026, ожидается ответ; pin 1.49.3 неизменён; 1.51.0 GitHub source кандидат REVIEW, независимая статическая проверка в 0.1.53, runtime/SCA отдельно |
+| TDK-SDK-01 | P1 | BLOCKED: проверка обновления SDK | Issue #20 закрыт как NOT_PLANNED, не как исправленный; TLS PEM/версия расходятся, Pillow SCA FAIL; обращение владельца зарегистрировано 14.12.2026, ожидается ответ; pin 1.49.3 неизменён; 1.51.0 GitHub source кандидат REVIEW; #74 принят, 6/6 PASS, оба ОС: 340 blobs MATCH, 128/129 RECORD, 124/125 source/wheel MATCH (PEM отличается), Python constraints MISMATCH; source-build/runtime/SCA отдельно |
 | TDK-SDK-PROBE | P1 | PARTIAL: доказательства wheel | PR #32 принят; пользовательский Schannel probe подтвердил 326841 байт и SHA-256 5264432718d17b87cb414f164d5c5e33c26cfd024d260e32042aebb465789179; CI TLS остаётся BLOCKED; полный RECORD и независимая проверка приложенных байтов PASS; 130 файлов, 129 хешей; source-build отдельно |
 | TDK-SDK-PROVENANCE | P1 | BLOCKED: происхождение SDK | #36 detector принят, локальный exit 2 SOURCE_CONTENT_MISMATCH; требуется upstream объяснение и аттестация |
 | TDK-SDK-PLAN | P1 | BLOCKED: безопасность зависимостей | #35 закрыт без merge, evidence в #20, Pillow 12.3.0, fix 13.0.0 вне ограничений SDK |
@@ -35,7 +35,7 @@
 | TDK-TERM-01 | P1 | DONE: стакан и торговый статус | PR #60 принят, 548 тестов на каждой ОС, 5/5 workflow кандидата, Linux egress 48/48; live отдельно |
 | TDK-TERM-02 | P1 | PARTIAL: справочники | PR #61/#65/#67–71 приняты; main 7208101 5/5 PASS, 643 теста/ОС: каталог, календарь и маржа, offline-оценка, купоны/дивиденды/события, карточки акций/ETF/фьючерсов/опционов/нот/ЦФА, индикативы. Остаток полей, клиринговые сертификаты и live отдельно |
 | TDK-TERM-03 | P1 | PARTIAL: рыночная история | PR #63, main b22b43c 5/5 PASS; PR #64 принят, 596 тестов/ОС, 5/5 кандидата; GetLastTrades, GetClosePrices, offline CSV; скачивание и полнота отдельно |
-| TDK-TERM-04 | P1 | PARTIAL: аудит счёта | PR #62/#72 приняты; 0.1.51 candidate 39b4011 5/5 PASS, 645 тестов/ОС, отдельные остатки фьючерсов/опционов и проверка account_id. READY: портфель, НКД, вариационная маржа, лимиты вывода, отчёты и сверка |
+| TDK-TERM-04 | P1 | PARTIAL: аудит счёта | PR #62/#72 приняты; 0.1.51 candidate 39b4011 5/5 PASS, 645 тестов/ОС, отдельные остатки фьючерсов/опционов и проверка account_id. GetWithdrawLimits реализован в 0.1.54 candidate; READY: портфель, НКД, вариационная маржа, отчёты и сверка |
 
 Статическая проверка кандидата: `python -m tools.audit_sdk_wheel <wheel> --version 1.55.1 --sha256 <digest>` — проверяет внешний pin и RECORD без извлечения/импорта; не является аттестацией происхождения или одобрением безопасности. Реальный wheel и исходники проверены точными инструментами в локальной приёмке владельца. Сравнение: `python -m tools.compare_sdk_source` (см. --help); не аттестация сборки.
 

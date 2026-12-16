@@ -60,7 +60,7 @@ def local_broker(monkeypatch, request):
         (marketdata_pb2, "MarketDataService", ("GetLastPrices", "GetCandles", "GetOrderBook", "GetTradingStatus",
                                                "GetLastTrades", "GetClosePrices")),
         (operations_pb2, "OperationsService", ("GetOperationsByCursor",
-                                               "GetPositions", "GetPortfolio")),
+                                               "GetPositions", "GetPortfolio", "GetWithdrawLimits")),
         (orders_pb2, "OrdersService", ("GetOrders", "GetOrderState")),
         (stoporders_pb2, "StopOrdersService", ("GetStopOrders",)),
     )
@@ -1409,3 +1409,54 @@ def test_all_position_classes_and_identity_on_pinned_sdk(local_broker):
             child.get_security_positions()
     assert len(channels) == 1
     assert all(row[1].account_id == account_id for row in calls if row[0] == "GetPositions")
+
+
+def test_withdraw_limits_preserve_currency_and_request_context(local_broker):
+    from decimal import Decimal
+    from tinvest_devkit.models import MoneyPosition, WithdrawLimitsSnapshot
+
+    calls, channels, _, _, responses = local_broker
+    accounts = users_pb2.GetAccountsResponse()
+    accounts.accounts.add(id="default", name="Default", type=1, status=2)
+    accounts.accounts.add(id="selected", name="Selected", type=1, status=2)
+    limits = operations_pb2.WithdrawLimitsResponse()
+    assert "account_id" not in limits.DESCRIPTOR.fields_by_name
+    limits.money.add(currency="rub", units=100, nano=1)
+    limits.money.add(currency="usd", units=3)
+    limits.blocked.add(currency="rub", units=7, nano=2)
+    limits.blocked_guarantee.add(currency="rub", units=-2, nano=-3)
+    responses.update(GetAccounts=accounts, GetWithdrawLimits=limits)
+    client = TInvestReadClient(Settings(token="synthetic", account_id="default"))
+    with client.session() as child:
+        scope = child.for_account("selected")
+        actual = scope.get_withdraw_limits()
+        assert actual == WithdrawLimitsSnapshot(
+            "selected", (MoneyPosition("rub", Decimal("100.000000001")),
+                         MoneyPosition("usd", Decimal("3"))),
+            (MoneyPosition("rub", Decimal("7.000000002")),),
+            (MoneyPosition("rub", Decimal("-2.000000003")),))
+        responses["GetWithdrawLimits"] = operations_pb2.WithdrawLimitsResponse()
+        assert child.get_withdraw_limits() == WithdrawLimitsSnapshot("default", (), (), ())
+    assert [name for name, *_ in calls] == ["GetAccounts", "GetWithdrawLimits", "GetWithdrawLimits"]
+    assert [request.account_id for _, request, *_ in calls[1:]] == ["selected", "default"]
+    assert len(channels) == 1
+    assert all(meta["authorization"] == "Bearer synthetic" for _, _, meta, _ in calls)
+
+
+@pytest.mark.parametrize("account_id", ["", " ", "two ids", 42, False])
+def test_withdraw_limits_reject_explicit_invalid_account(account_id):
+    def forbidden(*args, **kwargs):
+        pytest.fail("invalid account opened a channel")
+    client = TInvestReadClient(Settings(token="synthetic", account_id="default"),
+                              client_factory=forbidden)
+    with pytest.raises(ValueError, match="account_id"):
+        client.get_withdraw_limits(account_id=account_id)
+
+
+def test_withdraw_limits_requires_account_without_default():
+    def forbidden(*args, **kwargs):
+        pytest.fail("missing account opened a channel")
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None),
+                              client_factory=forbidden)
+    with pytest.raises(ValueError, match="account_id"):
+        client.get_withdraw_limits()

@@ -56,6 +56,7 @@ from tinvest_devkit.mapper import (
     map_trading_status,
     map_portfolio_response,
     map_positions_response,
+    map_withdraw_limits,
 )
 from tinvest_devkit.models import (
     Account,
@@ -69,6 +70,7 @@ from tinvest_devkit.models import (
     PortfolioSnapshot,
     PositionsSnapshot,
     SecurityPosition,
+    WithdrawLimitsSnapshot,
 )
 
 
@@ -790,6 +792,15 @@ class TInvestReadClient:
             raise AccountScopeError("GetPositions response account_id does not match the selected account")
         return map_positions_response(response)
 
+    def get_withdraw_limits(self, *, account_id: str | None = None) -> WithdrawLimitsSnapshot:
+        """Read broker withdrawal limits; do not infer a net withdrawable balance."""
+        selected = require_uid(self.settings.account_id if account_id is None else account_id,
+                               "account_id")
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.operations.get_withdraw_limits(account_id=selected))
+        return map_withdraw_limits(response, selected)
+
     def get_portfolio(
         self,
         *,
@@ -851,6 +862,9 @@ class AccountReadScope:
 
     def get_security_positions(self) -> list[SecurityPosition]:
         return list(self.get_positions().securities)
+
+    def get_withdraw_limits(self) -> WithdrawLimitsSnapshot:
+        return self._client.get_withdraw_limits(account_id=self.account_id)
 
     def get_portfolio(self) -> PortfolioSnapshot:
         snapshot = self._client.get_portfolio(account_id=self.account_id)
