@@ -811,7 +811,7 @@ class AccountReadScope:
                 lambda: services.order_reads.get_order_state(
                     account_id=self.account_id, order_id=order_id,
                     id_kind=int(id_kind), price_kind=int(price_kind)))
-        result = map_order(response, self.account_id)
+        result = map_order(response, self.account_id, requested_price_kind=price_kind)
         returned = result.exchange_order_id if id_kind is OrderIdKind.EXCHANGE else result.request_id
         if returned != order_id:
             raise ValueError("GetOrderState returned a different order identity")
