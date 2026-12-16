@@ -8,7 +8,7 @@ One cumulative technical problem registry; this file is the translation, not a s
 
 - Observed: 2026-12-16, audit of main `63bb93c`. .gitignore excluded known caches but there was no root inventory gate after CI operations. This is a control gap, not evidence of accumulated clutter on the owner's computer.
 - Candidate solution: read-only `tools/check_root.py`, checkout → installed → tested → built phase contract, separate development profile for protected local objects; metadata without traversing contents, names only with explicit --details. Exit 0/1/2: PASS/FAIL/BLOCKED. Never deletes entries.
-- Verification: `tests/test_check_root.py`, Windows/Linux CI on the exact candidate SHA. REVIEW until results arrive. Owner-machine scanning time, local size and freed space not measured.
+- Verification: `tests/test_check_root.py`, Windows/Linux CI on the exact candidate SHA. PR #58 merged: 525 tests per OS, 8/8 phases PASS, 5/5 candidate workflows. DONE for CI. Owner-machine scanning time, local size and freed space not measured.
 - Prevention: check after operations and before committing; classify and justify new entries. Change the contract only with a documented purpose. Source: [pip local project installs](https://pip.pypa.io/en/stable/topics/local-project-installs/).
 
 ## DEV-002 — Different Windows runner images during repeatable builds
@@ -22,3 +22,10 @@ One cumulative technical problem registry; this file is the translation, not a s
 - Historical problem: [Issue #20](https://github.com/TalonSQU/tinvest-devkit/issues/20), SDK 1.55.1: TLS PEM/version divergence between source archive and wheel; Pillow dependency also blocked the upgrade.
 - Diagnosis: PR #36, `tools/compare_sdk_source.py`, local exit 2 SOURCE_CONTENT_MISMATCH. RECORD verification alone does not establish provenance.
 - Resolution: keep SDK 1.49.3 pinned. Await upstream response; upgrade BLOCKED. See [roadmap](ROADMAP.en.md) and [audit report](DAILY_REPORT_2026-12-14.en.md).
+
+
+## DEV-004 — Build producers write into the source checkout
+
+- Observed: 2026-12-16, CI 0.1.37. The workflow explicitly wrote dist at root; local pip builds run in-place. See [pip documentation](https://pip.pypa.io/en/stable/topics/local-project-installs/). This establishes producer behavior, not measured owner-machine clutter.
+- Candidate solution 0.1.38: reuse reproducibility tracked_copy, check HEAD/dirty tracked state before and after copying, use temporary sources outside checkout for installation, bootstrap and packaging. Inspect wheel/sdist and remove the temporary directory with TemporaryDirectory. Root gate forbids build/dist in CI. Local bootstrap behavior and SDK unchanged.
+- Verification: targeted tests, Windows/Linux CI, Stack and required checks; REVIEW pending evidence. Measure copy/build time and logical/physical sizes separately; hosted CI does not establish owner-disk savings.

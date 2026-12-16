@@ -22,9 +22,9 @@ REQUIRED = {**{name: {"file"} for name in FILES},
             ".git": {"file", "directory"}}
 PHASES = {
     "checkout": {},
-    "installed": {"build": {"directory"}},
-    "tested": {"build": {"directory"}, ".pytest_cache": {"directory"}},
-    "built": {"build": {"directory"}, ".pytest_cache": {"directory"}, "dist": {"directory"}},
+    "installed": {},
+    "tested": {".pytest_cache": {"directory"}},
+    "built": {".pytest_cache": {"directory"}},
     "development": {"build": {"directory"}, ".pytest_cache": {"directory"},
                     "dist": {"directory"}, ".venv": {"directory"}, ".env": {"file"}},
 }

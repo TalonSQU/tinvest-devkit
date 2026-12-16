@@ -10,6 +10,11 @@ from pathlib import Path
 from tinvest_devkit.bootstrap import bootstrap_project
 from tinvest_devkit.scaffold import scaffold_project
 
+if __package__:
+    from .reproduce_wheel import copy_checkout
+else:
+    from reproduce_wheel import copy_checkout
+
 
 def main():
     root = Path(__file__).resolve().parents[1]
@@ -20,8 +25,10 @@ def main():
     expected_version = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     start = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="tinvest-bootstrap-") as directory:
+        source = Path(directory) / "devkit-source"
+        copy_checkout(source)
         project = scaffold_project("Smoke-Invest", destination=directory).project_path
-        result = bootstrap_project(project, root)
+        result = bootstrap_project(project, source)
         python = str(result.venv_python)
         subprocess.run([python, "-m", "pip", "check"], cwd=project, check=True)
         for package, version in (("pytest", pytest_pins[0]),
@@ -39,7 +46,10 @@ def main():
         ).strip()
         assert branch == "main", branch
         assert result.venv_python.is_file()
-        print(f"BOOTSTRAP_SMOKE_PASS commands={len(result.commands)} elapsed_seconds={time.monotonic()-start:.3f}", flush=True)
+        commands = len(result.commands)
+    if source.exists() or project.exists():
+        raise RuntimeError("temporary bootstrap sources retained")
+    print(f"BOOTSTRAP_SMOKE_PASS commands={commands} elapsed_seconds={time.monotonic()-start:.3f}", flush=True)
 
 
 if __name__ == "__main__":

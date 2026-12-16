@@ -79,6 +79,29 @@ def tracked_copy(paths: list[str], destination: Path):
         shutil.copyfile(source, target)
 
 
+def copy_checkout(destination: Path):
+    """Copy only tracked files from a stable, clean tracked Git checkout.
+
+    This is for trusted disposable build sources, not an adversarial sandbox.
+    Ignored and untracked files are deliberately excluded.
+    """
+    if destination.resolve().is_relative_to(ROOT):
+        raise RuntimeError("build source must be outside checkout")
+    git("diff", "--quiet", "HEAD", "--")
+    commit = git("rev-parse", "HEAD").decode("ascii").strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise RuntimeError("invalid checkout commit")
+    names = [name for name in git("ls-files", "-z").decode("utf-8").split("\0") if name]
+    if (not names or len(names) != len(set(names)) or
+            any(Path(name).is_absolute() or ".." in Path(name).parts for name in names)):
+        raise RuntimeError("invalid tracked source manifest")
+    tracked_copy(names, destination)
+    git("diff", "--quiet", "HEAD", "--")
+    if git("rev-parse", "HEAD").decode("ascii").strip() != commit:
+        raise RuntimeError("checkout changed during copy")
+    return commit
+
+
 def only_file(directory: Path, pattern: str) -> Path:
     paths = sorted(directory.glob(pattern))
     if len(paths) != 1 or not paths[0].is_file():

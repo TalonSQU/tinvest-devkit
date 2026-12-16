@@ -2,7 +2,7 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-16. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.37 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+Snapshot on 2026-12-16. Product: independent read-only Python devkit. Published release 0.1.1; 0.1.38 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -30,7 +30,8 @@ Snapshot on 2026-12-16. Product: independent read-only Python devkit. Published 
 | TDK-BUILD-01 | P2 | PARTIAL: repeatable build | PR #33/main PASS; two identical wheels per package on each OS, cross-platform hashes differ; PR #51 merged, main 0.1.30 5/5 PASS; two runner reports per OS verified; PR #56/57 observed Windows image drift despite matching wheels; main 0.1.36: third Windows replica, mandatory same-environment pair and wheel equality, workflow 49613981385: 6/6 jobs PASS; independent organization and attestation separate; #41 merged, main 0.1.25 PASS; #42 merged, main 0.1.26 PASS |
 | TDK-BRANCH-01 | P1 | DONE: remote branch hygiene | #43 merged; deletion of 36 heads owner-attested, REST: protected main only, 0 PRs/issues, auto-delete=true; main 0.1.27 5/5 PASS; local worktrees separate |
 | TDK-CLOSE-01 | P2 | DONE: local Git/worktree cleanup | 2026-12-15: owner log confirms clean main 0.1.31, 0/0, both bundles verified, all three audit worktrees backed up and 3/3 removed without force; only primary worktree remains; disk savings not measured |
-| TDK-ROOT-01 | P2 | REVIEW: root hygiene | Phase-aware read-only gate, negative tests and Windows/Linux CI; local inventory separate |
+| TDK-ROOT-01 | P2 | DONE: root hygiene | PR #58 merged: 525 tests per OS, 8/8 phases PASS, 5/5 candidate workflows; local inventory separate |
+| TDK-ROOT-02 | P2 | REVIEW: producer isolation | CI install, bootstrap and packaging via disposable tracked source copies; build/dist forbidden at checkout root |
 
 Candidate static audit: `python -m tools.audit_sdk_wheel <wheel> --version 1.55.1 --sha256 <digest>` checks the external pin and RECORD without extraction/import; it is not provenance attestation or security approval. The real wheel and source were checked using the exact tools in owner local acceptance. Comparison: `python -m tools.compare_sdk_source` (see --help); not build attestation.
 

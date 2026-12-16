@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.38 — candidate
+
+- CI target installation, bootstrap smoke and wheel/sdist checks use temporary tracked source copies. CI forbids build/dist at checkout root; temporary sources and distributions are removed after checks. SDK pin unchanged.
+
 ## 0.1.37 — candidate
 
 - Added a read-only root check after checkout, installation, tests and build; unknown entries are detected without automatic deletion. Started a cumulative development problem log. SDK pin unchanged.

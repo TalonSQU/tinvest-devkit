@@ -79,3 +79,56 @@ def test_tracked_copy_rejects_parent_escape(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="outside checkout"):
         reproduce_wheel.tracked_copy(["../outside.py"], tmp_path / "copy")
     assert not (tmp_path / "copy/outside.py").exists()
+
+
+def test_copy_checkout_excludes_untracked_and_rechecks(tmp_path, monkeypatch):
+    from tools import reproduce_wheel
+    root = tmp_path / "checkout"
+    root.mkdir()
+    (root / "tracked.py").write_text("value = 1", encoding="utf-8")
+    (root / ".env").write_text("fixture-secret", encoding="utf-8")
+    monkeypatch.setattr(reproduce_wheel, "ROOT", root.resolve())
+    seen = []
+
+    def fake_git(*args):
+        seen.append(args)
+        if args == ("ls-files", "-z"):
+            return b"tracked.py\0"
+        if args == ("rev-parse", "HEAD"):
+            return b"a" * 40 + b"\n"
+        assert args == ("diff", "--quiet", "HEAD", "--")
+        return b""
+
+    monkeypatch.setattr(reproduce_wheel, "git", fake_git)
+    dest = tmp_path / "copy"
+    assert reproduce_wheel.copy_checkout(dest) == "a" * 40
+    assert {p.name for p in dest.iterdir()} == {"tracked.py"}
+    assert seen.count(("diff", "--quiet", "HEAD", "--")) == 2
+
+
+def test_copy_checkout_rejects_destination_inside_checkout(tmp_path, monkeypatch):
+    from tools import reproduce_wheel
+    monkeypatch.setattr(reproduce_wheel, "ROOT", tmp_path.resolve())
+    with pytest.raises(RuntimeError, match="outside checkout"):
+        reproduce_wheel.copy_checkout(tmp_path / "copy")
+    assert not (tmp_path / "copy").exists()
+
+
+def test_copy_checkout_rejects_head_drift(tmp_path, monkeypatch):
+    from tools import reproduce_wheel
+    root = tmp_path / "checkout"
+    root.mkdir()
+    (root / "tracked.py").touch()
+    monkeypatch.setattr(reproduce_wheel, "ROOT", root.resolve())
+    heads = iter((b"a" * 40, b"b" * 40))
+
+    def fake_git(*args):
+        if args == ("ls-files", "-z"):
+            return b"tracked.py\0"
+        if args == ("rev-parse", "HEAD"):
+            return next(heads)
+        return b""
+
+    monkeypatch.setattr(reproduce_wheel, "git", fake_git)
+    with pytest.raises(RuntimeError, match="changed during copy"):
+        reproduce_wheel.copy_checkout(tmp_path / "copy")

@@ -62,16 +62,8 @@ jobs:
         run: python -m pip check
       - name: Verify root after tests and bootstrap
         run: python -B tools/check_root.py --phase tested
-      - name: Build wheel
-        run: python -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
-      - name: Inspect wheel contents
-        run: |
-          python -c "from pathlib import Path; from zipfile import ZipFile; p=next(Path('dist').glob('*.whl')); z=ZipFile(p); names=z.namelist(); assert any(n.endswith('tinvest_devkit/client.py') for n in names); assert not any(n.endswith(('.env', '.sqlite3')) or '/.env' in n for n in names); print(p.name, len(names), 'files')"
-      - name: Build source distribution
-        run: python -c "from setuptools.build_meta import build_sdist; print(build_sdist('dist'))"
-      - name: Inspect source documentation
-        run: |
-          python -c "from pathlib import Path; import tarfile; expected={p.as_posix() for p in Path('.').glob('*.md')} | {p.as_posix() for p in Path('docs').rglob('*.md')}; p=next(Path('dist').glob('*.tar.gz')); t=tarfile.open(p); names={n.split('/',1)[1] for n in t.getnames() if '/' in n}; assert expected and expected <= names, expected-names; assert 'LICENSE' in names and 'requirements.txt' in names; assert not any(n.split('/')[-1]=='.env' or n.endswith(('.db','.sqlite3')) for n in names); print(p.name, len(expected), 'documentation files')"
+      - name: Build and inspect distributions outside checkout
+        run: python -m tools.ci_distribution
       - name: Verify root after build or failure
         if: ${{ !cancelled() }}
         run: python -B tools/check_root.py --phase built
