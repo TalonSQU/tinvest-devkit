@@ -90,3 +90,5 @@ The [platform plan](TERMINAL_PLATFORM.en.md) expands the goal without changing t
 `market_history.py`: immutable TradeTape and ClosePriceBatch. UTC window up to one hour, explicit source, identity and bounds checks; anonymous event multiplicity retained. Empty close-price batch never calls RPC; missing identities separate. See [platform plan](TERMINAL_PLATFORM.en.md).
 
 `history_csv.py` is an independent offline streaming text archive parser without network or writes. Validates schema, UID, line/row budgets; preserves UTC strings and Decimal. Consumer owns safe download, atomic storage and rollback after a late validation failure. See [platform plan](TERMINAL_PLATFORM.en.md).
+
+`instrument_reference.py` provides immutable venue schedules and futures parameters; SDK epoch timestamps in calendar are mapped to unknown (None), margin response does not attest requested UID. See [platform plan](TERMINAL_PLATFORM.en.md).

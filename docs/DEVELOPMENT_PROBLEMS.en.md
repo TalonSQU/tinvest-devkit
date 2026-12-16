@@ -33,4 +33,9 @@ One cumulative technical problem registry; this file is the translation, not a s
 ## DEV-005 — Ambiguous trade tape contract data
 
 - Observed 2026-12-16 while comparing GetLastTrades/GetClosePrices: current portal lists price_currency absent in exact pin; Trade has no ID; empty close-price list means entire market. Risks: false currency, lost identical events, accidental broad request.
-- Candidate solution 0.1.42: do not infer currency, retain all events, validate window/UID, bound batch to 100 UIDs and report missing identities; empty batch never calls RPC. Contract tests on pinned SDK; live and complete history unverified. See [platform plan](TERMINAL_PLATFORM.en.md).
+- Solution 0.1.42 (PR #63 merged, main b22b43c 5/5 PASS): do not infer currency, retain all events, validate window/UID, bound batch to 100 UIDs and report missing identities; empty batch never calls RPC. Contract tests on pinned SDK; live and complete history unverified. See [platform plan](TERMINAL_PLATFORM.en.md).
+
+## DEV-006 — Timestamp semantics lost during SDK conversion
+
+- Observed 2026-12-16, pinned _grpc_helpers.py. protobuf_to_dataclass reads nonoptional Timestamp without HasField; ts_to_datetime uses seconds + nanos/1e9 as float, returns epoch for absent fields and does not retain nanoseconds. Calendar can display fictional times; history can lose precision.
+- Candidate 0.1.44 maps calendar epoch to unknown (None), not proof of absence; missing day date fails, interval needs both bounds. Offline CSV 0.1.43 retains exact UTC strings. Local mitigation, not SDK fix or recovery of lost unary RPC precision. Full presence/precision coverage remains open.

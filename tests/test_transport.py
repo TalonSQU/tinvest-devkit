@@ -52,7 +52,8 @@ def local_broker(monkeypatch, request):
 
     services = (
         (users_pb2, "UsersService", ("GetAccounts",)),
-        (instruments_pb2, "InstrumentsService", ("GetInstrumentBy", "FindInstrument", "GetAssets", "OptionsBy")),
+        (instruments_pb2, "InstrumentsService", ("GetInstrumentBy", "FindInstrument", "GetAssets", "OptionsBy",
+                                                   "TradingSchedules", "GetFuturesMargin")),
         (marketdata_pb2, "MarketDataService", ("GetLastPrices", "GetCandles", "GetOrderBook", "GetTradingStatus",
                                                "GetLastTrades", "GetClosePrices")),
         (operations_pb2, "OperationsService", ("GetOperationsByCursor",
@@ -214,6 +215,8 @@ def test_resolution_from_real_protobuf_short_and_full_card(local_broker):
     full.instrument.ticker = "SBER"
     full.instrument.class_code = "TQBR"
     full.instrument.currency = "rub"
+    full.instrument.exchange = "TEST"
+    full.instrument.asset_uid = "asset"
     full.instrument.lot = 10
     full.instrument.min_price_increment.nano = 10_000_000
     responses.update(FindInstrument=search, GetInstrumentBy=full)
@@ -221,6 +224,7 @@ def test_resolution_from_real_protobuf_short_and_full_card(local_broker):
     result = client.resolve_instrument("sber")
     assert result.uid == "uid"
     assert result.currency == "rub"
+    assert result.exchange == "TEST" and result.asset_uid == "asset"
     assert result.min_price_increment == Decimal("0.01")
     assert [name for name, *_ in calls] == ["FindInstrument", "GetInstrumentBy"]
     assert len(channels) == 1
@@ -911,3 +915,126 @@ def test_empty_close_price_batch_never_fetches_market():
     client = TInvestReadClient(Settings(token="synthetic", account_id=None), client_factory=forbidden)
     result = client.get_close_prices([])
     assert result.requested_uids == result.prices == result.missing_uids == ()
+
+
+def test_trading_schedule_pinned_contract(local_broker):
+    from datetime import timedelta
+
+    calls, channels, _, _, responses = local_broker
+    start = datetime(2026, 12, 16, tzinfo=timezone.utc)
+    end = start + timedelta(days=2)
+    response = instruments_pb2.TradingSchedulesResponse()
+    exchange = response.exchanges.add(exchange="TEST")
+    day = exchange.days.add(is_trading_day=True)
+    day.date.FromDatetime(start)
+    day.start_time.FromDatetime(start + timedelta(hours=7))
+    day.end_time.FromDatetime(start + timedelta(hours=16))
+    interval = day.intervals.add(type="broker-session")
+    interval.interval.start_ts.FromDatetime(start + timedelta(hours=7))
+    interval.interval.end_ts.FromDatetime(start + timedelta(hours=10))
+    holiday = exchange.days.add(is_trading_day=False)
+    holiday.date.FromDatetime(start + timedelta(days=1))
+    responses["TradingSchedules"] = response
+    parent = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    with parent.session() as child:
+        result = child.get_trading_schedule("TEST", from_=start, to=end)
+        assert result.exchange_returned and result.requested_exchange == "TEST"
+        assert result.from_ == start and result.to == end
+        a, b = result.days
+        assert a.is_trading_day and not b.is_trading_day
+        assert a.start_time == start + timedelta(hours=7)
+        assert a.end_time == start + timedelta(hours=16)
+        assert a.opening_auction_start_time is None and b.start_time is None
+        assert a.intervals[0].interval_type == "broker-session"
+        assert a.intervals[0].end == start + timedelta(hours=10)
+        assert b.intervals == ()
+        del response.exchanges[:]
+        missing = child.get_trading_schedule("TEST", from_=start, to=end)
+        assert not missing.exchange_returned and missing.days == ()
+    assert len(channels) == 1
+    assert [row[0] for row in calls] == ["TradingSchedules", "TradingSchedules"]
+    request = calls[0][1]
+    assert request.exchange == "TEST"
+    assert getattr(request, "from").ToDatetime(tzinfo=timezone.utc) == start
+    assert request.to.ToDatetime(tzinfo=timezone.utc) == end
+
+
+def test_schedule_rejects_bad_response(local_broker):
+    from datetime import timedelta
+
+    _, _, _, _, responses = local_broker
+    start = datetime(2026, 12, 16, tzinfo=timezone.utc)
+    end = start + timedelta(days=1)
+    response = instruments_pb2.TradingSchedulesResponse()
+    exchange = response.exchanges.add(exchange="other")
+    responses["TradingSchedules"] = response
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    with pytest.raises(ValueError, match="exchange"):
+        client.get_trading_schedule("TEST", from_=start, to=end)
+    exchange.exchange = "TEST"
+    day = exchange.days.add()
+    with pytest.raises(ValueError, match="date"):
+        client.get_trading_schedule("TEST", from_=start, to=end)
+    day.date.FromDatetime(start)
+    row = day.intervals.add(type="bad")
+    row.interval.start_ts.FromDatetime(end)
+    row.interval.end_ts.FromDatetime(start)
+    with pytest.raises(ValueError, match="interval"):
+        client.get_trading_schedule("TEST", from_=start, to=end)
+    del day.intervals[:]
+    exchange.days.add().CopyFrom(day)
+    with pytest.raises(ValueError, match="duplicate trading day"):
+        client.get_trading_schedule("TEST", from_=start, to=end)
+
+
+@pytest.mark.parametrize("case", ["naive", "reverse", "long", "empty-exchange", "uid"])
+def test_reference_invalid_inputs_before_rpc(case):
+    from datetime import timedelta
+
+    def forbidden(*args):
+        pytest.fail("invalid reference input reached transport")
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None), client_factory=forbidden)
+    start = datetime(2026, 12, 16, tzinfo=timezone.utc)
+    end = start + timedelta(days=7)
+    exchange = "TEST"
+    if case == "naive":
+        start = start.replace(tzinfo=None)
+    elif case == "reverse":
+        start, end = end, start
+    elif case == "long":
+        end += timedelta(seconds=1)
+    elif case == "empty-exchange":
+        exchange = ""
+    if case == "uid":
+        with pytest.raises(ValueError):
+            client.get_futures_margin(" ")
+    else:
+        with pytest.raises(ValueError):
+            client.get_trading_schedule(exchange, from_=start, to=end)
+
+
+def test_futures_margin_pinned_contract(local_broker):
+    from decimal import Decimal
+
+    calls, _, behavior, _, responses = local_broker
+    response = instruments_pb2.GetFuturesMarginResponse()
+    response.initial_margin_on_buy.currency = "rub"
+    response.initial_margin_on_buy.units = 100
+    response.initial_margin_on_buy.nano = 125000000
+    response.initial_margin_on_sell.currency = "usd"
+    response.initial_margin_on_sell.units = 90
+    response.min_price_increment.nano = 100000000
+    response.min_price_increment_amount.nano = 250000000
+    responses["GetFuturesMargin"] = response
+    delays = []
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None), sleep_func=delays.append)
+    behavior.append(grpc.StatusCode.UNAVAILABLE)
+    result = client.get_futures_margin("future")
+    assert result.requested_instrument_uid == "future"
+    assert (result.initial_margin_on_buy, result.buy_currency) == (Decimal("100.125"), "rub")
+    assert (result.initial_margin_on_sell, result.sell_currency) == (Decimal("90"), "usd")
+    assert result.min_price_increment == Decimal("0.1")
+    assert result.min_price_increment_amount == Decimal("0.25")
+    assert delays == [0.5]
+    assert [row[0] for row in calls] == ["GetFuturesMargin", "GetFuturesMargin"]
+    assert all(row[1].instrument_id == "future" and not row[1].figi for row in calls)

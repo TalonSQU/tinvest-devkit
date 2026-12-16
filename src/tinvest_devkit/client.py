@@ -21,6 +21,10 @@ from t_tech.invest.exceptions import RequestError
 
 from tinvest_devkit._transport import DEFAULT_RPC_TIMEOUT_SECONDS, open_read_services, validate_rpc_timeout
 from tinvest_devkit.config import Settings
+from tinvest_devkit.instrument_reference import (
+    FuturesMargin, TradingSchedule, map_futures_margin, map_trading_schedule,
+    schedule_window,
+)
 from tinvest_devkit.market_history import (
     ClosePriceBatch, TradeSource, TradeTape, close_price_uids,
     map_close_prices, map_trade_tape, trade_window,
@@ -302,6 +306,25 @@ class TInvestReadClient:
             response = self._call_with_retry(
                 lambda: client.instruments.options_by(basic_asset_uid=basic_asset_uid))
         return map_option_chain(response, basic_asset_uid, expected_position_uid)
+
+    def get_trading_schedule(self, exchange: str, *, from_: datetime,
+                             to: datetime) -> TradingSchedule:
+        """Read a specific broker venue calendar, not real-time trade permission."""
+        require_uid(exchange, "exchange")
+        start, end = schedule_window(from_, to)
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.instruments.trading_schedules(
+                    exchange=exchange, from_=start, to=end))
+        return map_trading_schedule(response, exchange, start, end)
+
+    def get_futures_margin(self, instrument_uid: str) -> FuturesMargin:
+        """Read broker reference margin and tick parameters; no account inference."""
+        require_uid(instrument_uid, "instrument_uid")
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.instruments.get_futures_margin(instrument_id=instrument_uid))
+        return map_futures_margin(response, instrument_uid)
 
     def get_instrument(self, instrument_uid: str) -> Instrument:
         if not isinstance(instrument_uid, str) or not instrument_uid.strip():
