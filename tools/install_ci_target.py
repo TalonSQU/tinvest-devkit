@@ -12,12 +12,15 @@ from pathlib import Path
 import platform
 import subprocess
 import sys
+import tempfile
 import venv
 
 if __package__:
     from .prepare_build_wheelhouse import clean_env, parse_lock, verify_wheelhouse
+    from .reproduce_wheel import copy_checkout
 else:
     from prepare_build_wheelhouse import clean_env, parse_lock, verify_wheelhouse
+    from reproduce_wheel import copy_checkout
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES = {"ci", "stack"}
@@ -37,7 +40,7 @@ def paths_for(root, profile, system):
     return work, work / "venv" / ("Scripts/python.exe" if system == "win32" else "bin/python")
 
 
-def commands(python, lock, work, wheelhouse):
+def commands(python, lock, work, wheelhouse, source):
     pip = [str(python), "-I", "-m", "pip", "--isolated", "--disable-pip-version-check", "--no-input"]
     build = ["install", "--no-index", "--find-links", str(wheelhouse), "--no-cache-dir",
              "--no-deps", "--build-constraint", str(ROOT / "constraints-build.txt")]
@@ -49,7 +52,7 @@ def commands(python, lock, work, wheelhouse):
                         "--destination", str(wheelhouse)]),
         ("sdk", pip + build + ["--require-hashes", "--report", str(work / "sdk.json"),
                                "-r", str(ROOT / "locks/sdk-source.txt")]),
-        ("devkit", pip + build + [str(ROOT)]),
+        ("devkit", pip + build + [str(source)]),
         ("inventory", [str(python), "-B", str(ROOT / "tools/check_inventory.py"),
                        "--report", str(work / "wheels.json"), "--report", str(work / "sdk.json")]),
         ("pip_check", pip + ["check"]),
@@ -90,10 +93,16 @@ def main():
         venv.EnvBuilder(with_pip=True).create(work / "venv")
         env = clean_env()
         pins = parse_lock((ROOT / "locks/build-tools.txt").read_text(encoding="utf-8"))
-        for stage, argv in commands(python, lock, work, wheelhouse):
-            subprocess.run(argv, cwd=ROOT, env=env, check=True, timeout=300)
-            if stage in {"wheelhouse", "sdk", "devkit"}:
-                verify_wheelhouse(wheelhouse, pins)
+        stage = "source_copy"
+        with tempfile.TemporaryDirectory(prefix="tdk-ci-source-", dir=work) as temporary:
+            source = Path(temporary) / "source"
+            copy_checkout(source)
+            for stage, argv in commands(python, lock, work, wheelhouse, source):
+                subprocess.run(argv, cwd=ROOT, env=env, check=True, timeout=300)
+                if stage in {"wheelhouse", "sdk", "devkit"}:
+                    verify_wheelhouse(wheelhouse, pins)
+        if source.exists():
+            raise RuntimeError("temporary build source retained")
         stage = "export"
         # CI needs the same interpreter for tests, build, and the Linux namespace
         # test; Stack deliberately keeps its separate host-side scanner Python.
@@ -102,7 +111,8 @@ def main():
             export_path(Path(os.environ["GITHUB_PATH"]), str(python.parent))
         print("CI_TARGET_SETUP " + json.dumps({"status": "PASS", "profile": args.profile,
               "target": target, "hash_locked_target": True, "verified_build_wheelhouse": True,
-              "inventory_verified": True, "bootstrap_profile": "SEPARATE"}, sort_keys=True))
+              "inventory_verified": True, "bootstrap_profile": "SEPARATE",
+              "temporary_source_removed": True}, sort_keys=True))
         return 0
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
         print("CI_TARGET_SETUP " + json.dumps({"status": "BLOCKED", "stage": stage,

@@ -25,15 +25,15 @@ def test_clean_checkout_and_worktree(checkout):
 
 
 def test_phase_contract(checkout):
-    (checkout / "build").mkdir()
-    assert gate.inspect_root(checkout, "checkout")["unexpected"] == ["build"]
     assert not any(gate.inspect_root(checkout, "installed").values())
     (checkout / ".pytest_cache").mkdir()
     assert gate.inspect_root(checkout, "installed")["unexpected"] == [".pytest_cache"]
     assert not any(gate.inspect_root(checkout, "tested").values())
+    (checkout / "build").mkdir()
     (checkout / "dist").mkdir()
-    assert gate.inspect_root(checkout, "tested")["unexpected"] == ["dist"]
-    assert not any(gate.inspect_root(checkout, "built").values())
+    for phase in ("tested", "built"):
+        assert gate.inspect_root(checkout, phase)["unexpected"] == ["build", "dist"]
+    assert not any(gate.inspect_root(checkout, "development").values())
 
 
 def test_local_protected_objects_are_not_ci_outputs(checkout):

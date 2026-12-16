@@ -25,7 +25,9 @@ def test_target_rejects_unsupported(args):
 def test_same_commands_for_profiles(tmp_path):
     for profile in ("ci", "stack"):
         work, py = paths_for(tmp_path, profile, "win32")
-        rows = dict(commands(py, Path("lock.txt"), work, tmp_path / "wheelhouse"))
+        source = work / "isolated-source"
+        rows = dict(commands(py, Path("lock.txt"), work, tmp_path / "wheelhouse", source))
+        assert rows["devkit"][-1] == str(source)
         assert list(rows) == ["target_wheels", "wheelhouse", "sdk", "devkit", "inventory", "pip_check"]
         assert "--require-hashes" in rows["target_wheels"]
         assert "--require-hashes" in rows["sdk"]
