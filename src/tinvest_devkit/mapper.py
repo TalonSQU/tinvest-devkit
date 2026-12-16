@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from t_tech.invest import (
@@ -12,7 +13,11 @@ from t_tech.invest import (
     Quotation,
 )
 
-from t_tech.invest.grpc.operations import PositionsResponse as GeneratedPositionsResponse
+from t_tech.invest._grpc_helpers import PLACEHOLDER
+from t_tech.invest.grpc.operations import (
+    PortfolioResponse as GeneratedPortfolioResponse,
+    PositionsResponse as GeneratedPositionsResponse,
+)
 
 from tinvest_devkit.models import (
     HistoricCandle,
@@ -32,6 +37,7 @@ from tinvest_devkit.models import (
     SecurityPosition,
     Trade,
     WithdrawLimitsSnapshot,
+    VirtualPortfolioPosition,
 )
 
 
@@ -243,6 +249,45 @@ def map_positions_response(
     )
 
 
+def _optional_money(value, field: str) -> MoneyPosition | None:
+    raw = getattr(value, field, None)
+    return None if raw is None or raw is PLACEHOLDER else map_money_position(raw)
+
+
+def _optional_quotation(value, field: str) -> Decimal | None:
+    raw = getattr(value, field, None)
+    return None if raw is None or raw is PLACEHOLDER else quotation_to_decimal(raw)
+
+
+def _portfolio_class_code(value) -> str | None:
+    raw = getattr(value, "class_code", None)
+    return None if raw is PLACEHOLDER else raw or None
+
+
+def map_virtual_portfolio_position(value) -> VirtualPortfolioPosition:
+    date = value.expire_date
+    if date is PLACEHOLDER or date is None:
+        date = None
+    elif not isinstance(date, datetime) or date.utcoffset() is None:
+        raise ValueError("invalid virtual position expiry")
+    elif date == datetime(1970, 1, 1, tzinfo=timezone.utc):
+        # The pinned SDK converts an absent Timestamp to epoch.
+        date = None
+    else:
+        date = date.astimezone(timezone.utc)
+    return VirtualPortfolioPosition(
+        position_uid=value.position_uid, instrument_uid=value.instrument_uid,
+        figi=value.figi, instrument_type=value.instrument_type, ticker=value.ticker,
+        class_code=_portfolio_class_code(value), quantity=quotation_to_decimal(value.quantity),
+        average_position_price=map_money_position(value.average_position_price),
+        expected_yield=quotation_to_decimal(value.expected_yield),
+        expected_yield_fifo=quotation_to_decimal(value.expected_yield_fifo),
+        expire_date=date, current_price=map_money_position(value.current_price),
+        average_position_price_fifo=map_money_position(value.average_position_price_fifo),
+        daily_yield=map_money_position(value.daily_yield),
+    )
+
+
 def map_portfolio_position(
     value,
 ) -> PortfolioPosition:
@@ -298,12 +343,20 @@ def map_portfolio_position(
         daily_yield_currency=(
             value.daily_yield.currency
         ),
+        class_code=_portfolio_class_code(value),
+        current_nkd=_optional_money(value, "current_nkd"),
+        average_position_price_pt=_optional_quotation(value, "average_position_price_pt"),
+        var_margin=_optional_money(value, "var_margin"),
+        var_margin_settled=_optional_money(value, "var_margin_settled"),
     )
 
 
 def map_portfolio_response(
-    response: PortfolioResponse,
+    response: PortfolioResponse | GeneratedPortfolioResponse,
 ) -> PortfolioSnapshot:
+    virtual = getattr(response, "virtual_positions", PLACEHOLDER)
+    if virtual is PLACEHOLDER or virtual is None:
+        virtual = ()
     return PortfolioSnapshot(
         account_id=response.account_id,
         total_amount_shares=(
@@ -372,6 +425,7 @@ def map_portfolio_response(
             map_portfolio_position(value)
             for value in response.positions
         ),
+        virtual_positions=tuple(map_virtual_portfolio_position(value) for value in virtual),
     )
 
 def map_historic_candle(

@@ -169,6 +169,31 @@ class PortfolioPosition:
     expected_yield_fifo: Decimal
     daily_yield: Decimal
     daily_yield_currency: str
+    class_code: str | None = None
+    current_nkd: MoneyPosition | None = None
+    average_position_price_pt: Decimal | None = None
+    var_margin: MoneyPosition | None = None
+    var_margin_settled: MoneyPosition | None = None
+
+
+@dataclass(frozen=True)
+class VirtualPortfolioPosition:
+    """Broker-reported virtual position; not a physical holding."""
+
+    position_uid: str
+    instrument_uid: str
+    figi: str
+    instrument_type: str
+    ticker: str
+    class_code: str | None
+    quantity: Decimal
+    average_position_price: MoneyPosition
+    expected_yield: Decimal
+    expected_yield_fifo: Decimal
+    expire_date: datetime | None
+    current_price: MoneyPosition
+    average_position_price_fifo: MoneyPosition
+    daily_yield: MoneyPosition
 
 
 @dataclass(frozen=True)
@@ -189,6 +214,7 @@ class PortfolioSnapshot:
     daily_yield_currency: str
     daily_yield_relative: Decimal
     positions: tuple[PortfolioPosition, ...]
+    virtual_positions: tuple[VirtualPortfolioPosition, ...] = ()
 
 @dataclass(frozen=True)
 class HistoricCandle:

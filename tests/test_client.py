@@ -484,7 +484,7 @@ def test_get_positions_returns_snapshot() -> None:
 def test_get_portfolio_passes_account_id(
     monkeypatch,
 ) -> None:
-    expected = object()
+    expected = SimpleNamespace(account_id="account-xyz")
 
     service = FakeOperationsService(
         portfolio_response=object()
@@ -511,6 +511,16 @@ def test_get_portfolio_passes_account_id(
             "account_id": "account-xyz",
         }
     ]
+
+
+@pytest.mark.parametrize("returned_id", ["other-account", ""])
+def test_direct_portfolio_rejects_mismatched_response(monkeypatch, returned_id):
+    FakeSdkClient.operations_service = FakeOperationsService(portfolio_response=object())
+    monkeypatch.setattr("tinvest_devkit.client.map_portfolio_response",
+                        lambda response: SimpleNamespace(account_id=returned_id))
+    client = TInvestReadClient(make_settings("account-1"), client_factory=FakeSdkClient)
+    with pytest.raises(AccountScopeError, match="response account_id"):
+        client.get_portfolio()
 
 
 def test_get_portfolio_requires_account_id() -> None:
