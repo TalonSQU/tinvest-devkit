@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.57 — candidate
+
+- GetAssetBy: clearing certificate by asset UID, type and oneof validation, exact nominal with wire-presence validation through the pinned protobuf stub; existing read-only transport, deadlines and retries.
+
 ## 0.1.56 — candidate
 
 - Additional GetPortfolio fields from the pinned SDK, separate virtual positions and account_id validation for direct calls as well. No trading operations or derived aggregate margin.

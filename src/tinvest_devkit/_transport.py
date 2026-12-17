@@ -12,6 +12,8 @@ from t_tech.invest.channels import create_channel
 from t_tech.invest.metadata import get_metadata
 from t_tech.invest import CandleInterval, GetOperationsByCursorRequest, InstrumentIdType
 from t_tech.invest._grpc_helpers import PLACEHOLDER
+from t_tech.invest._errors import handle_request_error
+from t_tech.invest.grpc import instruments_pb2, instruments_pb2_grpc
 from t_tech.invest.grpc import instruments, marketdata, operations, orders, stoporders, users
 
 from tinvest_devkit._sdk_logging import safe_sdk_call
@@ -69,6 +71,8 @@ class _UsersRead:
 class _InstrumentsRead:
     def __init__(self, channel, metadata):
         self._service = instruments.InstrumentsService(channel, metadata)
+        self._channel = channel
+        self._metadata = metadata
 
     @safe_sdk_call
     def get_instrument_by(self, *, id_type: InstrumentIdType, id: str):
@@ -139,6 +143,15 @@ class _InstrumentsRead:
         return self._service.get_bond_events(instruments.GetBondEventsRequest(
             instrument_id=instrument_id, from_=from_, to=to,
             type=instruments.GetBondEventsRequest.EventType(kind)))
+
+    @safe_sdk_call
+    @handle_request_error("GetAssetBy")
+    def get_clearing_certificate(self, *, asset_uid: str):
+        # The SDK's generated dataclass loses presence of nominal and oneof
+        # fields. Use its pinned protobuf stub on the same bounded channel.
+        stub = instruments_pb2_grpc.InstrumentsServiceStub(self._channel)
+        return stub.GetAssetBy(
+            instruments_pb2.AssetRequest(id=asset_uid), metadata=self._metadata)
 
     @safe_sdk_call
     def get_assets(self, *, scope: int, kind: int | None):

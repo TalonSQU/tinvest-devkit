@@ -43,8 +43,8 @@ from tinvest_devkit.order_reads import (
     map_order, map_orders, map_stop_orders,
 )
 from tinvest_devkit.catalog import (
-    AssetCatalog, CatalogKind, CatalogScope, OptionChain, OptionContract,
-    map_asset_catalog, map_option, map_option_chain, require_uid,
+    AssetCatalog, CatalogKind, CatalogScope, ClearingCertificate, OptionChain, OptionContract,
+    map_asset_catalog, map_clearing_certificate, map_option, map_option_chain, require_uid,
 )
 from tinvest_devkit.mapper import (
     map_historic_candle,
@@ -306,6 +306,14 @@ class TInvestReadClient:
                 lambda: client.instruments.get_assets(scope=int(scope),
                                                        kind=None if kind is None else int(kind)))
         return map_asset_catalog(response, scope, kind)
+
+    def get_clearing_certificate(self, asset_uid: str) -> ClearingCertificate:
+        """Read a clearing certificate by asset UID, preserving nominal presence."""
+        require_uid(asset_uid, "asset_uid")
+        with self.client_factory(self.settings.token) as client:
+            response = self._call_with_retry(
+                lambda: client.instruments.get_clearing_certificate(asset_uid=asset_uid))
+        return map_clearing_certificate(response, asset_uid)
 
     def get_option_chain(self, basic_asset_uid: str, *,
                          expected_position_uid: str | None = None) -> OptionChain:

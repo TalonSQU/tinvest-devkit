@@ -52,7 +52,7 @@ def local_broker(monkeypatch, request):
 
     services = (
         (users_pb2, "UsersService", ("GetAccounts",)),
-        (instruments_pb2, "InstrumentsService", ("GetInstrumentBy", "FindInstrument", "GetAssets", "OptionsBy",
+        (instruments_pb2, "InstrumentsService", ("GetInstrumentBy", "FindInstrument", "GetAssets", "GetAssetBy", "OptionsBy",
                                                    "TradingSchedules", "GetFuturesMargin", "BondBy", "CurrencyBy",
                                                    "GetBondCoupons", "GetDividends", "GetBondEvents",
                                                    "ShareBy", "EtfBy", "FutureBy", "OptionBy", "StructuredNoteBy",
@@ -1463,3 +1463,80 @@ def test_withdraw_limits_requires_account_without_default():
                               client_factory=forbidden)
     with pytest.raises(ValueError, match="account_id"):
         client.get_withdraw_limits()
+
+
+def _clearing_response():
+    response = instruments_pb2.AssetResponse()
+    asset = response.asset
+    asset.uid = "asset"
+    asset.type = 4
+    asset.name = "Synthetic certificate"
+    asset.security.type = "clearing_certificate"
+    asset.security.isin = "SYNTHETIC"
+    certificate = asset.security.clearing_certificate
+    certificate.nominal.units = 123
+    certificate.nominal.nano = 456
+    certificate.nominal_currency = "rub"
+    asset.instruments.add(uid="instrument", instrument_kind=8)
+    return response
+
+
+def test_clearing_certificate_wire_contract(local_broker, monkeypatch):
+    from decimal import Decimal
+    calls, channels, behavior, _, responses = local_broker
+    forwarded = _capture_forwarded_timeouts(monkeypatch)
+    responses["GetAssetBy"] = _clearing_response()
+    behavior.append(grpc.StatusCode.UNAVAILABLE)
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None),
+                               retry_delay_seconds=0, rpc_timeout_seconds=5)
+    with client.session() as child:
+        card = child.get_clearing_certificate("asset")
+        assert card.asset_uid == "asset"
+        assert card.name == "Synthetic certificate"
+        assert card.isin == "SYNTHETIC"
+        assert card.nominal == Decimal("123.000000456")
+        assert card.nominal_currency == "rub"
+        assert card.instruments[0].uid == "instrument"
+        responses["GetAssetBy"].asset.security.clearing_certificate.nominal.Clear()
+        responses["GetAssetBy"].asset.security.clearing_certificate.nominal.SetInParent()
+        assert child.get_clearing_certificate("asset").nominal == Decimal(0)
+    assert len(channels) == 1
+    assert [row[0] for row in calls] == ["GetAssetBy"] * 3
+    assert all(row[1].id == "asset" and row[2]["authorization"] == "Bearer synthetic"
+               for row in calls)
+    assert forwarded == [5.0] * 3
+
+
+@pytest.mark.parametrize("defect", ["missing_asset", "wrong_uid", "wrong_type", "wrong_oneof",
+                                    "missing_nominal", "missing_currency", "duplicate_instrument"])
+def test_clearing_certificate_rejects_malformed_response(local_broker, defect):
+    _, _, _, _, responses = local_broker
+    response = _clearing_response()
+    asset = response.asset
+    if defect == "missing_asset":
+        response.ClearField("asset")
+    elif defect == "wrong_uid":
+        asset.uid = "other"
+    elif defect == "wrong_type":
+        asset.security.type = "share"
+    elif defect == "wrong_oneof":
+        asset.security.share.SetInParent()
+    elif defect == "missing_nominal":
+        asset.security.clearing_certificate.ClearField("nominal")
+    elif defect == "missing_currency":
+        asset.security.clearing_certificate.nominal_currency = ""
+    else:
+        asset.instruments.add(uid="instrument")
+    responses["GetAssetBy"] = response
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None))
+    with pytest.raises(ValueError):
+        client.get_clearing_certificate("asset")
+
+
+@pytest.mark.parametrize("uid", ["", " ", None, "asset uid"])
+def test_clearing_certificate_rejects_bad_uid_before_transport(uid):
+    def forbidden(*args):
+        pytest.fail("invalid asset UID reached transport")
+    client = TInvestReadClient(Settings(token="synthetic", account_id=None), client_factory=forbidden)
+    with pytest.raises(ValueError, match="asset_uid"):
+        client.get_clearing_certificate(uid)
