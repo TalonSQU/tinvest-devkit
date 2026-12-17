@@ -43,8 +43,8 @@ from tinvest_devkit.market_history import (
     map_close_prices, map_trade_tape, trade_window,
 )
 from tinvest_devkit.order_reads import (
-    OrderIdKind, OrderPriceKind, OrderSnapshot, StopOrderSnapshot,
-    map_order, map_orders, map_stop_orders,
+    OrderIdKind, OrderPriceKind, OrderSnapshot, StopOrderSnapshot, OrderStatus, OrderWindow,
+    map_order, map_orders, map_stop_orders, map_order_window, order_window,
 )
 from tinvest_devkit.catalog import (
     AssetCatalog, CatalogKind, CatalogScope, ClearingCertificate, OptionChain, OptionContract,
@@ -929,6 +929,17 @@ class AccountReadScope:
             response = self._client._call_with_retry(
                 lambda: services.order_reads.get_active_orders(account_id=self.account_id))
         return map_orders(response.orders, self.account_id)
+
+    def get_orders_in_window(self, *, from_: datetime, to: datetime,
+                             statuses: tuple[OrderStatus, ...]) -> OrderWindow:
+        """Read a filtered one-hour window; the broker restricts history to today."""
+        start, end = order_window(from_, to, statuses)
+        with self._client.client_factory(self._client.settings.token) as services:
+            response = self._client._call_with_retry(
+                lambda: services.order_reads.get_orders_in_window(
+                    account_id=self.account_id, from_=start, to=end,
+                    statuses=tuple(int(status) for status in statuses)))
+        return map_order_window(response, self.account_id, start, end, statuses)
 
     def get_order_state(
         self, order_id: str, *, id_kind: OrderIdKind = OrderIdKind.EXCHANGE,

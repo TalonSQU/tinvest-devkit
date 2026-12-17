@@ -1670,3 +1670,42 @@ def test_report_generation_bad_ack_is_uncertain(local_broker, variant, task_id):
     with pytest.raises(ReportTaskUncertain):
         _submit_synthetic_report()
     assert [name for name, *_ in calls] == ["GetAccounts", "GetBrokerReport"]
+
+
+def test_filtered_orders_wire_window(local_broker):
+    from tinvest_devkit.client import AccountReadScope
+    from tinvest_devkit.models import Account
+    from tinvest_devkit.order_reads import OrderStatus
+    calls, _, _, _, responses = local_broker
+    account_response = users_pb2.GetAccountsResponse()
+    account_response.accounts.add(id="synthetic-account", name="Synthetic", type=1, status=2)
+    responses["GetAccounts"] = account_response
+    response = orders_pb2.GetOrdersResponse()
+    row = response.orders.add(order_id="order", execution_report_status=1,
+                              lots_requested=2, lots_executed=2)
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    end = datetime(2026, 1, 1, 1, tzinfo=timezone.utc)
+    row.order_date.FromDatetime(start)
+    row.order_date.nanos = 123456789
+    row.initial_order_price.SetInParent()
+    stage = row.stages.add(trade_id="trade", quantity=2)
+    stage.execution_time.SetInParent()
+    responses["GetOrders"] = response
+    client = TInvestReadClient(Settings(token="synthetic-token"), retry_attempts=1)
+    scope = client.for_account("synthetic-account")
+    result = scope.get_orders_in_window(from_=start, to=end, statuses=(OrderStatus.FILL,))
+    assert result.requested_account_id == "synthetic-account"
+    assert len(result.orders) == 1
+    item = result.orders[0]
+    assert item.order_date_nanos == 123456789 and item.order_date.microsecond == 123456
+    assert "executed_commission" in item.missing_message_fields
+    assert "initial_order_price" not in item.missing_message_fields
+    assert item.fills[0].execution_time_nanos == 0
+    assert "price" in item.fills[0].missing_message_fields
+    assert [name for name, *_ in calls] == ["GetAccounts", "GetOrders"]
+    request = calls[1][1]
+    assert request.account_id == "synthetic-account" and request.HasField("advanced_filters")
+    filters = request.advanced_filters
+    assert getattr(filters, "from").ToDatetime(tzinfo=timezone.utc) == start
+    assert filters.to.ToDatetime(tzinfo=timezone.utc) == end
+    assert list(filters.execution_status) == [1]
