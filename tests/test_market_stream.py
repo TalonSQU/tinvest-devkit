@@ -551,3 +551,28 @@ def test_recovery_wire_reopens_after_deadline(stream_server, monkeypatch, kind):
     for channel in opened:
         with pytest.raises(ValueError):
             channel.unary_unary("/unused")(b"", timeout=0.1)
+
+
+
+def test_snapshot_view_wire_gap_and_context_invalidation(stream_server, monkeypatch):
+    from tinvest_devkit import snapshot_view as view
+    from tinvest_devkit import market_recovery as recovery
+    messages, calls, opened = stream_server
+    messages.extend([ack(), price()])
+    monkeypatch.setattr(recovery, "sleep", lambda seconds: None)
+    monkeypatch.setattr(view, "time_ns", lambda: 1_000_000_000)
+    monkeypatch.setattr(view, "monotonic_ns", lambda: 100)
+    with view.open_last_price_view(SETTINGS, (UID,), duration_seconds=1, max_sessions=2) as snapshot:
+        next(snapshot)
+        next(snapshot)
+        result = snapshot.read(UID, price_type=1, max_age_ns=1_000_000_000)
+        assert result.status is view.SnapshotStatus.OBSERVED_WITHIN_AGE_LIMIT
+        assert result.value.time.nanos == 123456789
+        assert isinstance(next(snapshot), recovery.SnapshotSessionGap)
+        assert snapshot.read(UID, price_type=1, max_age_ns=1_000_000_000).value is None
+        next(snapshot)
+        assert snapshot.read(UID, price_type=1, max_age_ns=1_000_000_000).status is view.SnapshotStatus.MISSING
+        next(snapshot)
+        assert snapshot.read(UID, price_type=1, max_age_ns=1_000_000_000).generation == 2
+    assert len(calls) == len(opened) == 2
+    assert snapshot.read(UID, price_type=1, max_age_ns=1_000_000_000).status is view.SnapshotStatus.CLOSED
