@@ -1607,3 +1607,66 @@ def test_broker_report_wire_read_only(local_broker):
     response.generate_broker_report_response.task_id = "unexpected"
     with pytest.raises(BrokerReportError, match="variant"):
         client.get_broker_report_page("synthetic-task")
+
+
+def _report_generation_fixtures(responses, *, accounts=1, task_id="synthetic-task", variant=True):
+    user_response = users_pb2.GetAccountsResponse()
+    for _ in range(accounts):
+        user_response.accounts.add(id="synthetic-account")
+    responses["GetAccounts"] = user_response
+    report = operations_pb2.BrokerReportResponse()
+    if variant:
+        report.generate_broker_report_response.SetInParent()
+        report.generate_broker_report_response.task_id = task_id
+    else:
+        report.get_broker_report_response.SetInParent()
+    responses["GetBrokerReport"] = report
+
+
+def _submit_synthetic_report():
+    from tinvest_devkit.report_tasks import request_broker_report
+    return request_broker_report(
+        Settings(token="synthetic-token"), account_id="synthetic-account",
+        from_=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        to=datetime(2026, 1, 2, tzinfo=timezone.utc),
+        confirm=True, rpc_timeout_seconds=5)
+
+
+def test_report_generation_is_explicit_and_single_call(local_broker):
+    calls, channels, _, _, responses = local_broker
+    _report_generation_fixtures(responses)
+    result = _submit_synthetic_report()
+    assert result.task_id == "synthetic-task"
+    assert result.requested_account_id == "synthetic-account"
+    assert [name for name, *_ in calls] == ["GetAccounts", "GetBrokerReport"]
+    _, request, metadata, deadline = calls[1]
+    assert request.WhichOneof("payload") == "generate_broker_report_request"
+    payload = request.generate_broker_report_request
+    assert payload.account_id == "synthetic-account"
+    assert getattr(payload, "from").ToDatetime(tzinfo=timezone.utc) == result.from_
+    assert payload.to.ToDatetime(tzinfo=timezone.utc) == result.to
+    assert metadata["authorization"] == "Bearer synthetic-token" and deadline > 0
+    assert len(channels) == 1
+    with pytest.raises(ValueError):
+        channels[0].unary_unary("/unused")(b"", timeout=0.1)
+    assert not hasattr(TInvestReadClient, "request_broker_report")
+
+
+@pytest.mark.parametrize("accounts", [0, 2])
+def test_report_generation_requires_unique_account(local_broker, accounts):
+    from tinvest_devkit.report_tasks import ReportTaskNotSubmitted
+    calls, _, _, _, responses = local_broker
+    _report_generation_fixtures(responses, accounts=accounts)
+    with pytest.raises(ReportTaskNotSubmitted):
+        _submit_synthetic_report()
+    assert [name for name, *_ in calls] == ["GetAccounts"]
+
+
+@pytest.mark.parametrize("variant,task_id", [(False, "ignored"), (True, ""), (True, "bad task")])
+def test_report_generation_bad_ack_is_uncertain(local_broker, variant, task_id):
+    from tinvest_devkit.report_tasks import ReportTaskUncertain
+    calls, _, _, _, responses = local_broker
+    _report_generation_fixtures(responses, task_id=task_id, variant=variant)
+    with pytest.raises(ReportTaskUncertain):
+        _submit_synthetic_report()
+    assert [name for name, *_ in calls] == ["GetAccounts", "GetBrokerReport"]

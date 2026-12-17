@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.62 — candidate
+
+- Separate explicit broker report generation: account and date checks, one invocation without retries, unknown acknowledgement distinct from no submission. Read-only client unchanged.
+
 ## 0.1.61 — candidate
 
 - Read existing GetBrokerReport tasks (read oneof), wire presence, all 27 fields, Decimal, exact UTC seconds/nanos and bounded checked pagination. No generation or ledger reconciliation.

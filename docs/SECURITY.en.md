@@ -79,3 +79,7 @@ Since 0.1.41 read-only AccountReadScope exposes GetOrders, GetOrderState and Get
 ## Explicit historical archive download
 
 `history_download` is not invoked by the default gRPC client or on import. The only HTTPS origin is fixed; token appears only in Authorization, no redirects or automatic retries, no error bodies exposed. Python/platform trust is not replaced with SDK roots, no TLS bypass. HTTP/ZIP size, directory and rows are bounded; temporary file closes after context exit. Synthetic HTTPS loopback tests trusted, untrusted and wrong-SAN certificates; live broker HTTPS is unverified. Do not publish tokens or downloaded archives.
+
+## Report generation
+
+Separate opt-in `report_tasks` is not a TInvestReadClient/AccountReadScope method and does not run on import. Requires confirm=True, explicit account_id and its unique match in GetAccounts; report creation changes server state but is not a trading mutation. No automatic retries, polling or real credentials in CI. Unknown acknowledgement is not rejection; never automatically resubmit. Do not publish task IDs or financial data.
