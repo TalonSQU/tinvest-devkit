@@ -263,3 +263,167 @@ def test_bad_book_parameters_no_network(monkeypatch, kwargs):
     with pytest.raises(ValueError):
         with open_order_book_stream(SETTINGS, (UID,), **kwargs):
             pytest.fail("invalid stream opened")
+
+
+
+def trade_ack(source=3):
+    response = pb.MarketDataResponse()
+    payload = response.subscribe_trades_response
+    payload.trade_source = source
+    payload.trade_subscriptions.add(instrument_uid=UID, stream_id="stream", subscription_id="sub",
+                                    subscription_action=1, subscription_status=1)
+    return response
+
+
+def trade(source=1):
+    response = pb.MarketDataResponse()
+    row = response.trade
+    row.instrument_uid = UID
+    row.trade_source = source
+    row.price.units = 10
+    row.quantity = 2
+    row.direction = 1
+    row.time.nanos = 123456789
+    return response
+
+
+def test_trade_stream_preserves_equal_anonymous_events(stream_server):
+    from tinvest_devkit.market_stream import TradeStreamReady, StreamTrade, open_trade_stream
+    messages, calls, _ = stream_server
+    messages.extend([trade_ack(), trade(), trade(), trade(2)])
+    with open_trade_stream(SETTINGS, (UID,), duration_seconds=5) as stream:
+        assert isinstance(next(stream), TradeStreamReady)
+        first, second, dealer = next(stream), next(stream), next(stream)
+        assert isinstance(first, StreamTrade) and first == second
+        assert first.price == Decimal(10) and first.quantity_lots == 2
+        assert first.time.nanos == 123456789 and dealer.source == 2
+    request = calls[0][0].subscribe_trades_request
+    assert request.trade_source == 3 and not request.with_open_interest
+
+
+@pytest.mark.parametrize("case", ["ack-source", "open-interest", "wrong-source", "zero-lots",
+                                  "absent-price", "absent-time"])
+def test_trade_invalid_wire(stream_server, case):
+    from tinvest_devkit.market_stream import open_trade_stream
+    from tinvest_devkit.market_history import TradeSource
+    messages, _, _ = stream_server
+    ack = trade_ack(1)
+    if case == "ack-source":
+        ack.subscribe_trades_response.trade_source = 3
+    elif case == "open-interest":
+        ack.subscribe_trades_response.trade_subscriptions[0].with_open_interest = True
+    messages.append(ack)
+    response = trade()
+    row = response.trade
+    if case == "wrong-source":
+        row.trade_source = 2
+    elif case == "zero-lots":
+        row.quantity = 0
+    elif case == "absent-price":
+        row.ClearField("price")
+    elif case == "absent-time":
+        row.ClearField("time")
+    messages.append(response)
+    with open_trade_stream(SETTINGS, (UID,), source=TradeSource.EXCHANGE, duration_seconds=5) as stream:
+        if case not in ("ack-source", "open-interest"):
+            next(stream)
+        with pytest.raises(MarketStreamError):
+            next(stream)
+
+
+def candle_ack(source=3):
+    response = pb.MarketDataResponse()
+    response.subscribe_candles_response.candles_subscriptions.add(
+        instrument_uid=UID, stream_id="stream", subscription_id="sub",
+        subscription_action=1, subscription_status=1, interval=1,
+        waiting_close=True, candle_source_type=source)
+    return response
+
+
+def candle(source=2):
+    response = pb.MarketDataResponse()
+    row = response.candle
+    row.instrument_uid = UID
+    row.interval = 1
+    row.candle_source_type = source
+    row.time.seconds = 60
+    row.last_trade_ts.seconds = 119
+    row.last_trade_ts.nanos = 123456789
+    row.open.units, row.high.units, row.low.units, row.close.units = 10, 12, 9, 11
+    row.volume = 6
+    row.volume_buy = 4
+    row.volume_sell = 2
+    return response
+
+
+def test_candle_request_and_event_enums_differ(stream_server):
+    from tinvest_devkit.market_stream import (
+        CandleRequestSource, CandleEventSource, CandleStreamReady, StreamCandle, open_candle_stream,
+    )
+    messages, calls, _ = stream_server
+    messages.extend([candle_ack(), candle(), candle(1)])
+    with open_candle_stream(SETTINGS, (UID,), source=CandleRequestSource.INCLUDE_WEEKEND,
+                            duration_seconds=5) as stream:
+        ready, dealer, exchange = next(stream), next(stream), next(stream)
+        assert isinstance(ready, CandleStreamReady) and ready.waiting_close
+        assert isinstance(dealer, StreamCandle) and dealer.source is CandleEventSource.DEALER_WEEKEND
+        assert exchange.source is CandleEventSource.EXCHANGE
+        assert dealer.high == Decimal(12) and dealer.low == Decimal(9)
+        assert dealer.last_trade_time.nanos == 123456789 and dealer.volume_lots == 6
+    payload = calls[0][0].subscribe_candles_request
+    assert payload.HasField("candle_source_type") and payload.candle_source_type == 3
+    assert payload.instruments[0].interval == 1 and payload.waiting_close
+
+
+@pytest.mark.parametrize("case", ["ack-absent-source", "ack-interval", "ack-wait", "wrong-source",
+                                  "wrong-interval", "absent-ohlc", "bad-ohlc", "negative-volume",
+                                  "invalid-time", "earlier-last"])
+def test_candle_invalid_wire(stream_server, case):
+    from tinvest_devkit.market_stream import open_candle_stream
+    messages, _, _ = stream_server
+    ack = candle_ack(1)
+    subscription = ack.subscribe_candles_response.candles_subscriptions[0]
+    if case == "ack-absent-source":
+        subscription.ClearField("candle_source_type")
+    elif case == "ack-interval":
+        subscription.interval = 2
+    elif case == "ack-wait":
+        subscription.waiting_close = False
+    messages.append(ack)
+    response = candle(1)
+    row = response.candle
+    if case == "wrong-source":
+        row.candle_source_type = 2
+    elif case == "wrong-interval":
+        row.interval = 2
+    elif case == "absent-ohlc":
+        row.ClearField("low")
+    elif case == "bad-ohlc":
+        row.high.units = 1
+    elif case == "negative-volume":
+        row.volume_sell = -1
+    elif case == "invalid-time":
+        row.time.nanos = -1
+    elif case == "earlier-last":
+        row.last_trade_ts.seconds = 59
+    messages.append(response)
+    with open_candle_stream(SETTINGS, (UID,), duration_seconds=5) as stream:
+        if not case.startswith("ack-"):
+            next(stream)
+        with pytest.raises(MarketStreamError):
+            next(stream)
+
+
+@pytest.mark.parametrize("kind,kwargs", [
+    ("trade", {"source": 1}), ("candle", {"source": 1}),
+    ("candle", {"interval": 1}), ("candle", {"waiting_close": 1}),
+])
+def test_bad_trade_candle_parameters_no_network(monkeypatch, kind, kwargs):
+    from tinvest_devkit.market_stream import open_trade_stream, open_candle_stream
+    def forbidden(*args, **kwargs):
+        pytest.fail("invalid inputs reached network")
+    monkeypatch.setattr(_transport, "create_channel", forbidden)
+    opener = open_trade_stream if kind == "trade" else open_candle_stream
+    with pytest.raises(ValueError):
+        with opener(SETTINGS, (UID,), **kwargs):
+            pytest.fail("invalid stream opened")

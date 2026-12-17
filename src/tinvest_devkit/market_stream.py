@@ -16,6 +16,7 @@ from tinvest_devkit.catalog import require_uid
 from tinvest_devkit.config import Settings
 from tinvest_devkit.mapper import quotation_to_decimal
 from tinvest_devkit.models import OrderBookLevel
+from tinvest_devkit.market_history import TradeSource
 
 MAX_STREAM_UIDS = 100
 MAX_STREAM_SECONDS = 3600
@@ -84,10 +85,10 @@ class StreamOrderBook:
     limit_down: Decimal | None
 
 
-def _time(value):
-    if not value.HasField("time"):
+def _time(value, field="time"):
+    if not value.HasField(field):
         raise MarketStreamError("stream timestamp absent")
-    stamp = value.time
+    stamp = getattr(value, field)
     if not -62135596800 <= stamp.seconds <= 253402300799 or not 0 <= stamp.nanos < 1_000_000_000:
         raise MarketStreamError("invalid stream timestamp")
     return ReportTime(stamp.seconds, stamp.nanos)
@@ -256,14 +257,8 @@ def open_last_price_stream(settings: Settings, instrument_uids: tuple[str, ...],
     request.subscribe_last_price_request.subscription_action = 1
     for uid in instrument_uids:
         request.subscribe_last_price_request.instruments.add(instrument_id=uid)
-    with _transport.create_channel(options=[("grpc.enable_retries", 0)]) as channel:
-        call = marketdata_pb2_grpc.MarketDataStreamServiceStub(channel).MarketDataServerSideStream(
-            request, metadata=_transport.get_metadata(settings.token), timeout=timeout)
-        stream = LastPriceStream(call, instrument_uids, max_messages)
-        try:
-            yield stream
-        finally:
-            stream.close()
+    with _open_stream(settings, request, timeout, LastPriceStream, instrument_uids, max_messages) as stream:
+        yield stream
 
 
 
@@ -303,11 +298,217 @@ def open_order_book_stream(settings: Settings, instrument_uids: tuple[str, ...],
     for uid in instrument_uids:
         request.subscribe_order_book_request.instruments.add(
             instrument_id=uid, depth=depth, order_book_type=int(book_type))
+    with _open_stream(settings, request, timeout, OrderBookStream, instrument_uids, max_messages, depth, book_type) as stream:
+        yield stream
+
+
+@contextmanager
+def _open_stream(settings, request, timeout, stream_type, *args):
     with _transport.create_channel(options=[("grpc.enable_retries", 0)]) as channel:
         call = marketdata_pb2_grpc.MarketDataStreamServiceStub(channel).MarketDataServerSideStream(
             request, metadata=_transport.get_metadata(settings.token), timeout=timeout)
-        stream = OrderBookStream(call, instrument_uids, max_messages, depth, book_type)
+        try:
+            stream = stream_type(call, *args)
+        except BaseException:
+            call.cancel()
+            raise
         try:
             yield stream
         finally:
             stream.close()
+
+
+class StreamCandleInterval(IntEnum):
+    MINUTE = 1
+    FIVE_MINUTES = 2
+    FIFTEEN_MINUTES = 3
+    HOUR = 4
+    DAY = 5
+    TWO_MINUTES = 6
+    THREE_MINUTES = 7
+    TEN_MINUTES = 8
+    THIRTY_MINUTES = 9
+    TWO_HOURS = 10
+    FOUR_HOURS = 11
+    WEEK = 12
+    MONTH = 13
+
+
+class CandleRequestSource(IntEnum):
+    EXCHANGE = 1
+    INCLUDE_WEEKEND = 3
+
+
+class CandleEventSource(IntEnum):
+    EXCHANGE = 1
+    DEALER_WEEKEND = 2
+
+
+@dataclass(frozen=True)
+class TradeStreamReady:
+    stream_id: str
+    subscriptions: tuple[PriceSubscription, ...]
+    source: TradeSource
+
+
+@dataclass(frozen=True)
+class StreamTrade:
+    """Anonymous event: identical events may represent distinct executions."""
+    instrument_uid: str
+    figi: str
+    ticker: str
+    class_code: str
+    price: Decimal
+    time: ReportTime
+    quantity_lots: int
+    direction: int
+    source: int
+
+
+@dataclass(frozen=True)
+class CandleStreamReady:
+    stream_id: str
+    subscriptions: tuple[PriceSubscription, ...]
+    interval: StreamCandleInterval
+    source: CandleRequestSource
+    waiting_close: bool
+
+
+@dataclass(frozen=True)
+class StreamCandle:
+    instrument_uid: str
+    figi: str
+    ticker: str
+    class_code: str
+    interval: StreamCandleInterval
+    source: CandleEventSource
+    time: ReportTime
+    last_trade_time: ReportTime | None
+    open: Decimal
+    high: Decimal
+    low: Decimal
+    close: Decimal
+    volume_lots: int
+    volume_buy: int
+    volume_sell: int
+
+
+class TradeStream(_PullStream):
+    def __init__(self, call, uids, max_messages, source):
+        super().__init__(call, uids, max_messages)
+        self._source = source
+
+    def _accept(self, response):
+        variant = response.WhichOneof("payload")
+        if variant == "subscribe_trades_response":
+            ack = response.subscribe_trades_response
+            if ack.trade_source != int(self._source) or any(row.with_open_interest for row in ack.trade_subscriptions):
+                raise MarketStreamError("trade acknowledgement differs from requested filters")
+            subscriptions = self._acknowledge(ack.trade_subscriptions)
+            return TradeStreamReady(self._stream_id, subscriptions, self._source) if subscriptions is not None else None
+        if variant == "ping":
+            return self._ping(response)
+        if variant != "trade":
+            raise MarketStreamError("unexpected market stream payload")
+        row = response.trade
+        self._require_confirmed(row.instrument_uid)
+        allowed = (1, 2) if self._source is TradeSource.ALL else (int(self._source),)
+        if row.trade_source not in allowed:
+            raise MarketStreamError("trade source outside requested filter")
+        if not row.HasField("price") or row.quantity <= 0:
+            raise MarketStreamError("invalid trade price presence or lot count")
+        return StreamTrade(row.instrument_uid, row.figi, row.ticker, row.class_code,
+                           quotation_to_decimal(row.price), _time(row), row.quantity,
+                           int(row.direction), int(row.trade_source))
+
+
+class CandleStream(_PullStream):
+    def __init__(self, call, uids, max_messages, interval, source, waiting_close):
+        super().__init__(call, uids, max_messages)
+        self._interval = interval
+        self._source = source
+        self._waiting_close = waiting_close
+
+    def _accept(self, response):
+        variant = response.WhichOneof("payload")
+        if variant == "subscribe_candles_response":
+            rows = response.subscribe_candles_response.candles_subscriptions
+            if any(row.interval != int(self._interval)
+                   or row.waiting_close != self._waiting_close
+                   or not row.HasField("candle_source_type")
+                   or row.candle_source_type != int(self._source) for row in rows):
+                raise MarketStreamError("candle acknowledgement differs from requested filters")
+            subscriptions = self._acknowledge(rows)
+            return (CandleStreamReady(self._stream_id, subscriptions, self._interval,
+                                      self._source, self._waiting_close)
+                    if subscriptions is not None else None)
+        if variant == "ping":
+            return self._ping(response)
+        if variant != "candle":
+            raise MarketStreamError("unexpected market stream payload")
+        row = response.candle
+        self._require_confirmed(row.instrument_uid)
+        # Request enum and event enum are different protobuf types. Request 3
+        # means include weekends; response 2 means dealer weekend candle.
+        allowed = (1, 2) if self._source is CandleRequestSource.INCLUDE_WEEKEND else (1,)
+        if row.interval != int(self._interval) or row.candle_source_type not in allowed:
+            raise MarketStreamError("candle interval or source outside requested filter")
+        names = ("open", "high", "low", "close")
+        if not all(row.HasField(name) for name in names):
+            raise MarketStreamError("candle OHLC field absent")
+        op, hi, lo, cl = (quotation_to_decimal(getattr(row, name)) for name in names)
+        if not lo <= min(op, cl) <= max(op, cl) <= hi:
+            raise MarketStreamError("inconsistent candle OHLC")
+        if min(row.volume, row.volume_buy, row.volume_sell) < 0:
+            raise MarketStreamError("invalid candle volume")
+        stamp = _time(row)
+        last = _time(row, "last_trade_ts") if row.HasField("last_trade_ts") else None
+        if last is not None and (last.seconds, last.nanos) < (stamp.seconds, stamp.nanos):
+            raise MarketStreamError("candle last trade precedes interval")
+        return StreamCandle(row.instrument_uid, row.figi, row.ticker, row.class_code,
+                            self._interval, CandleEventSource(row.candle_source_type),
+                            stamp, last, op, hi, lo, cl, row.volume, row.volume_buy, row.volume_sell)
+
+
+@contextmanager
+def open_trade_stream(settings: Settings, instrument_uids: tuple[str, ...], *,
+                      source: TradeSource = TradeSource.ALL, duration_seconds: float = 60.0,
+                      ping_delay_ms: int = 5000, max_messages: int = MAX_STREAM_MESSAGES):
+    """Fixed anonymous trade stream, no open interest or deduplication."""
+    if not isinstance(source, TradeSource):
+        raise ValueError("explicit TradeSource required")
+    timeout = _validate_stream(settings, instrument_uids, duration_seconds, ping_delay_ms, max_messages)
+    request = marketdata_pb2.MarketDataServerSideStreamRequest()
+    request.ping_settings.ping_delay_ms = ping_delay_ms
+    payload = request.subscribe_trades_request
+    payload.subscription_action = 1
+    payload.trade_source = int(source)
+    for uid in instrument_uids:
+        payload.instruments.add(instrument_id=uid)
+    with _open_stream(settings, request, timeout, TradeStream, instrument_uids, max_messages, source) as stream:
+        yield stream
+
+
+@contextmanager
+def open_candle_stream(settings: Settings, instrument_uids: tuple[str, ...], *,
+                       interval: StreamCandleInterval = StreamCandleInterval.MINUTE,
+                       source: CandleRequestSource = CandleRequestSource.EXCHANGE,
+                       waiting_close: bool = True, duration_seconds: float = 60.0,
+                       ping_delay_ms: int = 5000, max_messages: int = MAX_STREAM_MESSAGES):
+    """Fixed candle stream. waiting_close is a request, not finality evidence."""
+    if not isinstance(interval, StreamCandleInterval) or not isinstance(source, CandleRequestSource):
+        raise ValueError("explicit stream interval and request source required")
+    if type(waiting_close) is not bool:
+        raise ValueError("waiting_close must be boolean")
+    timeout = _validate_stream(settings, instrument_uids, duration_seconds, ping_delay_ms, max_messages)
+    request = marketdata_pb2.MarketDataServerSideStreamRequest()
+    request.ping_settings.ping_delay_ms = ping_delay_ms
+    payload = request.subscribe_candles_request
+    payload.subscription_action = 1
+    payload.waiting_close = waiting_close
+    payload.candle_source_type = int(source)
+    for uid in instrument_uids:
+        payload.instruments.add(instrument_id=uid, interval=int(interval))
+    with _open_stream(settings, request, timeout, CandleStream, instrument_uids, max_messages,
+                      interval, source, waiting_close) as stream:
+        yield stream
