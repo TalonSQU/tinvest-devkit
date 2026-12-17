@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.76 — candidate
+
+- Observed EXCHANGE book to offline preview adapter: new read, age/gap/source/scope, exact time and end-to-end SQLite audit; existing v1 digest unchanged.
+
 ## 0.1.75 — candidate
 
 - Explicit local SQLite audit journal for confirmed offline simulations: transactional UUID/digest replay, exact canonical result, separate SHA, conflicts rejected, catalog; no raw account inputs.

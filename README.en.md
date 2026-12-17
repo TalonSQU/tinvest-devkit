@@ -2,7 +2,7 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.1.75 — development candidate** (published release: 0.1.1)
+**Version 0.1.76 — development candidate** (published release: 0.1.1)
 
 Reusable tools for Python projects using the T-Invest API. The existing client is strictly read-only. The target is a foundation for custom trading terminals with a separate, not yet implemented execution layer. See the [platform plan](docs/TERMINAL_PLATFORM.en.md).
 
@@ -15,6 +15,7 @@ The package isolates application code from official SDK structures, providing ap
 - Portfolio: accrued coupon interest, position variation margin, average price in points, class_code and separate virtual positions; default transport distinguishes absent nested messages from explicit zero. `missing_message_fields` on the snapshot and each position lists absent wire field names; `None` means the adapter did not establish presence. Required Decimal fields retain their legacy projection for compatibility, but a missing field is not a factual zero. Virtual position dates have datetime precision (microseconds).
 - Account withdrawal limits: separate money, blocked and blocked_guarantee arrays, without deriving a net available balance.
 - Order book snapshots and trading status by UID: Decimal quotations, lot quantities, timestamps and order-type availability flags (not account permissions).
+- Exchange snapshot view → offline preview → SQLite audit adapter: fresh read, age/gap and source checks, no order transmission.
 - Durable SQLite journal of confirmed offline simulations: UUIDs, input digest, exact result, atomic replay and ID conflict detection.
 - Offline share/ETF simulator: UUID intents, limit/market orders, exact prices, visible liquidity, risk limits and exact-digest confirmation; no network.
 - Private single-account read-only streams: orders, stops and executions; wire presence, distinct IDs, pieces in trades and lots in orders.
