@@ -4,6 +4,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import dataclass
 from decimal import Decimal
+from enum import IntEnum
 from threading import current_thread
 
 import grpc
@@ -14,6 +15,7 @@ from tinvest_devkit.broker_reports import ReportTime
 from tinvest_devkit.catalog import require_uid
 from tinvest_devkit.config import Settings
 from tinvest_devkit.mapper import quotation_to_decimal
+from tinvest_devkit.models import OrderBookLevel
 
 MAX_STREAM_UIDS = 100
 MAX_STREAM_SECONDS = 3600
@@ -53,6 +55,35 @@ class StreamLastPrice:
     price_type: int
 
 
+class StreamBookType(IntEnum):
+    EXCHANGE = 1
+    DEALER = 2
+    ALL = 3
+
+
+@dataclass(frozen=True)
+class BookStreamReady:
+    stream_id: str
+    subscriptions: tuple[PriceSubscription, ...]
+    depth: int
+    book_type: StreamBookType
+
+
+@dataclass(frozen=True)
+class StreamOrderBook:
+    instrument_uid: str
+    figi: str
+    ticker: str
+    class_code: str
+    depth: int
+    book_type: StreamBookType
+    time: ReportTime
+    bids: tuple[OrderBookLevel, ...]
+    asks: tuple[OrderBookLevel, ...]
+    limit_up: Decimal | None
+    limit_down: Decimal | None
+
+
 def _time(value):
     if not value.HasField("time"):
         raise MarketStreamError("stream timestamp absent")
@@ -69,7 +100,7 @@ def _identity(value, field):
         raise MarketStreamError("invalid stream identity") from None
 
 
-class LastPriceStream:
+class _PullStream:
     """Single-thread pull iterator. No app queue, replay, or implicit reconnect."""
     def __init__(self, call, uids, max_messages):
         self._call = call
@@ -89,40 +120,35 @@ class LastPriceStream:
             raise MarketStreamError("stream identity changed")
         self._stream_id = identity
 
+    def _acknowledge(self, rows):
+        if not rows:
+            raise MarketStreamError("empty subscription acknowledgement")
+        for row in rows:
+            uid = row.instrument_uid
+            if uid not in self._uids or uid in self._confirmed:
+                raise MarketStreamError("unexpected or repeated subscription identity")
+            if row.subscription_status != 1 or row.subscription_action != 1:
+                raise MarketStreamError("subscription not acknowledged as successful")
+            self._accept_stream_id(row.stream_id)
+            _identity(row.subscription_id, "subscription_id")
+            if row.subscription_id in self._confirmed.values():
+                raise MarketStreamError("duplicate subscription ID")
+            self._confirmed[uid] = row.subscription_id
+        if len(self._confirmed) == len(self._uids):
+            return tuple(PriceSubscription(uid, self._confirmed[uid]) for uid in self._uids)
+        return None
+
+    def _require_confirmed(self, uid):
+        if len(self._confirmed) != len(self._uids) or uid not in self._confirmed:
+            raise MarketStreamError("data before complete subscription or unexpected UID")
+
     def _accept(self, response):
-        variant = response.WhichOneof("payload")
-        if variant == "subscribe_last_price_response":
-            rows = response.subscribe_last_price_response.last_price_subscriptions
-            if not rows:
-                raise MarketStreamError("empty subscription acknowledgement")
-            for row in rows:
-                uid = row.instrument_uid
-                if uid not in self._uids or uid in self._confirmed:
-                    raise MarketStreamError("unexpected or repeated subscription identity")
-                if row.subscription_status != 1 or row.subscription_action != 1:
-                    raise MarketStreamError("subscription not acknowledged as successful")
-                self._accept_stream_id(row.stream_id)
-                _identity(row.subscription_id, "subscription_id")
-                if row.subscription_id in self._confirmed.values():
-                    raise MarketStreamError("duplicate subscription ID")
-                self._confirmed[uid] = row.subscription_id
-            if len(self._confirmed) == len(self._uids):
-                return PriceStreamReady(self._stream_id, tuple(
-                    PriceSubscription(uid, self._confirmed[uid]) for uid in self._uids))
-            return None
-        if variant == "ping":
-            ping = response.ping
-            self._accept_stream_id(ping.stream_id)
-            return PriceStreamPing(_time(ping), ping.stream_id)
-        if variant == "last_price":
-            row = response.last_price
-            if len(self._confirmed) != len(self._uids) or row.instrument_uid not in self._confirmed:
-                raise MarketStreamError("price before complete subscription or unexpected UID")
-            if not row.HasField("price"):
-                raise MarketStreamError("stream price absent")
-            return StreamLastPrice(row.instrument_uid, row.figi, row.ticker, row.class_code,
-                                   quotation_to_decimal(row.price), _time(row), int(row.last_price_type))
-        raise MarketStreamError("unexpected market stream payload")
+        raise NotImplementedError
+
+    def _ping(self, response):
+        ping = response.ping
+        self._accept_stream_id(ping.stream_id)
+        return PriceStreamPing(_time(ping), ping.stream_id)
 
     def __next__(self):
         if current_thread() is not self._owner:
@@ -154,6 +180,66 @@ class LastPriceStream:
             self._call.cancel()
 
 
+class LastPriceStream(_PullStream):
+    def _accept(self, response):
+        variant = response.WhichOneof("payload")
+        if variant == "subscribe_last_price_response":
+            subscriptions = self._acknowledge(response.subscribe_last_price_response.last_price_subscriptions)
+            return PriceStreamReady(self._stream_id, subscriptions) if subscriptions is not None else None
+        if variant == "ping":
+            return self._ping(response)
+        if variant == "last_price":
+            row = response.last_price
+            self._require_confirmed(row.instrument_uid)
+            if not row.HasField("price"):
+                raise MarketStreamError("stream price absent")
+            return StreamLastPrice(row.instrument_uid, row.figi, row.ticker, row.class_code,
+                                   quotation_to_decimal(row.price), _time(row), int(row.last_price_type))
+        raise MarketStreamError("unexpected market stream payload")
+
+
+class OrderBookStream(_PullStream):
+    def __init__(self, call, uids, max_messages, depth, book_type):
+        super().__init__(call, uids, max_messages)
+        self._depth = depth
+        self._book_type = book_type
+
+    def _accept(self, response):
+        variant = response.WhichOneof("payload")
+        if variant == "subscribe_order_book_response":
+            rows = response.subscribe_order_book_response.order_book_subscriptions
+            if any(row.depth != self._depth or row.order_book_type != int(self._book_type)
+                   for row in rows):
+                raise MarketStreamError("order book acknowledgement differs from requested filters")
+            subscriptions = self._acknowledge(rows)
+            return (BookStreamReady(self._stream_id, subscriptions, self._depth, self._book_type)
+                    if subscriptions is not None else None)
+        if variant == "ping":
+            return self._ping(response)
+        if variant != "orderbook":
+            raise MarketStreamError("unexpected market stream payload")
+        row = response.orderbook
+        self._require_confirmed(row.instrument_uid)
+        if not row.is_consistent:
+            raise MarketStreamError("inconsistent order book; resubscribe before using a new snapshot")
+        if row.depth != self._depth or row.order_book_type != int(self._book_type):
+            raise MarketStreamError("order book differs from requested filters")
+        if len(row.bids) > self._depth or len(row.asks) > self._depth:
+            raise MarketStreamError("order book exceeds requested depth")
+        def levels(values):
+            result = []
+            for value in values:
+                if not value.HasField("price") or value.quantity < 0:
+                    raise MarketStreamError("invalid order book level")
+                result.append(OrderBookLevel(quotation_to_decimal(value.price), value.quantity))
+            return tuple(result)
+        def optional_price(name):
+            return quotation_to_decimal(getattr(row, name)) if row.HasField(name) else None
+        return StreamOrderBook(row.instrument_uid, row.figi, row.ticker, row.class_code,
+                               self._depth, self._book_type, _time(row), levels(row.bids),
+                               levels(row.asks), optional_price("limit_up"), optional_price("limit_down"))
+
+
 @contextmanager
 def open_last_price_stream(settings: Settings, instrument_uids: tuple[str, ...], *,
                            duration_seconds: float = 60.0, ping_delay_ms: int = 5000,
@@ -164,6 +250,24 @@ def open_last_price_stream(settings: Settings, instrument_uids: tuple[str, ...],
     or guarantee of market freshness. After any end, consumers must treat
     observations as potentially stale. All network activity is opt-in here.
     """
+    timeout = _validate_stream(settings, instrument_uids, duration_seconds, ping_delay_ms, max_messages)
+    request = marketdata_pb2.MarketDataServerSideStreamRequest()
+    request.ping_settings.ping_delay_ms = ping_delay_ms
+    request.subscribe_last_price_request.subscription_action = 1
+    for uid in instrument_uids:
+        request.subscribe_last_price_request.instruments.add(instrument_id=uid)
+    with _transport.create_channel(options=[("grpc.enable_retries", 0)]) as channel:
+        call = marketdata_pb2_grpc.MarketDataStreamServiceStub(channel).MarketDataServerSideStream(
+            request, metadata=_transport.get_metadata(settings.token), timeout=timeout)
+        stream = LastPriceStream(call, instrument_uids, max_messages)
+        try:
+            yield stream
+        finally:
+            stream.close()
+
+
+
+def _validate_stream(settings, instrument_uids, duration_seconds, ping_delay_ms, max_messages):
     if not isinstance(settings, Settings) or not isinstance(settings.token, str) or not settings.token.strip():
         raise ValueError("valid Settings required")
     if not isinstance(instrument_uids, tuple) or not 1 <= len(instrument_uids) <= MAX_STREAM_UIDS:
@@ -179,15 +283,30 @@ def open_last_price_stream(settings: Settings, instrument_uids: tuple[str, ...],
         raise ValueError("ping delay must be in [5000, 60000] ms")
     if type(max_messages) is not int or not 1 <= max_messages <= MAX_STREAM_MESSAGES:
         raise ValueError("invalid stream message budget")
+    return timeout
+
+
+@contextmanager
+def open_order_book_stream(settings: Settings, instrument_uids: tuple[str, ...], *,
+                           depth: int = 20, book_type: StreamBookType = StreamBookType.ALL,
+                           duration_seconds: float = 60.0, ping_delay_ms: int = 5000,
+                           max_messages: int = MAX_STREAM_MESSAGES):
+    """Fixed order book subscription; inconsistent books terminate the stream."""
+    if type(depth) is not int or depth not in (1, 10, 20, 30, 40, 50):
+        raise ValueError("unsupported order book depth")
+    if not isinstance(book_type, StreamBookType):
+        raise ValueError("explicit StreamBookType required")
+    timeout = _validate_stream(settings, instrument_uids, duration_seconds, ping_delay_ms, max_messages)
     request = marketdata_pb2.MarketDataServerSideStreamRequest()
     request.ping_settings.ping_delay_ms = ping_delay_ms
-    request.subscribe_last_price_request.subscription_action = 1
+    request.subscribe_order_book_request.subscription_action = 1
     for uid in instrument_uids:
-        request.subscribe_last_price_request.instruments.add(instrument_id=uid)
+        request.subscribe_order_book_request.instruments.add(
+            instrument_id=uid, depth=depth, order_book_type=int(book_type))
     with _transport.create_channel(options=[("grpc.enable_retries", 0)]) as channel:
         call = marketdata_pb2_grpc.MarketDataStreamServiceStub(channel).MarketDataServerSideStream(
             request, metadata=_transport.get_metadata(settings.token), timeout=timeout)
-        stream = LastPriceStream(call, instrument_uids, max_messages)
+        stream = OrderBookStream(call, instrument_uids, max_messages, depth, book_type)
         try:
             yield stream
         finally:

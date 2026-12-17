@@ -159,3 +159,107 @@ def test_bad_stream_parameters_no_network(monkeypatch, uids, kwargs):
     with pytest.raises(ValueError):
         with open_last_price_stream(SETTINGS, uids, **kwargs):
             pytest.fail("invalid stream opened")
+
+
+
+def book_ack(uid=UID, depth=10, source=1):
+    response = pb.MarketDataResponse()
+    response.subscribe_order_book_response.order_book_subscriptions.add(
+        instrument_uid=uid, stream_id="stream", subscription_id="sub-" + uid,
+        subscription_status=1, subscription_action=1, depth=depth, order_book_type=source)
+    return response
+
+
+def book():
+    response = pb.MarketDataResponse()
+    row = response.orderbook
+    row.instrument_uid = UID
+    row.depth = 10
+    row.order_book_type = 1
+    row.is_consistent = True
+    row.time.nanos = 123456789
+    row.bids.add(quantity=7).price.units = 100
+    row.asks.add(quantity=4).price.units = 101
+    row.limit_up.SetInParent()
+    return response
+
+
+def test_book_stream_filters_and_presence(stream_server):
+    from tinvest_devkit.market_stream import (
+        BookStreamReady, StreamOrderBook, StreamBookType, open_order_book_stream,
+    )
+    messages, calls, opened = stream_server
+    messages.extend([book_ack(), ping(), book()])
+    with open_order_book_stream(SETTINGS, (UID,), depth=10,
+                                book_type=StreamBookType.EXCHANGE, duration_seconds=5) as stream:
+        ready, heartbeat, item = next(stream), next(stream), next(stream)
+        assert isinstance(ready, BookStreamReady) and ready.depth == 10
+        assert isinstance(heartbeat, PriceStreamPing)
+        assert isinstance(item, StreamOrderBook)
+        assert item.time.nanos == 123456789 and item.book_type is StreamBookType.EXCHANGE
+        assert item.bids[0].price == Decimal(100) and item.bids[0].quantity_lots == 7
+        assert item.asks[0].price == Decimal(101) and item.asks[0].quantity_lots == 4
+        assert item.limit_up == Decimal(0) and item.limit_down is None
+    assert len(calls) == 1
+    request = calls[0][0]
+    assert not request.HasField("subscribe_last_price_request")
+    assert request.subscribe_order_book_request.subscription_action == 1
+    row = request.subscribe_order_book_request.instruments[0]
+    assert (row.instrument_id, row.depth, row.order_book_type) == (UID, 10, 1)
+    with pytest.raises(ValueError):
+        opened[0].unary_unary("/unused")(b"", timeout=0.1)
+
+
+@pytest.mark.parametrize("case", ["ack-depth", "ack-source", "early", "inconsistent",
+                                  "wrong-depth", "wrong-source", "too-many", "absent-price",
+                                  "negative-volume", "missing-time", "wrong-uid", "wrong-payload"])
+def test_book_stream_invalid_wire(stream_server, case):
+    from tinvest_devkit.market_stream import StreamBookType, open_order_book_stream
+    messages, _, _ = stream_server
+    if case == "ack-depth":
+        messages.append(book_ack(depth=20))
+    elif case == "ack-source":
+        messages.append(book_ack(source=3))
+    elif case == "early":
+        messages.append(book())
+    else:
+        messages.append(book_ack())
+        response = book()
+        row = response.orderbook
+        if case == "inconsistent":
+            row.is_consistent = False
+        elif case == "wrong-depth":
+            row.depth = 20
+        elif case == "wrong-source":
+            row.order_book_type = 3
+        elif case == "too-many":
+            for _ in range(10):
+                row.bids.add(quantity=1).price.units = 100
+        elif case == "absent-price":
+            row.bids[0].ClearField("price")
+        elif case == "negative-volume":
+            row.bids[0].quantity = -1
+        elif case == "missing-time":
+            row.ClearField("time")
+        elif case == "wrong-uid":
+            row.instrument_uid = "wrong"
+        else:
+            response = price()
+        messages.append(response)
+    with open_order_book_stream(SETTINGS, (UID,), depth=10,
+                                book_type=StreamBookType.EXCHANGE, duration_seconds=5) as stream:
+        if case not in ("ack-depth", "ack-source", "early"):
+            next(stream)
+        with pytest.raises(MarketStreamError):
+            next(stream)
+
+
+@pytest.mark.parametrize("kwargs", [{"depth": 2}, {"depth": True}, {"book_type": 1}])
+def test_bad_book_parameters_no_network(monkeypatch, kwargs):
+    from tinvest_devkit.market_stream import open_order_book_stream
+    def forbidden(*args, **kwargs):
+        pytest.fail("invalid inputs reached network")
+    monkeypatch.setattr(_transport, "create_channel", forbidden)
+    with pytest.raises(ValueError):
+        with open_order_book_stream(SETTINGS, (UID,), **kwargs):
+            pytest.fail("invalid stream opened")
