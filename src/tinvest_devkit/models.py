@@ -174,6 +174,7 @@ class PortfolioPosition:
     average_position_price_pt: Decimal | None = None
     var_margin: MoneyPosition | None = None
     var_margin_settled: MoneyPosition | None = None
+    missing_message_fields: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -194,6 +195,7 @@ class VirtualPortfolioPosition:
     current_price: MoneyPosition
     average_position_price_fifo: MoneyPosition
     daily_yield: MoneyPosition
+    missing_message_fields: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -215,6 +217,7 @@ class PortfolioSnapshot:
     daily_yield_relative: Decimal
     positions: tuple[PortfolioPosition, ...]
     virtual_positions: tuple[VirtualPortfolioPosition, ...] = ()
+    missing_message_fields: tuple[str, ...] | None = None
 
 @dataclass(frozen=True)
 class HistoricCandle:

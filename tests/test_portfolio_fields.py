@@ -84,3 +84,54 @@ def test_absent_optional_fields_and_expiry_are_not_invented():
     assert mapped.var_margin_settled is None
     assert mapped.class_code is None
     assert map_portfolio_response(decoded(operations_pb2.PortfolioResponse())).virtual_positions == ()
+
+
+def test_wire_distinguishes_absent_and_explicit_zero_messages():
+    response = operations_pb2.PortfolioResponse(account_id="synthetic-account")
+    response.total_amount_portfolio.SetInParent()
+    missing = response.positions.add(instrument_uid="missing")
+    present = response.positions.add(instrument_uid="present")
+    present.current_nkd.currency = "rub"
+    present.average_position_price_pt.SetInParent()
+    present.var_margin.currency = "usd"
+    present.var_margin_settled.currency = "rub"
+    response.virtual_positions.add(instrument_uid="missing-date")
+    epoch = response.virtual_positions.add(instrument_uid="epoch")
+    epoch.expire_date.SetInParent()
+    snapshot = map_portfolio_response(operations_pb2.PortfolioResponse.FromString(
+        response.SerializeToString()))
+    a, b = snapshot.positions
+    assert a.instrument_uid == missing.instrument_uid
+    assert a.current_nkd is a.average_position_price_pt is a.var_margin is a.var_margin_settled is None
+    assert b.current_nkd == MoneyPosition("rub", Decimal(0))
+    assert b.average_position_price_pt == Decimal(0)
+    assert b.var_margin == MoneyPosition("usd", Decimal(0))
+    assert b.var_margin_settled == MoneyPosition("rub", Decimal(0))
+    assert "current_price" in a.missing_message_fields
+    assert "average_position_price_pt" in a.missing_message_fields
+    assert "average_position_price_pt" not in b.missing_message_fields
+    assert "total_amount_portfolio" not in snapshot.missing_message_fields
+    assert "total_amount_bonds" in snapshot.missing_message_fields
+    assert snapshot.total_amount_bonds == Decimal(0)  # legacy projection, not evidence
+    assert snapshot.virtual_positions[0].expire_date is None
+    assert "expire_date" in snapshot.virtual_positions[0].missing_message_fields
+    assert snapshot.virtual_positions[1].expire_date == datetime(1970, 1, 1, tzinfo=timezone.utc)
+    assert "expire_date" not in snapshot.virtual_positions[1].missing_message_fields
+    legacy = map_portfolio_response(decoded(response))
+    assert legacy.missing_message_fields is None
+    assert legacy.positions[0].missing_message_fields is None
+    assert legacy.virtual_positions[0].missing_message_fields is None
+
+
+def test_portfolio_presence_ledger_covers_all_pinned_singular_message_fields():
+    response = operations_pb2.PortfolioResponse()
+    response.positions.add()
+    response.virtual_positions.add()
+    snapshot = map_portfolio_response(response)
+    pairs = ((response, snapshot), (response.positions[0], snapshot.positions[0]),
+             (response.virtual_positions[0], snapshot.virtual_positions[0]))
+    for wire, model in pairs:
+        expected = {field.name for field in wire.DESCRIPTOR.fields
+                    if field.message_type is not None and not field.is_repeated}
+        assert set(model.missing_message_fields) == expected
+        assert len(model.missing_message_fields) == len(expected)

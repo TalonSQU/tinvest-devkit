@@ -14,6 +14,7 @@ from t_tech.invest import CandleInterval, GetOperationsByCursorRequest, Instrume
 from t_tech.invest._grpc_helpers import PLACEHOLDER
 from t_tech.invest._errors import handle_request_error
 from t_tech.invest.grpc import instruments_pb2, instruments_pb2_grpc
+from t_tech.invest.grpc import operations_pb2, operations_pb2_grpc
 from t_tech.invest.grpc import instruments, marketdata, operations, orders, stoporders, users
 
 from tinvest_devkit._sdk_logging import safe_sdk_call
@@ -225,6 +226,8 @@ class _MarketRead:
 class _OperationsRead:
     def __init__(self, channel, metadata):
         self._service = operations.OperationsService(channel, metadata)
+        self._channel = channel
+        self._metadata = metadata
 
     @safe_sdk_call
     def get_operations_by_cursor(self, request: GetOperationsByCursorRequest):
@@ -256,8 +259,13 @@ class _OperationsRead:
             operations.WithdrawLimitsRequest(account_id=account_id))
 
     @safe_sdk_call
+    @handle_request_error("GetPortfolio")
     def get_portfolio(self, *, account_id: str):
-        return self._service.get_portfolio(operations.PortfolioRequest(account_id=account_id))
+        # The generated SDK dataclass collapses absent nested money/quotation
+        # messages and timestamps. Keep the pinned wire message for mapping.
+        stub = operations_pb2_grpc.OperationsServiceStub(self._channel)
+        return stub.GetPortfolio(
+            operations_pb2.PortfolioRequest(account_id=account_id), metadata=self._metadata)
 
 
 class _OrderReads:
