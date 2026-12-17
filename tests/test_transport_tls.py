@@ -158,7 +158,6 @@ def test_sdk_default_trust_bundle_passed_without_network(monkeypatch):
     ("wrong", "trusted", False),
 ], ids=["trusted", "untrusted", "wrong-san"])
 def test_history_https_certificate_validation(certificates, monkeypatch, leaf, trust, accepted):
-    import http.client
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     import io
     import ssl
@@ -170,7 +169,7 @@ def test_history_https_certificate_validation(certificates, monkeypatch, leaf, t
     token = "synthetic-history-token"
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, "w") as archive:
-        archive.writestr("day.csv", f"{uid};2025-01-02T04:00:00Z;1;2;2;1;10;\\n".replace("\\n", "\n"))
+        archive.writestr("day.csv", f"{uid};2025-01-02T04:00:00Z;1;2;2;1;10;\n")
     body = stream.getvalue()
     requests = []
 
@@ -190,17 +189,15 @@ def test_history_https_certificate_validation(certificates, monkeypatch, leaf, t
     server_context.load_cert_chain(certificates / f"{leaf}.pem", certificates / f"{leaf}.key")
     server.socket = server_context.wrap_socket(server.socket, server_side=True)
     thread = Thread(target=server.serve_forever, daemon=True)
-    original = http.client.HTTPSConnection
+    # Route only this test to loopback. Keep the actual HTTPSConnection class:
+    # older CPython versions resolve it by name in super().
+    def test_trust(context, purpose=ssl.Purpose.SERVER_AUTH):
+        assert purpose == ssl.Purpose.SERVER_AUTH
+        assert context.check_hostname and context.verify_mode == ssl.CERT_REQUIRED
+        context.load_verify_locations(cafile=str(certificates / f"{trust}.pem"))
 
-    def loopback(host, *, timeout, context):
-        assert host == download.HOST and context.check_hostname
-        assert context.verify_mode == ssl.CERT_REQUIRED
-        # Test-only explicit trust and routing. No TLS hostname overrides.
-        test_context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        test_context.load_verify_locations(cafile=str(certificates / f"{trust}.pem"))
-        return original("127.0.0.1", server.server_port, timeout=timeout, context=test_context)
-
-    monkeypatch.setattr(http.client, "HTTPSConnection", loopback)
+    monkeypatch.setattr(download, "HOST", f"127.0.0.1:{server.server_port}")
+    monkeypatch.setattr(ssl.SSLContext, "load_default_certs", test_trust)
     thread.start()
     try:
         if accepted:
