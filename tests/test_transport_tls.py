@@ -229,3 +229,66 @@ def test_history_https_certificate_validation(certificates, monkeypatch, leaf, t
         server.server_close()
         thread.join(timeout=5)
         assert not thread.is_alive()
+
+
+@pytest.mark.parametrize("leaf,trust,accepted", [
+    ("good", "trusted", True), ("good", "untrusted", False), ("wrong", "trusted", False),
+], ids=["trusted", "untrusted", "wrong-san"])
+def test_market_stream_tls_validation(certificates, tmp_path, monkeypatch, leaf, trust, accepted):
+    from t_tech.invest.grpc import marketdata_pb2 as pb
+    from tinvest_devkit.market_stream import MarketStreamError, PriceStreamReady, open_last_price_stream
+
+    calls = []
+    original = grpc.secure_channel
+    (tmp_path / "RussianTrustedRootCA.pem").write_bytes((certificates / f"{trust}.pem").read_bytes())
+    monkeypatch.setattr(sdk_channels, "files", lambda package: tmp_path)
+    monkeypatch.setenv("SSL_TBANK_VERIFY", "true")
+
+    def respond(request, context):
+        calls.append((dict(context.invocation_metadata()), context.auth_context()))
+        response = pb.MarketDataResponse()
+        response.subscribe_last_price_response.last_price_subscriptions.add(
+            instrument_uid="uid", stream_id="stream", subscription_id="sub",
+            subscription_status=1, subscription_action=1)
+        yield response
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        server = grpc.server(pool)
+        service = pb.DESCRIPTOR.services_by_name["MarketDataStreamService"]
+        server.add_generic_rpc_handlers((grpc.method_handlers_generic_handler(service.full_name, {
+            "MarketDataServerSideStream": grpc.unary_stream_rpc_method_handler(
+                respond, request_deserializer=pb.MarketDataServerSideStreamRequest.FromString,
+                response_serializer=pb.MarketDataResponse.SerializeToString)}),))
+        credentials = grpc.ssl_server_credentials([(
+            (certificates / f"{leaf}.key").read_bytes(), (certificates / f"{leaf}.pem").read_bytes())])
+        port = server.add_secure_port("127.0.0.1:0", credentials)
+        assert port
+        target = f"127.0.0.1:{port}"
+        def guarded(address, creds, options=None, compression=None):
+            assert address == target
+            options = list(options or ())
+            assert ("grpc.enable_retries", 0) in options
+            assert not any(key in {"grpc.ssl_target_name_override", "grpc.default_authority"} for key, _ in options)
+            return original(address, creds, [*options, ("grpc.enable_http_proxy", 0)], compression)
+        monkeypatch.setattr(grpc, "secure_channel", guarded)
+        monkeypatch.setattr(_transport, "create_channel",
+                            lambda *, options: sdk_channels.create_channel(target=target, options=options))
+        server.start()
+        try:
+            with open_last_price_stream(Settings(token="synthetic-stream-token"), ("uid",),
+                                        duration_seconds=5) as stream:
+                if accepted:
+                    assert isinstance(next(stream), PriceStreamReady)
+                    with pytest.raises(MarketStreamError, match="ended"):
+                        next(stream)
+                else:
+                    with pytest.raises(MarketStreamError, match="UNAVAILABLE"):
+                        next(stream)
+            if accepted:
+                assert len(calls) == 1
+                assert calls[0][0]["authorization"] == "Bearer synthetic-stream-token"
+                assert b"ssl" in calls[0][1]["transport_security_type"]
+            else:
+                assert not calls
+        finally:
+            assert server.stop(0).wait(timeout=5)
