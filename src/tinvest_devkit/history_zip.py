@@ -31,12 +31,16 @@ def _preflight(stream: BinaryIO, max_members: int) -> int:
     size = stream.tell()
     if not _EOCD.size <= size <= MAX_ZIP_BYTES:
         raise HistoryCsvError("ZIP size exceeds local budget or is incomplete")
-    tail_size = min(size, _EOCD.size + 65535)
+    tail_size = min(size, _EOCD.size + 65535 + 20)
     stream.seek(size - tail_size)
     tail = stream.read(tail_size)
     offset = tail.rfind(b"PK\x05\x06")
     if offset < 0 or len(tail) - offset < _EOCD.size:
         raise HistoryCsvError("missing ZIP directory terminator")
+    # zipfile can override ordinary directory fields using a ZIP64 locator.
+    # Reject it before the library is allowed to allocate the directory.
+    if offset >= 20 and tail[offset - 20:offset - 16] == b"PK\x06\x07":
+        raise HistoryCsvError("ZIP64 directory is unsupported")
     _, disk, directory_disk, disk_count, count, directory_size, directory_offset, comment = (
         _EOCD.unpack_from(tail, offset)
     )
@@ -63,6 +67,7 @@ def _members(archive: zipfile.ZipFile, count: int) -> list[zipfile.ZipInfo]:
                 or any(part in ("", ".", "..") for part in parts)
                 or not name.lower().endswith(".csv")
                 or name.casefold() in names
+                or entry.extract_version >= 45
                 or entry.flag_bits & 1
                 or entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)):
             raise HistoryCsvError("unsupported or duplicate ZIP member")

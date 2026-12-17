@@ -105,3 +105,19 @@ def test_invalid_row_budget_and_empty_zip():
     for limit in (True, 0, -1):
         with pytest.raises(HistoryCsvError):
             list(iter_zip_trades(make_zip([("a.csv", HEADER)]), max_rows=limit))
+
+
+def test_zip64_locator_rejected_before_zipfile_open(monkeypatch):
+    data = make_zip([("a.csv", HEADER)]).getvalue()
+    end = bytearray(data[-22:])
+    locator = struct.pack("<4sLQL", b"PK\x06\x07", 0, 0, 1)
+    directory_size, = struct.unpack_from("<L", end, 12)
+    struct.pack_into("<L", end, 12, directory_size + len(locator))
+    stream = io.BytesIO(data[:-22] + locator + end)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("directory parser reached before ZIP64 rejection")
+
+    monkeypatch.setattr(history_zip.zipfile, "ZipFile", forbidden)
+    with pytest.raises(HistoryCsvError, match="ZIP64"):
+        list(iter_zip_trades(stream))
