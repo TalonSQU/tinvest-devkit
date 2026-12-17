@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.63 — candidate
+
+- Offline comparison of observed report/operation trade fields by exact IDs, preserving every index, explicit differences, unknown fields and ambiguity. Not accounting reconciliation or coverage attestation.
+
 ## 0.1.62 — candidate
 
 - Separate explicit broker report generation: account and date checks, one invocation without retries, unknown acknowledgement distinct from no submission. Read-only client unchanged.
