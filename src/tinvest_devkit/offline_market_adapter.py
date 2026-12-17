@@ -6,12 +6,13 @@ prove remote health, authorize a trade or keep a reusable live permission.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 from time import monotonic_ns, time_ns
 
 from .market_stream import StreamBookType, StreamOrderBook
 from .snapshot_view import SnapshotStatus, SnapshotView
 from .offline_execution import (
-    BookLevel, CashInstrument, ExchangeBook, OrderIntent, RiskLimits,
+    BookLevel, CashInstrument, ExchangeBook, Kind, OrderIntent, RiskLimits,
     SimulationPreview, preview_order,
 )
 
@@ -29,6 +30,23 @@ class CapturedOfflineOrder:
     preview: SimulationPreview
 
 
+def _check_observed_limit_bounds(row: StreamOrderBook, intent: OrderIntent) -> None:
+    """Check only reported price bounds, not broker permission or replay evidence."""
+    if intent.kind is not Kind.LIMIT:
+        return
+    lower, upper = row.limit_down, row.limit_up
+    for bound in (lower, upper):
+        if bound is not None and (type(bound) is not Decimal or not bound.is_finite()
+                                  or bound <= 0):
+            raise SnapshotUnavailable("INVALID_PRICE_BOUNDS")
+    if lower is not None and upper is not None and lower > upper:
+        raise SnapshotUnavailable("INVALID_PRICE_BOUNDS")
+    price = intent.limit_price
+    if ((lower is not None and price < lower)
+            or (upper is not None and price > upper)):
+        raise SnapshotUnavailable("LIMIT_PRICE_OUTSIDE_OBSERVED_BOUNDS")
+
+
 def preview_from_book_view(view: SnapshotView, intent: OrderIntent, instrument: CashInstrument,
                            limits: RiskLimits) -> CapturedOfflineOrder:
     """Read anew, preserve observation time/age, and build an offline preview.
@@ -36,7 +54,8 @@ def preview_from_book_view(view: SnapshotView, intent: OrderIntent, instrument: 
     The caller continues pulling its stream. Only exchange-source snapshots
     qualify; currency and cash asset terms come explicitly from the caller.
     Captured inputs can later be replayed as historical simulation, not as
-    evidence of current market freshness. No changes to the v1 input digest.
+    evidence of current market freshness. Reported limit-price bounds are
+    checked at capture only, not included in the v1 input digest.
     """
     if (type(view) is not SnapshotView or type(intent) is not OrderIntent
             or type(instrument) is not CashInstrument or type(limits) is not RiskLimits):
@@ -57,6 +76,7 @@ def preview_from_book_view(view: SnapshotView, intent: OrderIntent, instrument: 
     if (type(row.depth) is not int or row.depth not in (1, 10, 20, 30, 40, 50)
             or max(len(row.bids), len(row.asks)) > row.depth):
         raise SnapshotUnavailable("INVALID_BOOK_DEPTH")
+    _check_observed_limit_bounds(row, intent)
     stamp = row.time.seconds * 1_000_000_000 + row.time.nanos
     try:
         book = ExchangeBook(instrument.instrument_uid, instrument.currency, stamp,

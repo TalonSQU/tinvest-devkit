@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.77 — candidate
+
+- Offline snapshot adapter checks reported limit-order price bounds at capture; missing bounds are not invented. Digest v1 and journal schema remain unchanged.
+
 ## 0.1.76 — candidate
 
 - Observed EXCHANGE book to offline preview adapter: new read, age/gap/source/scope, exact time and end-to-end SQLite audit; existing v1 digest unchanged.
