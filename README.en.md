@@ -2,7 +2,7 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.1.59 — development candidate** (published release: 0.1.1)
+**Version 0.1.60 — development candidate** (published release: 0.1.1)
 
 Reusable tools for Python projects using the T-Invest API. The existing client is strictly read-only. The target is a foundation for custom trading terminals with a separate, not yet implemented execution layer. See the [platform plan](docs/TERMINAL_PLATFORM.en.md).
 
@@ -17,6 +17,7 @@ The package isolates application code from official SDK structures, providing ap
 - Order book snapshots and trading status by UID: Decimal quotations, lot quantities, timestamps and order-type availability flags (not account permissions).
 - Read active orders, individual order state by exchange ID or request ID, and active stop orders via AccountReadScope; Decimal money and commissions. Not full order history or reconciliation.
 - Offline streaming readers for T-Invest archived trade/minute-candle CSVs and ZIPs, Decimal and exact UTC strings, local row and ZIP budgets; no network or disk extraction.
+- Explicit HTTPS annual minute-candle archive download via `history_download.download_minute_archive`: ZIP/CSV/UID validation, SHA-256 and row count, temporary stream without persistent writes; no automatic redirects or retries.
 - Anonymous trades in windows up to one hour, explicit source, Decimal quotations and lots; session closes for explicit UID batches with missing identities reported.
 - Trading venue schedules and futures margin/tick parameters; venue and asset UID in instrument cards. Schedules do not prove current trading access.
 - Offline quotation estimates for shares/ETFs, currencies, bonds and futures notional; explicit lots, currency, accrual and FX; inexact flag, no fee or collateral estimate.

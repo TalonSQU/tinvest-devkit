@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.60 — candidate
+
+- Explicit GetHistory for annual minute candles: verified HTTPS with fixed origin, HTTP/ZIP/CSV budgets, SHA-256, temporary file and full consumption before return; synthetic TLS. No automatic retries, trade download or coverage guarantee.
+
 ## 0.1.59 — candidate
 
 - `history_zip.py`: bounded streaming local ZIP readers reusing existing CSV parsers; central directory, member type/name, size/row budget, CRC and UTF-8 checks. No network, disk writes or new dependencies.

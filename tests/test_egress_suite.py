@@ -40,7 +40,7 @@ def evidence():
     return obj
 
 
-def test_all_four_tls_and_baseline_required():
+def test_all_tls_and_baseline_required():
     assert evidence().verified(0)
 
 

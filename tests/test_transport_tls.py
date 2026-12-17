@@ -150,3 +150,71 @@ def test_sdk_default_trust_bundle_passed_without_network(monkeypatch):
     assert observed["credentials"] is sentinel
     assert observed["target"] == sdk_channels.INVEST_GRPC_API
     assert ("grpc.enable_retries", 0) in observed["options"]
+
+
+@pytest.mark.parametrize("leaf,trust,accepted", [
+    ("good", "trusted", True),
+    ("good", "untrusted", False),
+    ("wrong", "trusted", False),
+], ids=["trusted", "untrusted", "wrong-san"])
+def test_history_https_certificate_validation(certificates, monkeypatch, leaf, trust, accepted):
+    import http.client
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import io
+    import ssl
+    from threading import Thread
+    import zipfile
+    from tinvest_devkit import history_download as download
+
+    uid = "e6123145-9665-43e0-8413-cd61b8aa9b13"
+    token = "synthetic-history-token"
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w") as archive:
+        archive.writestr("day.csv", f"{uid};2025-01-02T04:00:00Z;1;2;2;1;10;\\n".replace("\\n", "\n"))
+    body = stream.getvalue()
+    requests = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            requests.append((self.path, self.headers["Authorization"]))
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server_context.load_cert_chain(certificates / f"{leaf}.pem", certificates / f"{leaf}.key")
+    server.socket = server_context.wrap_socket(server.socket, server_side=True)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    original = http.client.HTTPSConnection
+
+    def loopback(host, *, timeout, context):
+        assert host == download.HOST and context.check_hostname
+        assert context.verify_mode == ssl.CERT_REQUIRED
+        # Test-only explicit trust and routing. No TLS hostname overrides.
+        test_context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        test_context.load_verify_locations(cafile=str(certificates / f"{trust}.pem"))
+        return original("127.0.0.1", server.server_port, timeout=timeout, context=test_context)
+
+    monkeypatch.setattr(http.client, "HTTPSConnection", loopback)
+    thread.start()
+    try:
+        if accepted:
+            with download.download_minute_archive(uid, 2025, token=token) as receipt:
+                assert receipt.row_count == 1
+            assert requests == [(f"/history-data?instrument_id={uid}&year=2025",
+                                 f"Bearer {token}")]
+        else:
+            with pytest.raises(download.HistoryDownloadError):
+                with download.download_minute_archive(uid, 2025, token=token):
+                    pytest.fail("failed TLS handshake must not yield")
+            assert requests == []
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+        assert not thread.is_alive()
