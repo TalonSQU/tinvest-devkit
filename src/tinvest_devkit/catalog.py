@@ -55,6 +55,18 @@ class CatalogAsset:
 
 
 @dataclass(frozen=True)
+class ClearingCertificate:
+    """Reference nominal, not collateral value or permission to trade."""
+
+    asset_uid: str
+    name: str
+    isin: str | None
+    nominal: Decimal
+    nominal_currency: str
+    instruments: tuple[CatalogInstrument, ...]
+
+
+@dataclass(frozen=True)
 class AssetCatalog:
     """A broker response with requested filters, not a coverage guarantee."""
 
@@ -131,6 +143,29 @@ def map_asset_catalog(response, scope, kind):
     # An instrument can be referenced by multiple asset groups; do not silently
     # deduplicate or require linked targets to belong to this filtered response.
     return AssetCatalog(scope, kind, _unique(assets, "asset"))
+
+
+def map_clearing_certificate(response, asset_uid: str) -> ClearingCertificate:
+    # Preserve wire presence: the generated SDK dataclass collapses an absent
+    # non-optional Quotation to zero.
+    asset = response.asset
+    if not response.HasField("asset") or asset.uid != asset_uid:
+        raise ValueError("unexpected clearing certificate asset UID")
+    if asset.type != 4 or asset.WhichOneof("ext") != "security":
+        raise ValueError("asset is not a clearing certificate")
+    security = asset.security
+    if (security.type != "clearing_certificate"
+            or security.WhichOneof("ext") != "clearing_certificate"):
+        raise ValueError("asset is not a clearing certificate")
+    certificate = security.clearing_certificate
+    if not certificate.HasField("nominal") or not certificate.nominal_currency.strip():
+        raise ValueError("missing clearing certificate nominal or currency")
+    return ClearingCertificate(
+        asset_uid=asset.uid, name=asset.name, isin=security.isin or None,
+        nominal=quotation_to_decimal(certificate.nominal),
+        nominal_currency=certificate.nominal_currency,
+        instruments=_unique(tuple(_map_instrument(row) for row in asset.instruments), "instrument"),
+    )
 
 
 def map_option(value) -> OptionContract:

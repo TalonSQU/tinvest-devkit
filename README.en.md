@@ -2,7 +2,7 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.1.56 — development candidate** (published release: 0.1.1)
+**Version 0.1.57 — development candidate** (published release: 0.1.1)
 
 Reusable tools for Python projects using the T-Invest API. The existing client is strictly read-only. The target is a foundation for custom trading terminals with a separate, not yet implemented execution layer. See the [platform plan](docs/TERMINAL_PLATFORM.en.md).
 
@@ -25,6 +25,7 @@ The package isolates application code from official SDK structures, providing ap
 - Specialized share, ETF and future cards: type, issuance, fund parameters, expiry and underlying position; reference trading flags.
 - Specialized bond and currency cards by UID: nominal, accrued coupon, settlement currency, maturity and coupon flags; no implicit conversion.
 - GetAssets catalog with 11 instrument-kind filters and BASE/ALL, instrument links; OptionsBy chains by underlying asset UID. Not a completeness or trade-access guarantee.
+- Clearing certificate by asset UID: `get_clearing_certificate` retains Decimal nominal, currency, ISIN and linked instruments, checking nominal presence. Not collateral valuation or trading permission.
 - Canonical instrument UID, explicit class_code for ambiguous tickers, lot, currency and minimum price increment metadata.
 - Exact Decimal financial values, application-owned models and .env configuration.
 - Validated account-bound read scope, bounded pagination and repeated-cursor detection.
