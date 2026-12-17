@@ -145,3 +145,32 @@ def test_empty_batch_and_page_budget(tmp_path):
             store.read_page(batch.batch_id, limit=10001)
         with pytest.raises(ValueError):
             store.import_zip(archive(HEADER), kind=ArchiveKind.TRADES, expected_uid=UID, max_rows=True)
+
+
+def test_public_csv_import_and_catalog_reopen(tmp_path):
+    path = tmp_path / "market.sqlite"
+    data = (HEADER + TRADE * 2).encode()
+    with open_history_store(path) as store:
+        first = store.import_trade_archive(io.BytesIO(data), expected_uid=UID)
+        assert first.batch.sha256 == hashlib.sha256(data).hexdigest()
+        assert store.import_trade_archive(io.BytesIO(data), expected_uid=UID).already_present
+        with pytest.raises(HistoryCsvError):
+            store.import_zip(io.BytesIO(data), kind=ArchiveKind.TRADES, expected_uid=UID)
+        second = store.import_zip(archive(HEADER + TRADE * 2), kind=ArchiveKind.TRADES, expected_uid=UID)
+        third = store.import_zip(archive(CANDLE), kind=ArchiveKind.MINUTE_CANDLES, expected_uid=UID)
+        assert second.batch != first.batch
+        assert store.read_page(first.batch.batch_id).rows == store.read_page(second.batch.batch_id).rows
+    with open_history_store(path) as store:
+        page = store.list_batches(limit=1)
+        assert page.batches == (first.batch,) and page.next_after_id == first.batch.batch_id
+        page = store.list_batches(after_id=page.next_after_id, kind=ArchiveKind.TRADES)
+        assert page.batches == (second.batch,) and page.next_after_id is None
+        assert store.list_batches(kind=ArchiveKind.MINUTE_CANDLES).batches == (third.batch,)
+        assert store.list_batches(instrument_uid=OTHER).batches == ()
+
+
+def test_public_csv_rollback_after_valid_row(tmp_path):
+    with open_history_store(tmp_path / "market.sqlite") as store:
+        with pytest.raises(HistoryCsvError):
+            store.import_trade_archive(io.BytesIO((HEADER + TRADE + "bad\n").encode()), expected_uid=UID)
+        assert store.list_batches().batches == ()

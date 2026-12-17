@@ -157,7 +157,8 @@ def test_sdk_default_trust_bundle_passed_without_network(monkeypatch):
     ("good", "untrusted", False),
     ("wrong", "trusted", False),
 ], ids=["trusted", "untrusted", "wrong-san"])
-def test_history_https_certificate_validation(certificates, monkeypatch, leaf, trust, accepted):
+@pytest.mark.parametrize("kind", ["minute", "trade"])
+def test_history_https_certificate_validation(certificates, monkeypatch, leaf, trust, accepted, kind):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     import io
     import ssl
@@ -170,7 +171,14 @@ def test_history_https_certificate_validation(certificates, monkeypatch, leaf, t
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, "w") as archive:
         archive.writestr("day.csv", f"{uid};2025-01-02T04:00:00Z;1;2;2;1;10;\n")
-    body = stream.getvalue()
+    body = stream.getvalue() if kind == "minute" else (
+        "TRADE_TS,TICKER_CC,DIRECTION,PRICE,QUANTITY,TRADE_SOURCE,INSTRUMENT_UID\n"
+        f"2025-01-02T04:00:00Z,TEST_TQBR,BUY,1,2,EXCHANGE,{uid}\n").encode()
+    from datetime import date
+    def opener():
+        if kind == "minute":
+            return download.download_minute_archive(uid, 2025, token=token)
+        return download.download_trade_archive("TEST_TQBR", date(2025, 1, 2), expected_uid=uid)
     requests = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -203,7 +211,7 @@ def test_history_https_certificate_validation(certificates, monkeypatch, leaf, t
     try:
         if accepted:
             try:
-                with download.download_minute_archive(uid, 2025, token=token) as receipt:
+                with opener() as receipt:
                     assert receipt.row_count == 1
             except download.HistoryDownloadError as error:
                 cause = error.__context__
@@ -214,11 +222,12 @@ def test_history_https_certificate_validation(certificates, monkeypatch, leaf, t
                             f"errno={getattr(cause, 'errno', None)}; "
                             f"winerror={getattr(cause, 'winerror', None)}; "
                             f"requests={len(requests)}; {ssl.OPENSSL_VERSION}")
-            assert requests == [(f"/history-data?instrument_id={uid}&year=2025",
-                                 f"Bearer {token}")]
+            expected = (f"/history-data?instrument_id={uid}&year=2025", f"Bearer {token}") if kind == "minute" else (
+                "/history-trades/2025-01-02?instrumentId=TEST_TQBR", None)
+            assert requests == [expected]
         else:
             with pytest.raises(download.HistoryDownloadError) as error:
-                with download.download_minute_archive(uid, 2025, token=token):
+                with opener():
                     pytest.fail("failed TLS handshake must not yield")
             cause = error.value.__context__
             assert isinstance(cause, ssl.SSLCertVerificationError)

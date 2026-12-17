@@ -15,8 +15,8 @@ TLS_CASES = frozenset(
     f"tests/test_transport_tls.py::test_sdk_tls_certificate_validation[{case}]"
     for case in ("trusted", "untrusted", "wrong-san")
 ) | {"tests/test_transport_tls.py::test_sdk_default_trust_bundle_passed_without_network"} | frozenset(
-    f"tests/test_transport_tls.py::test_history_https_certificate_validation[{case}]"
-    for case in ("trusted", "untrusted", "wrong-san")
+    f"tests/test_transport_tls.py::test_history_https_certificate_validation[{kind}-{case}]"
+    for kind in ("minute", "trade") for case in ("trusted", "untrusted", "wrong-san")
 ) | frozenset(
     f"tests/test_transport_tls.py::test_market_stream_tls_validation[{case}]"
     for case in ("trusted", "untrusted", "wrong-san")

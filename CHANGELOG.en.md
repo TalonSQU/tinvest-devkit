@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.72 — candidate
+
+- Public daily trade history: strict CSV/ZIP download without token/retries, UID/hash, atomic raw-byte import; SQLite batch catalog with keyset pagination.
+
 ## 0.1.71 — candidate
 
 - Local SQLite candle/trade archive store: one transaction per validated archive, exact SHA-256, retain all rows, identical-file idempotency and bounded pages.

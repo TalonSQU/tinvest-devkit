@@ -16,6 +16,7 @@ from tinvest_devkit.history_csv import (
     _uid, _timestamp, _decimal, _quantity,
 )
 from tinvest_devkit.history_zip import MAX_ZIP_BYTES, iter_zip_minute_candles, iter_zip_trades
+from tinvest_devkit.history_trade_payload import iter_trade_payload, trade_payload_format, TradePayloadFormat
 
 APPLICATION_ID = 1413761841  # 0x54444B31
 SCHEMA_VERSION = 1
@@ -87,6 +88,12 @@ class ArchivePage:
     offset: int
     rows: tuple[ArchivedTrade | ArchivedMinuteCandle, ...]
     next_offset: int | None
+
+
+@dataclass(frozen=True)
+class ArchiveCatalogPage:
+    batches: tuple[ArchiveBatch, ...]
+    next_after_id: int | None
 
 
 @contextmanager
@@ -199,9 +206,38 @@ class HistoryStore:
             "SELECT batch_id, kind, instrument_uid, sha256, byte_count, row_count "
             "FROM archive_batches WHERE batch_id = ?", (batch_id,)).fetchone())
 
+    def list_batches(self, *, kind: ArchiveKind | None = None, instrument_uid: str | None = None,
+                     after_id: int = 0, limit: int = 100) -> ArchiveCatalogPage:
+        """Bounded keyset catalog, metadata only, not a coverage or integrity proof."""
+        if kind is not None and not isinstance(kind, ArchiveKind):
+            raise ValueError("explicit ArchiveKind required")
+        if instrument_uid is not None:
+            _uid(instrument_uid)
+        if type(after_id) is not int or not 0 <= after_id <= 2**63 - 1:
+            raise ValueError("invalid archive cursor")
+        if type(limit) is not int or not 1 <= limit <= MAX_PAGE_ROWS:
+            raise ValueError("invalid catalog page size")
+        with _transaction(self._connection):
+            rows = self._connection.execute(
+                "SELECT batch_id, kind, instrument_uid, sha256, byte_count, row_count "
+                "FROM archive_batches WHERE batch_id > ? AND (? IS NULL OR kind = ?) "
+                "AND (? IS NULL OR instrument_uid = ?) ORDER BY batch_id LIMIT ?",
+                (after_id, kind.value if kind else None, kind.value if kind else None,
+                 instrument_uid, instrument_uid, limit + 1)).fetchall()
+            batches = tuple(_batch(row) for row in rows[:limit])
+            return ArchiveCatalogPage(batches, batches[-1].batch_id if len(rows) > limit else None)
+
     def import_zip(self, stream: BinaryIO, *, kind: ArchiveKind, expected_uid: str,
                    max_rows: int = DEFAULT_MAX_ROWS) -> ArchiveImport:
         """Hash and parse the same private copy, then commit all rows or none."""
+        return self._import(stream, kind, expected_uid, max_rows, allow_csv=False)
+
+    def import_trade_archive(self, stream: BinaryIO, *, expected_uid: str,
+                             max_rows: int = DEFAULT_MAX_ROWS) -> ArchiveImport:
+        """Accept actual public trade payload bytes (ZIP or CSV), no re-encoding."""
+        return self._import(stream, ArchiveKind.TRADES, expected_uid, max_rows, allow_csv=True)
+
+    def _import(self, stream, kind, expected_uid, max_rows, *, allow_csv):
         if not isinstance(kind, ArchiveKind):
             raise ValueError("explicit ArchiveKind required")
         _uid(expected_uid)
@@ -209,6 +245,8 @@ class HistoryStore:
             raise ValueError("invalid import row budget")
         with TemporaryFile(mode="w+b") as copy:
             digest, size = _copy_archive(stream, copy)
+            if not allow_csv and trade_payload_format(copy) is not TradePayloadFormat.ZIP:
+                raise HistoryCsvError("ZIP archive required")
             with _transaction(self._connection, write=True):
                 existing = self._connection.execute(
                     "SELECT batch_id, kind, instrument_uid, sha256, byte_count, row_count "
@@ -226,7 +264,8 @@ class HistoryStore:
                 identifier = cursor.lastrowid
                 count = 0
                 if kind is ArchiveKind.TRADES:
-                    for row in iter_zip_trades(copy, expected_uid=expected_uid, max_rows=max_rows):
+                    reader = iter_trade_payload if allow_csv else iter_zip_trades
+                    for row in reader(copy, expected_uid=expected_uid, max_rows=max_rows):
                         self._connection.execute(
                             "INSERT INTO archive_trades VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                             (identifier, count, row.timestamp_utc, row.ticker_class_code,
