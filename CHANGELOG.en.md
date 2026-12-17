@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.74 — candidate
+
+- Pure offline cash share/ETF: immutable intent, separate UUIDs, limit/market orders, integer nanos, visible liquidity, per-order risk, exact confirmation and bounded audit without network.
+
 ## 0.1.73 — candidate
 
 - Read-only OrderStateStream/TradesStream: one explicit account, checked ack/account_id, orders/stops and executions in pieces, exact prices/nanos and presence. No mutations, implicit retries or coverage guarantee.

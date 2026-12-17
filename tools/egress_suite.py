@@ -10,7 +10,8 @@ from tools.synthetic_tls import CERT_ENV, validate_directory
 
 TEST_FILES = ("tests/test_transport.py", "tests/test_sdk_logging.py",
               "tests/test_benchmark_rpc.py", "tests/test_transport_tls.py",
-              "tests/test_history_download.py", "tests/test_market_stream.py", "tests/test_account_stream.py")
+              "tests/test_history_download.py", "tests/test_market_stream.py", "tests/test_account_stream.py",
+              "tests/test_offline_execution.py")
 TLS_CASES = frozenset(
     f"tests/test_transport_tls.py::test_sdk_tls_certificate_validation[{case}]"
     for case in ("trusted", "untrusted", "wrong-san")
