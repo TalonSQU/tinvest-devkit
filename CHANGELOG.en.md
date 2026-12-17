@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.66 — candidate
+
+- Order book MarketDataServerSideStream: depth, source, UID, is_consistent, levels and price/limit presence checks; shared bounded pull and TLS path.
+
 ## 0.1.65 — candidate
 
 - MarketDataServerSideStream: fixed last-price subscriptions, acknowledgement validation, ping, exact prices/time, bounded pull, cancellation and explicit interruption; TLS controls. No automatic recovery.
