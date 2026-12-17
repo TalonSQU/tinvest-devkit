@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.71 — candidate
+
+- Local SQLite candle/trade archive store: one transaction per validated archive, exact SHA-256, retain all rows, identical-file idempotency and bounded pages.
+
 ## 0.1.70 — candidate
 
 - Price/book snapshot view: current generations, age by market and monotonic time, separate sources, gap/conflict/closure invalidation. Not proof of completeness or trading suitability.
