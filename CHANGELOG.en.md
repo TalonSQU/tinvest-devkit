@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.59 — candidate
+
+- `history_zip.py`: bounded streaming local ZIP readers reusing existing CSV parsers; central directory, member type/name, size/row budget, CRC and UTF-8 checks. No network, disk writes or new dependencies.
+
 ## 0.1.58 — candidate
 
 - GetPortfolio preserves nested-message presence through pinned protobuf. Missing additional fields return None, explicit virtual expiry epoch is retained; `missing_message_fields` identifies missing fields without changing required Decimal projections. Datetime precision is microseconds; legacy factories cannot establish presence.
