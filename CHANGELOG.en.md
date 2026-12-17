@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.75 — candidate
+
+- Explicit local SQLite audit journal for confirmed offline simulations: transactional UUID/digest replay, exact canonical result, separate SHA, conflicts rejected, catalog; no raw account inputs.
+
 ## 0.1.74 — candidate
 
 - Pure offline cash share/ETF: immutable intent, separate UUIDs, limit/market orders, integer nanos, visible liquidity, per-order risk, exact confirmation and bounded audit without network.
