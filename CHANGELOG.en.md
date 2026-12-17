@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.64 — candidate
+
+- GetOrders advanced_filters: read-only one-hour window, explicit statuses, timestamp/status validation, 100-row cap and wire presence for filtered orders/fills. Not deep history.
+
 ## 0.1.63 — candidate
 
 - Offline comparison of observed report/operation trade fields by exact IDs, preserving every index, explicit differences, unknown fields and ambiguity. Not accounting reconciliation or coverage attestation.

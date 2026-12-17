@@ -14,7 +14,7 @@ from t_tech.invest import CandleInterval, GetOperationsByCursorRequest, Instrume
 from t_tech.invest._grpc_helpers import PLACEHOLDER
 from t_tech.invest._errors import handle_request_error
 from t_tech.invest.grpc import instruments_pb2, instruments_pb2_grpc
-from t_tech.invest.grpc import operations_pb2, operations_pb2_grpc
+from t_tech.invest.grpc import operations_pb2, operations_pb2_grpc, orders_pb2, orders_pb2_grpc
 from t_tech.invest.grpc import instruments, marketdata, operations, orders, stoporders, users
 
 from tinvest_devkit._sdk_logging import safe_sdk_call
@@ -289,6 +289,18 @@ class _OrderReads:
     def get_active_orders(self, *, account_id: str):
         return orders.OrdersService(self._channel, self._metadata).get_orders(
             orders.GetOrdersRequest(account_id=account_id))
+
+    @safe_sdk_call
+    @handle_request_error("GetOrders")
+    def get_orders_in_window(self, *, account_id: str, from_: datetime, to: datetime,
+                             statuses: tuple[int, ...]):
+        request = orders_pb2.GetOrdersRequest(account_id=account_id)
+        filters = request.advanced_filters
+        getattr(filters, "from").FromDatetime(from_)
+        filters.to.FromDatetime(to)
+        filters.execution_status.extend(statuses)
+        return orders_pb2_grpc.OrdersServiceStub(self._channel).GetOrders(
+            request, metadata=self._metadata)
 
     @safe_sdk_call
     def get_order_state(self, *, account_id: str, order_id: str, id_kind: int,
