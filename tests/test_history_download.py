@@ -165,3 +165,57 @@ def test_network_error_is_sanitized(monkeypatch):
         with download.download_minute_archive(UID, 2025, token=TOKEN):
             pytest.fail("network error must not yield")
     assert TOKEN not in str(error.value) and error.value.__cause__ is None
+
+
+TRADE = (f"TRADE_TS,TICKER_CC,DIRECTION,PRICE,QUANTITY,TRADE_SOURCE,INSTRUMENT_UID\n"
+         f"2025-01-02T04:00:00.123456789Z,TEST_TQBR,BUY,1.000000001,2,EXCHANGE,{UID}\n")
+
+
+@pytest.mark.parametrize("zipped", [False, True])
+def test_public_trade_download_no_token_and_exact_bytes(monkeypatch, zipped):
+    from datetime import date
+    from tinvest_devkit.history_trade_payload import TradePayloadFormat
+    data = archive_bytes(TRADE) if zipped else TRADE.encode()
+    connection = setup(monkeypatch, data)
+    with download.download_trade_archive("TEST_TQBR", date(2025, 1, 2), expected_uid=UID) as receipt:
+        assert receipt.row_count == 1 and receipt.sha256 == hashlib.sha256(data).hexdigest()
+        assert receipt.stream.read() == data
+        assert receipt.payload_format is (TradePayloadFormat.ZIP if zipped else TradePayloadFormat.CSV)
+        assert receipt.requested_date == date(2025, 1, 2)
+        assert receipt.instrument_uid == UID
+    assert connection.requests == [("GET", "/history-trades/2025-01-02?instrumentId=TEST_TQBR",
+        {"Accept": "application/zip, text/csv, application/octet-stream",
+         "Accept-Encoding": "identity", "Connection": "close"})]
+    assert receipt.stream.closed and connection.closed
+
+
+@pytest.mark.parametrize("data", [b"<html>not an archive</html>", b"\xff", TRADE.replace(UID, "bad").encode(),
+                                  archive_bytes(TRADE + "broken\n"), TRADE.encode() + b"bad\n"])
+def test_public_trade_rejects_bad_payload(monkeypatch, data):
+    from datetime import date
+    connection = setup(monkeypatch, data)
+    with pytest.raises(HistoryCsvError):
+        with download.download_trade_archive("TEST_TQBR", date(2025, 1, 2), expected_uid=UID):
+            pytest.fail("invalid payload yielded")
+    assert connection.closed
+
+
+@pytest.mark.parametrize("status", [302, 404, 429])
+def test_public_trade_no_redirect_or_retry(monkeypatch, status):
+    from datetime import date
+    connection = setup(monkeypatch, b"error", status=status)
+    with pytest.raises(download.HistoryDownloadError) as error:
+        with download.download_trade_archive("TEST_TQBR", date(2025, 1, 2), expected_uid=UID):
+            pytest.fail("unexpected response")
+    assert error.value.status == status and len(connection.requests) == 1
+
+
+@pytest.mark.parametrize("ticker", ["TEST", "_TQBR", "TEST_", "TEST_TQBR&x=1", "TEST/TQBR"])
+def test_public_trade_bad_ticker_no_connection(monkeypatch, ticker):
+    from datetime import date
+    def forbidden():
+        pytest.fail("invalid request reached network")
+    monkeypatch.setattr(download, "_new_connection", forbidden)
+    with pytest.raises(ValueError):
+        with download.download_trade_archive(ticker, date(2025, 1, 2), expected_uid=UID):
+            pytest.fail("invalid request")

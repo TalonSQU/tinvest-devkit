@@ -1,4 +1,4 @@
-"""Explicit, single-request HTTPS download of a minute-candle archive.
+"""Explicit, single-request HTTPS downloads of market history.
 
 No redirects, proxy discovery, retries, SDK Client, or persistent output.
 The caller owns rate limiting across requests/IPs and must use a read-only token.
@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import date
 import hashlib
 import http.client
 import re
@@ -16,6 +17,7 @@ from typing import BinaryIO, Iterator
 from urllib.parse import urlencode
 
 from .history_csv import DEFAULT_MAX_ROWS, _uid
+from .history_trade_payload import TradePayloadFormat, iter_trade_payload, trade_payload_format
 from .history_zip import MAX_ZIP_BYTES, iter_zip_minute_candles
 
 HOST = "invest-public-api.tbank.ru"
@@ -69,18 +71,22 @@ def _content_length(response: http.client.HTTPResponse) -> int | None:
     return length
 
 
-def _download(path: str, token: str, stream: BinaryIO) -> tuple[str, int]:
+def _download(path: str, token: str | None, stream: BinaryIO) -> tuple[str, int]:
     digest = hashlib.sha256()
     size = 0
     try:
         connection = _new_connection()
         try:
-            connection.request("GET", path, headers={
-                "Authorization": "Bearer " + token,
+            headers = {
                 "Accept": "application/zip, application/octet-stream",
                 "Accept-Encoding": "identity",
                 "Connection": "close",
-            })
+            }
+            if token is not None:
+                headers["Authorization"] = "Bearer " + token
+            else:
+                headers["Accept"] = "application/zip, text/csv, application/octet-stream"
+            connection.request("GET", path, headers=headers)
             with connection.getresponse() as response:
                 if response.status != 200:
                     raise HistoryDownloadError(
@@ -130,3 +136,45 @@ def download_minute_archive(instrument_uid: str, year: int, *, token: str,
             stream, expected_uid=instrument_uid, max_rows=max_rows))
         stream.seek(0)
         yield DownloadedMinuteArchive(instrument_uid, year, digest, size, count, stream)
+
+
+@dataclass(frozen=True)
+class DownloadedTradeArchive:
+    instrument_uid: str
+    ticker_class_code: str
+    requested_date: date
+    payload_format: TradePayloadFormat
+    sha256: str
+    byte_count: int
+    row_count: int
+    stream: BinaryIO = field(repr=False, compare=False)
+
+
+@contextmanager
+def download_trade_archive(ticker_class_code: str, day: date, *, expected_uid: str,
+                           max_rows: int = DEFAULT_MAX_ROWS) -> Iterator[DownloadedTradeArchive]:
+    """Fetch one public daily trade file, validate CSV or ZIP by actual bytes.
+
+    The documented query uses ticker_class_code and no token. Check each
+    row's canonical UID independently. No claim of trading-day coverage or
+    correspondence of the UTC date to the provider's trading day.
+    Caller owns the documented aggregate rate limit (30 files/minute/IP).
+    """
+    _uid(expected_uid)
+    if (not isinstance(ticker_class_code, str)
+            or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", ticker_class_code)
+            or "_" not in ticker_class_code
+            or not all(ticker_class_code.rsplit("_", 1))):
+        raise ValueError("explicit ticker_class_code required")
+    if type(day) is not date:
+        raise ValueError("explicit calendar date required")
+    if type(max_rows) is not int or not 1 <= max_rows <= DEFAULT_MAX_ROWS:
+        raise ValueError("invalid trade row budget")
+    path = "/history-trades/" + day.isoformat() + "?" + urlencode({"instrumentId": ticker_class_code})
+    with tempfile.TemporaryFile(mode="w+b") as stream:
+        digest, size = _download(path, None, stream)
+        payload_format = trade_payload_format(stream)
+        count = sum(1 for _ in iter_trade_payload(stream, expected_uid=expected_uid, max_rows=max_rows))
+        stream.seek(0)
+        yield DownloadedTradeArchive(expected_uid, ticker_class_code, day, payload_format,
+                                     digest, size, count, stream)
