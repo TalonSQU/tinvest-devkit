@@ -62,7 +62,7 @@ def _members(archive: zipfile.ZipFile, count: int) -> list[zipfile.ZipInfo]:
         name = entry.orig_filename
         parts = name.split("/")
         mode = stat.S_IFMT(entry.external_attr >> 16)
-        if (entry.is_dir() or mode not in (0, stat.S_IFREG)
+        if (entry.is_dir() or entry.filename != name or mode not in (0, stat.S_IFREG)
                 or any(c in name for c in ("\\", ":", "\x00"))
                 or any(part in ("", ".", "..") for part in parts)
                 or not name.lower().endswith(".csv")

@@ -46,11 +46,24 @@ def test_candles_global_budget_and_order():
     assert not stream.closed
 
 
-@pytest.mark.parametrize("name", ["../a.csv", "/a.csv", "x\\a.csv", "C:a.csv",
+@pytest.mark.parametrize("name", ["../a.csv", "/a.csv", "C:a.csv",
                                   "a/../b.csv", "a.txt", "a/"])
 def test_unsupported_members(name):
     with pytest.raises(HistoryCsvError):
         list(iter_zip_trades(make_zip([(name, HEADER)])))
+
+
+def test_backslash_member_is_rejected_on_every_platform():
+    # The standard writer normalizes Windows separators. Mutate the exact
+    # local and central filename bytes instead, without changing their length.
+    original = make_zip([("x/a.csv", HEADER)]).getvalue()
+    assert original.count(b"x/a.csv") == 2
+    raw = original.replace(b"x/a.csv", b"x\\a.csv")
+    assert raw.count(b"x\\a.csv") == 2
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        assert archive.infolist()[0].orig_filename == "x\\a.csv"
+    with pytest.raises(HistoryCsvError, match="unsupported"):
+        list(iter_zip_trades(io.BytesIO(raw)))
 
 
 def test_duplicate_case_alias_and_multiple_trade_members():
