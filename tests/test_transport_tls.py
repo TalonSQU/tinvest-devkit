@@ -201,14 +201,27 @@ def test_history_https_certificate_validation(certificates, monkeypatch, leaf, t
     thread.start()
     try:
         if accepted:
-            with download.download_minute_archive(uid, 2025, token=token) as receipt:
-                assert receipt.row_count == 1
+            try:
+                with download.download_minute_archive(uid, 2025, token=token) as receipt:
+                    assert receipt.row_count == 1
+            except download.HistoryDownloadError as error:
+                cause = error.__context__
+                # This is a synthetic loopback fixture; report only diagnostic codes.
+                pytest.fail(f"synthetic HTTPS failed: {type(cause).__name__}; "
+                            f"verify={getattr(cause, 'verify_code', None)}; "
+                            f"reason={getattr(cause, 'reason', None)}; "
+                            f"errno={getattr(cause, 'errno', None)}; "
+                            f"winerror={getattr(cause, 'winerror', None)}; "
+                            f"requests={len(requests)}; {ssl.OPENSSL_VERSION}")
             assert requests == [(f"/history-data?instrument_id={uid}&year=2025",
                                  f"Bearer {token}")]
         else:
-            with pytest.raises(download.HistoryDownloadError):
+            with pytest.raises(download.HistoryDownloadError) as error:
                 with download.download_minute_archive(uid, 2025, token=token):
                     pytest.fail("failed TLS handshake must not yield")
+            cause = error.value.__context__
+            assert isinstance(cause, ssl.SSLCertVerificationError)
+            assert cause.verify_code > 0
             assert requests == []
     finally:
         server.shutdown()
