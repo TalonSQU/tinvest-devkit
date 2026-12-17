@@ -18,11 +18,6 @@ def validate_directory(root):
         raise ValueError("invalid synthetic TLS directory")
     if {p.name for p in root.iterdir()} != CERT_FILES:
         raise ValueError("unexpected synthetic TLS file set")
-    # Independent strict positive checks before exercising either TLS client.
-    for name, address in (("good", "127.0.0.1"), ("wrong", "127.0.0.2")):
-        run("verify", "-x509_strict", "-purpose", "sslserver", "-verify_ip", address,
-            "-CAfile", "trusted.pem", f"{name}.pem")
-
     for path in root.iterdir():
         if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= 65536:
             raise ValueError("invalid synthetic TLS file")
@@ -76,6 +71,11 @@ def generate(root):
             "-CAkey", "trusted.key", "-set_serial", str(serial),
             "-days", "2", "-sha256", "-extfile", str(config),
             "-extensions", name, "-out", f"{name}.pem")
+
+    # Independent strict positive checks before exercising either TLS client.
+    for name, address in (("good", "127.0.0.1"), ("wrong", "127.0.0.2")):
+        run("verify", "-x509_strict", "-purpose", "sslserver", "-verify_ip", address,
+            "-CAfile", "trusted.pem", f"{name}.pem")
 
     for path in root.iterdir():
         if path.name not in CERT_FILES:
