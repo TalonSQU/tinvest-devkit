@@ -427,3 +427,93 @@ def test_bad_trade_candle_parameters_no_network(monkeypatch, kind, kwargs):
     with pytest.raises(ValueError):
         with opener(SETTINGS, (UID,), **kwargs):
             pytest.fail("invalid stream opened")
+
+
+
+def status_ack(uid=UID):
+    response = pb.MarketDataResponse()
+    response.subscribe_info_response.info_subscriptions.add(
+        instrument_uid=uid, stream_id="stream", subscription_id="sub-" + uid,
+        subscription_action=1, subscription_status=1)
+    return response
+
+
+def status_event(uid=UID):
+    response = pb.MarketDataResponse()
+    row = response.trading_status
+    row.instrument_uid = uid
+    row.trading_status = 5
+    row.limit_order_available_flag = True
+    row.time.nanos = 123456789
+    return response
+
+
+def test_status_stream_wire_and_lifecycle(stream_server):
+    from tinvest_devkit.market_stream import (
+        StatusStreamReady, StreamTradingStatus, StreamState, open_trading_status_stream,
+    )
+    messages, calls, opened = stream_server
+    messages.extend([ping(), status_ack(), status_event()])
+    with open_trading_status_stream(SETTINGS, (UID,), duration_seconds=5) as stream:
+        assert stream.state is StreamState.SUBSCRIBING
+        assert isinstance(next(stream), PriceStreamPing)
+        assert stream.state is StreamState.SUBSCRIBING
+        assert isinstance(next(stream), StatusStreamReady)
+        assert stream.state is StreamState.ACKNOWLEDGED
+        item = next(stream)
+        assert isinstance(item, StreamTradingStatus)
+        assert item.trading_status == 5 and item.limit_order_available
+        assert not item.market_order_available and item.time.nanos == 123456789
+        assert not hasattr(item, "api_trade_available")
+    assert stream.state is StreamState.CLOSED
+    assert len(calls) == 1
+    request = calls[0][0]
+    assert request.subscribe_info_request.subscription_action == 1
+    assert [row.instrument_id for row in request.subscribe_info_request.instruments] == [UID]
+    with pytest.raises(ValueError):
+        opened[0].unary_unary("/unused")(b"", timeout=0.1)
+
+
+@pytest.mark.parametrize("case", ["early", "wrong-uid", "absent-time", "wrong-variant",
+                                  "wrong-stream", "rejected"])
+def test_status_stream_invalid_wire_closes(stream_server, case):
+    from tinvest_devkit.market_stream import StreamState, open_trading_status_stream
+    messages, _, _ = stream_server
+    if case == "early":
+        messages.append(status_event())
+    elif case == "rejected":
+        response = status_ack()
+        response.subscribe_info_response.info_subscriptions[0].subscription_status = 2
+        messages.append(response)
+    else:
+        messages.append(status_ack())
+        response = status_event()
+        if case == "wrong-uid":
+            response.trading_status.instrument_uid = "wrong"
+        elif case == "absent-time":
+            response.trading_status.ClearField("time")
+        elif case == "wrong-variant":
+            response = price()
+        else:
+            response = ping()
+            response.ping.stream_id = "wrong"
+        messages.append(response)
+    with open_trading_status_stream(SETTINGS, (UID,), duration_seconds=5) as stream:
+        if case not in ("early", "rejected"):
+            next(stream)
+        with pytest.raises(MarketStreamError):
+            next(stream)
+        assert stream.state is StreamState.CLOSED
+
+
+def test_price_stream_state_on_deadline(stream_server):
+    from tinvest_devkit.market_stream import StreamState
+    messages, _, _ = stream_server
+    messages.append(ack())
+    with open_last_price_stream(SETTINGS, (UID,), duration_seconds=1) as stream:
+        assert stream.state is StreamState.SUBSCRIBING
+        next(stream)
+        assert stream.state is StreamState.ACKNOWLEDGED
+        with pytest.raises(MarketStreamError, match="DEADLINE_EXCEEDED"):
+            next(stream)
+        assert stream.state is StreamState.CLOSED

@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.68 — candidate
+
+- Info trading status stream with exact timestamps and available market flags; local subscription state for all five market streams, no freshness or trading permission inference.
+
 ## 0.1.67 — candidate
 
 - Trade and candle streams on the shared bounded pull/TLS path. Explicit sources and intervals, acknowledgement/OHLC checks, nanos, no dedup or false finality.

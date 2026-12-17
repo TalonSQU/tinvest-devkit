@@ -4,7 +4,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import dataclass
 from decimal import Decimal
-from enum import IntEnum
+from enum import Enum, IntEnum
 from threading import current_thread
 
 import grpc
@@ -101,6 +101,13 @@ def _identity(value, field):
         raise MarketStreamError("invalid stream identity") from None
 
 
+class StreamState(str, Enum):
+    """Local iterator lifecycle, not remote health or market freshness."""
+    SUBSCRIBING = "SUBSCRIBING"
+    ACKNOWLEDGED = "ACKNOWLEDGED"
+    CLOSED = "CLOSED"
+
+
 class _PullStream:
     """Single-thread pull iterator. No app queue, replay, or implicit reconnect."""
     def __init__(self, call, uids, max_messages):
@@ -111,6 +118,14 @@ class _PullStream:
         self._owner = current_thread()
         self._remaining = max_messages
         self._closed = False
+
+    @property
+    def state(self) -> StreamState:
+        if self._closed:
+            return StreamState.CLOSED
+        if len(self._confirmed) == len(self._uids):
+            return StreamState.ACKNOWLEDGED
+        return StreamState.SUBSCRIBING
 
     def __iter__(self):
         return self
@@ -511,4 +526,57 @@ def open_candle_stream(settings: Settings, instrument_uids: tuple[str, ...], *,
         payload.instruments.add(instrument_id=uid, interval=int(interval))
     with _open_stream(settings, request, timeout, CandleStream, instrument_uids, max_messages,
                       interval, source, waiting_close) as stream:
+        yield stream
+
+
+@dataclass(frozen=True)
+class StatusStreamReady:
+    stream_id: str
+    subscriptions: tuple[PriceSubscription, ...]
+
+
+@dataclass(frozen=True)
+class StreamTradingStatus:
+    """Market observation only; not account or order authorization."""
+    instrument_uid: str
+    figi: str
+    ticker: str
+    class_code: str
+    time: ReportTime
+    trading_status: int
+    limit_order_available: bool
+    market_order_available: bool
+
+
+class TradingStatusStream(_PullStream):
+    def _accept(self, response):
+        variant = response.WhichOneof("payload")
+        if variant == "subscribe_info_response":
+            subscriptions = self._acknowledge(response.subscribe_info_response.info_subscriptions)
+            return StatusStreamReady(self._stream_id, subscriptions) if subscriptions is not None else None
+        if variant == "ping":
+            return self._ping(response)
+        if variant != "trading_status":
+            raise MarketStreamError("unexpected market stream payload")
+        row = response.trading_status
+        self._require_confirmed(row.instrument_uid)
+        return StreamTradingStatus(row.instrument_uid, row.figi, row.ticker, row.class_code,
+                                   _time(row), int(row.trading_status),
+                                   row.limit_order_available_flag, row.market_order_available_flag)
+
+
+@contextmanager
+def open_trading_status_stream(settings: Settings, instrument_uids: tuple[str, ...], *,
+                               duration_seconds: float = 60.0, ping_delay_ms: int = 5000,
+                               max_messages: int = MAX_STREAM_MESSAGES):
+    """Fixed Info subscription, market flags only; no order permission inference."""
+    timeout = _validate_stream(settings, instrument_uids, duration_seconds, ping_delay_ms, max_messages)
+    request = marketdata_pb2.MarketDataServerSideStreamRequest()
+    request.ping_settings.ping_delay_ms = ping_delay_ms
+    payload = request.subscribe_info_request
+    payload.subscription_action = 1
+    for uid in instrument_uids:
+        payload.instruments.add(instrument_id=uid)
+    with _open_stream(settings, request, timeout, TradingStatusStream,
+                      instrument_uids, max_messages) as stream:
         yield stream
