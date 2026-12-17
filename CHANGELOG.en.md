@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.70 — candidate
+
+- Price/book snapshot view: current generations, age by market and monotonic time, separate sources, gap/conflict/closure invalidation. Not proof of completeness or trading suitability.
+
 ## 0.1.69 — candidate
 
 - Opt-in price/book recovery: gap before new subscription, generations, bounded attempts/backoff, no retry of protocol/permission errors. Not historical gap filling.
