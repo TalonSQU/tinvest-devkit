@@ -11,6 +11,7 @@ from enum import Enum
 from hashlib import sha256
 import json
 import re
+from threading import Lock
 from uuid import UUID
 
 NANO = 1_000_000_000
@@ -320,28 +321,31 @@ class OfflineSimulator:
         self._max_records = _integer(max_records, 1, 10000, "simulation record budget")
         self._requests = {}
         self._intents = {}
+        self._lock = Lock()
 
     @property
     def records(self) -> tuple[SimulationRecord, ...]:
-        return tuple(self._requests.values())
+        with self._lock:
+            return tuple(self._requests.values())
 
     def confirm(self, intent, instrument, book, limits, *, as_of_ns, approved_digest):
         """Recompute and bind exact preview; same request/inputs return same record."""
         preview = preview_order(intent, instrument, book, limits, as_of_ns=as_of_ns)
         if type(approved_digest) is not str or approved_digest != preview.digest:
             raise ValueError("confirmation does not match exact simulation inputs")
-        previous = self._requests.get(intent.request_id)
-        if previous is not None:
-            if previous.preview.digest != preview.digest:
-                raise ValueError("request ID reused with different simulation inputs")
-            return previous
-        if intent.intent_id in self._intents:
-            raise ValueError("intent ID reused with a different request")
-        if preview.outcome is Outcome.REJECTED:
-            raise ValueError("rejected simulation cannot be confirmed")
-        if len(self._requests) >= self._max_records:
-            raise ValueError("simulation audit budget exhausted")
-        record = SimulationRecord(intent.intent_id, intent.request_id, preview)
-        self._requests[intent.request_id] = record
-        self._intents[intent.intent_id] = intent.request_id
-        return record
+        with self._lock:
+            previous = self._requests.get(intent.request_id)
+            if previous is not None:
+                if previous.preview.digest != preview.digest:
+                    raise ValueError("request ID reused with different simulation inputs")
+                return previous
+            if intent.intent_id in self._intents:
+                raise ValueError("intent ID reused with a different request")
+            if preview.outcome is Outcome.REJECTED:
+                raise ValueError("rejected simulation cannot be confirmed")
+            if len(self._requests) >= self._max_records:
+                raise ValueError("simulation audit budget exhausted")
+            record = SimulationRecord(intent.intent_id, intent.request_id, preview)
+            self._requests[intent.request_id] = record
+            self._intents[intent.intent_id] = intent.request_id
+            return record

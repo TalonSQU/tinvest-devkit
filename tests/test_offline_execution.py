@@ -135,3 +135,19 @@ def test_rejected_preview_cannot_be_confirmed():
         simulator.confirm(INTENT_BUY, INSTRUMENT, BOOK, limits, as_of_ns=NOW,
                           approved_digest=preview(limits=limits).digest)
     assert not simulator.records
+
+
+def test_concurrent_confirmation_returns_single_record():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    simulator = OfflineSimulator()
+    digest = preview().digest
+    barrier = Barrier(8)
+    def confirm():
+        barrier.wait(timeout=5)
+        return simulator.confirm(INTENT_BUY, INSTRUMENT, BOOK, LIMITS,
+                                 as_of_ns=NOW, approved_digest=digest)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = [future.result(timeout=10) for future in [pool.submit(confirm) for _ in range(8)]]
+    assert all(record is results[0] for record in results)
+    assert simulator.records == (results[0],)
