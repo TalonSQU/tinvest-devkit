@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.65 — candidate
+
+- MarketDataServerSideStream: fixed last-price subscriptions, acknowledgement validation, ping, exact prices/time, bounded pull, cancellation and explicit interruption; TLS controls. No automatic recovery.
+
 ## 0.1.64 — candidate
 
 - GetOrders advanced_filters: read-only one-hour window, explicit statuses, timestamp/status validation, 100-row cap and wire presence for filtered orders/fills. Not deep history.
