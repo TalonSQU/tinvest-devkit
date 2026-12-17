@@ -243,9 +243,12 @@ def test_history_https_certificate_validation(certificates, monkeypatch, leaf, t
 @pytest.mark.parametrize("leaf,trust,accepted", [
     ("good", "trusted", True), ("good", "untrusted", False), ("wrong", "trusted", False),
 ], ids=["trusted", "untrusted", "wrong-san"])
-def test_market_stream_tls_validation(certificates, tmp_path, monkeypatch, leaf, trust, accepted):
+@pytest.mark.parametrize("kind", ["market", "account-order", "account-trade"])
+def test_market_stream_tls_validation(certificates, tmp_path, monkeypatch, leaf, trust, accepted, kind):
     from t_tech.invest.grpc import marketdata_pb2 as pb
     from tinvest_devkit.market_stream import MarketStreamError, PriceStreamReady, open_last_price_stream
+    from t_tech.invest.grpc import orders_pb2 as orders
+    from tinvest_devkit.account_stream import AccountStreamReady, open_account_order_stream, open_account_trade_stream
 
     calls = []
     original = grpc.secure_channel
@@ -253,21 +256,46 @@ def test_market_stream_tls_validation(certificates, tmp_path, monkeypatch, leaf,
     monkeypatch.setattr(sdk_channels, "files", lambda package: tmp_path)
     monkeypatch.setenv("SSL_TBANK_VERIFY", "true")
 
+    if kind == "market":
+        service = pb.DESCRIPTOR.services_by_name["MarketDataStreamService"]
+        method = "MarketDataServerSideStream"
+        request_type, response_type = pb.MarketDataServerSideStreamRequest, pb.MarketDataResponse
+        opener = lambda: open_last_price_stream(Settings(token="synthetic-stream-token"), ("uid",), duration_seconds=5)
+        ready_type = PriceStreamReady
+    else:
+        service = orders.DESCRIPTOR.services_by_name["OrdersStreamService"]
+        if kind == "account-order":
+            method = "OrderStateStream"
+            request_type, response_type = orders.OrderStateStreamRequest, orders.OrderStateStreamResponse
+            open_account = open_account_order_stream
+        else:
+            method = "TradesStream"
+            request_type, response_type = orders.TradesStreamRequest, orders.TradesStreamResponse
+            open_account = open_account_trade_stream
+        opener = lambda: open_account(Settings(token="synthetic-stream-token"), "account", duration_seconds=5)
+        ready_type = AccountStreamReady
+
     def respond(request, context):
         calls.append((dict(context.invocation_metadata()), context.auth_context()))
-        response = pb.MarketDataResponse()
-        response.subscribe_last_price_response.last_price_subscriptions.add(
-            instrument_uid="uid", stream_id="stream", subscription_id="sub",
-            subscription_status=1, subscription_action=1)
+        response = response_type()
+        if kind == "market":
+            response.subscribe_last_price_response.last_price_subscriptions.add(
+                instrument_uid="uid", stream_id="stream", subscription_id="sub",
+                subscription_status=1, subscription_action=1)
+        else:
+            assert list(request.accounts) == ["account"]
+            response.subscription.accounts.append("account")
+            response.subscription.status = 1
+            response.subscription.stream_id = "stream"
+            response.subscription.tracking_id = "tracking"
         yield response
 
     with ThreadPoolExecutor(max_workers=1) as pool:
         server = grpc.server(pool)
-        service = pb.DESCRIPTOR.services_by_name["MarketDataStreamService"]
         server.add_generic_rpc_handlers((grpc.method_handlers_generic_handler(service.full_name, {
-            "MarketDataServerSideStream": grpc.unary_stream_rpc_method_handler(
-                respond, request_deserializer=pb.MarketDataServerSideStreamRequest.FromString,
-                response_serializer=pb.MarketDataResponse.SerializeToString)}),))
+            method: grpc.unary_stream_rpc_method_handler(
+                respond, request_deserializer=request_type.FromString,
+                response_serializer=response_type.SerializeToString)}),))
         credentials = grpc.ssl_server_credentials([(
             (certificates / f"{leaf}.key").read_bytes(), (certificates / f"{leaf}.pem").read_bytes())])
         port = server.add_secure_port("127.0.0.1:0", credentials)
@@ -284,10 +312,9 @@ def test_market_stream_tls_validation(certificates, tmp_path, monkeypatch, leaf,
                             lambda *, options: sdk_channels.create_channel(target=target, options=options))
         server.start()
         try:
-            with open_last_price_stream(Settings(token="synthetic-stream-token"), ("uid",),
-                                        duration_seconds=5) as stream:
+            with opener() as stream:
                 if accepted:
-                    assert isinstance(next(stream), PriceStreamReady)
+                    assert isinstance(next(stream), ready_type)
                     with pytest.raises(MarketStreamError, match="ended"):
                         next(stream)
                 else:

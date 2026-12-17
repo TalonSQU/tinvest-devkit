@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.73 — candidate
+
+- Read-only OrderStateStream/TradesStream: one explicit account, checked ack/account_id, orders/stops and executions in pieces, exact prices/nanos and presence. No mutations, implicit retries or coverage guarantee.
+
 ## 0.1.72 — candidate
 
 - Public daily trade history: strict CSV/ZIP download without token/retries, UID/hash, atomic raw-byte import; SQLite batch catalog with keyset pagination.

@@ -10,7 +10,7 @@ from tools.synthetic_tls import CERT_ENV, validate_directory
 
 TEST_FILES = ("tests/test_transport.py", "tests/test_sdk_logging.py",
               "tests/test_benchmark_rpc.py", "tests/test_transport_tls.py",
-              "tests/test_history_download.py", "tests/test_market_stream.py")
+              "tests/test_history_download.py", "tests/test_market_stream.py", "tests/test_account_stream.py")
 TLS_CASES = frozenset(
     f"tests/test_transport_tls.py::test_sdk_tls_certificate_validation[{case}]"
     for case in ("trusted", "untrusted", "wrong-san")
@@ -18,8 +18,8 @@ TLS_CASES = frozenset(
     f"tests/test_transport_tls.py::test_history_https_certificate_validation[{kind}-{case}]"
     for kind in ("minute", "trade") for case in ("trusted", "untrusted", "wrong-san")
 ) | frozenset(
-    f"tests/test_transport_tls.py::test_market_stream_tls_validation[{case}]"
-    for case in ("trusted", "untrusted", "wrong-san")
+    f"tests/test_transport_tls.py::test_market_stream_tls_validation[{kind}-{case}]"
+    for kind in ("market", "account-order", "account-trade") for case in ("trusted", "untrusted", "wrong-san")
 )
 
 
