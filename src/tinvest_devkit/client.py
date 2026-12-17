@@ -21,6 +21,10 @@ from t_tech.invest.exceptions import RequestError
 
 from tinvest_devkit._transport import DEFAULT_RPC_TIMEOUT_SECONDS, open_read_services, validate_rpc_timeout
 from tinvest_devkit.config import Settings
+from tinvest_devkit.broker_reports import (
+    BrokerReportPage, BrokerReportSnapshot, DEFAULT_MAX_REPORT_PAGES,
+    DEFAULT_MAX_REPORT_ROWS, collect_report, map_report_page, validate_budget, validate_page,
+)
 from tinvest_devkit.corporate_actions import (
     BondEvent, BondEventKind, CouponEvent, DividendEvent, EventCalendar,
     event_window, map_bond_events, map_coupons, map_dividends,
@@ -842,6 +846,30 @@ class TInvestReadClient:
                 "GetPortfolio response account_id does not match the selected account"
             )
         return snapshot
+
+    def get_broker_report_page(self, task_id: str, *, page: int = 0,
+                               max_rows: int = DEFAULT_MAX_REPORT_ROWS) -> BrokerReportPage:
+        """Read a pre-existing report task, not a request to generate a report."""
+        validate_page(task_id, page)
+        validate_budget(max_rows, "max_rows", DEFAULT_MAX_REPORT_ROWS)
+        with self.client_factory(self.settings.token) as services:
+            response = self._call_with_retry(
+                lambda: services.operations.get_broker_report_page(task_id=task_id, page=page))
+        return map_report_page(response, task_id, page, max_rows=max_rows)
+
+    def get_broker_report(self, task_id: str, *,
+                          max_pages: int = DEFAULT_MAX_REPORT_PAGES,
+                          max_rows: int = DEFAULT_MAX_REPORT_ROWS) -> BrokerReportSnapshot:
+        """Read all pages whose provider-declared totals can be reconciled."""
+        validate_page(task_id, 0)
+        validate_budget(max_pages, "max_pages", DEFAULT_MAX_REPORT_PAGES)
+        validate_budget(max_rows, "max_rows", DEFAULT_MAX_REPORT_ROWS)
+        with self.client_factory(self.settings.token) as services:
+            def fetch(page):
+                response = self._call_with_retry(
+                    lambda: services.operations.get_broker_report_page(task_id=task_id, page=page))
+                return map_report_page(response, task_id, page, max_rows=max_rows)
+            return collect_report(fetch, task_id, max_pages=max_pages, max_rows=max_rows)
 
     def get_security_positions(
         self,

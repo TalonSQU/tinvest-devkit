@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.61 — candidate
+
+- Read existing GetBrokerReport tasks (read oneof), wire presence, all 27 fields, Decimal, exact UTC seconds/nanos and bounded checked pagination. No generation or ledger reconciliation.
+
 ## 0.1.60 — candidate
 
 - Explicit GetHistory for annual minute candles: verified HTTPS with fixed origin, HTTP/ZIP/CSV budgets, SHA-256, temporary file and full consumption before return; synthetic TLS. No automatic retries, trade download or coverage guarantee.

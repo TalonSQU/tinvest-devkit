@@ -60,7 +60,7 @@ def local_broker(monkeypatch, request):
         (marketdata_pb2, "MarketDataService", ("GetLastPrices", "GetCandles", "GetOrderBook", "GetTradingStatus",
                                                "GetLastTrades", "GetClosePrices")),
         (operations_pb2, "OperationsService", ("GetOperationsByCursor",
-                                               "GetPositions", "GetPortfolio", "GetWithdrawLimits")),
+                                               "GetPositions", "GetPortfolio", "GetWithdrawLimits", "GetBrokerReport")),
         (orders_pb2, "OrdersService", ("GetOrders", "GetOrderState")),
         (stoporders_pb2, "StopOrdersService", ("GetStopOrders",)),
     )
@@ -1569,3 +1569,41 @@ def test_default_portfolio_preserves_wire_presence(local_broker, monkeypatch):
     assert all(row[1].account_id == "account" and row[2]["authorization"] == "Bearer synthetic"
                for row in calls)
     assert forwarded == [5.0] * 3
+
+
+def test_broker_report_wire_read_only(local_broker):
+    from tinvest_devkit.broker_reports import ReportTime, BrokerReportError
+    calls, channels, _, _, responses = local_broker
+    response = operations_pb2.BrokerReportResponse()
+    report = response.get_broker_report_response
+    report.task_id = "synthetic-task"
+    report.itemsCount = 1
+    report.pagesCount = 1
+    row = report.broker_report.add(trade_id="trade", order_id="order", quantity=3)
+    row.price.currency = "rub"
+    row.price.units = 9007199254740993
+    row.price.nano = 1
+    row.trade_datetime.nanos = 123456789
+    row.aci_value.SetInParent()
+    responses["GetBrokerReport"] = response
+    client = TInvestReadClient(Settings(token="synthetic-token"), retry_attempts=1)
+    result = client.get_broker_report("synthetic-task")
+    assert result.pages_read == 1 and len(result.rows) == 1
+    item = result.rows[0]
+    assert str(item.price.value) == "9007199254740993.000000001"
+    assert item.price.currency == "rub"
+    assert item.trade_datetime == ReportTime(0, 123456789)
+    assert item.aci_value == 0 and item.repo_rate is None
+    assert item.broker_commission is None and item.clear_value_date is None
+    assert len(calls) == 1
+    method, request, meta, deadline = calls[0]
+    assert method == "GetBrokerReport"
+    assert request.WhichOneof("payload") == "get_broker_report_request"
+    assert request.get_broker_report_request.task_id == "synthetic-task"
+    assert request.get_broker_report_request.HasField("page")
+    assert request.get_broker_report_request.page == 0
+    assert meta["authorization"] == "Bearer synthetic-token" and deadline > 0
+    assert not hasattr(client, "generate_broker_report")
+    response.generate_broker_report_response.task_id = "unexpected"
+    with pytest.raises(BrokerReportError, match="variant"):
+        client.get_broker_report_page("synthetic-task")
