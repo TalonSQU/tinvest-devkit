@@ -38,7 +38,7 @@ def test_matching_pairs_allow_different_cross_os_hashes(tmp_path):
     fixture_reports(tmp_path)
     result = compare(tmp_path)
     assert result["status"] == "PASS"
-    assert result["results"]["ubuntu-latest"]["replicas"] == 2
+    assert result["results"]["ubuntu-latest"]["replicas"] == 3
     assert result["wheel_bytes_rehashed"] is False
     assert result["results"]["ubuntu-latest"]["wheels"] != result["results"]["windows-latest"]["wheels"]
 
@@ -46,7 +46,7 @@ def test_matching_pairs_allow_different_cross_os_hashes(tmp_path):
 @pytest.mark.parametrize("key,value", [
     ("commit", "d" * 40), ("source_date_epoch", 1700000001), ("run_attempt", "2"),
     ("run_id", "43"), ("replica", True), ("python", "3.11.10"),
-    ("image_version", "other"), ("machine", "arm64"), ("os", "Windows"),
+    ("machine", "arm64"), ("os", "Windows"),
     ("builder", {}), ("sdk_source_sha256", "e" * 64), ("status", "FAIL"),
 ])
 def test_context_mismatch(tmp_path, key, value):
@@ -88,8 +88,8 @@ def test_closed_report_set(tmp_path, kind):
         compare(tmp_path)
 
 
-def windows_row(root, replica):
-    return root / f"wheel-repro-1-windows-latest-{replica}" / "wheel-repro.json"
+def replica_row(root, target, replica):
+    return root / f"wheel-repro-1-{target}-{replica}" / "wheel-repro.json"
 
 
 def mutate_row(path, **updates):
@@ -98,35 +98,39 @@ def mutate_row(path, **updates):
     path.write_text(json.dumps(row))
 
 
+@pytest.mark.parametrize("target", TARGETS)
 @pytest.mark.parametrize("different", [1, 2, 3])
-def test_windows_rollout_preserves_same_image_pair(tmp_path, different):
+def test_rollout_preserves_same_image_pair(tmp_path, target, different):
     fixture_reports(tmp_path)
-    mutate_row(windows_row(tmp_path, different), image_version="20261207.1")
-    row = compare(tmp_path)["results"]["windows-latest"]
+    mutate_row(replica_row(tmp_path, target, different), image_version="20261207.1")
+    row = compare(tmp_path)["results"][target]
     assert row["replicas"] == 3
     assert row["matching_replicas"] == [n for n in (1, 2, 3) if n != different]
     assert len(row["replica_environments"]) == 3
     assert row["image_version_drift"] is True
 
 
-def test_windows_all_three_match(tmp_path):
+@pytest.mark.parametrize("target", TARGETS)
+def test_all_three_match(tmp_path, target):
     fixture_reports(tmp_path)
-    row = compare(tmp_path)["results"]["windows-latest"]
+    row = compare(tmp_path)["results"][target]
     assert row["matching_replicas"] == [1, 2, 3]
     assert row["image_version_drift"] is False
 
 
-def test_windows_three_distinct_images_fail(tmp_path):
+@pytest.mark.parametrize("target", TARGETS)
+def test_three_distinct_images_fail(tmp_path, target):
     fixture_reports(tmp_path)
-    mutate_row(windows_row(tmp_path, 1), image_version="20261207.1")
-    mutate_row(windows_row(tmp_path, 2), image_version="20261208.1")
+    mutate_row(replica_row(tmp_path, target, 1), image_version="20261207.1")
+    mutate_row(replica_row(tmp_path, target, 2), image_version="20261208.1")
     with pytest.raises(ValueError, match="matching runner pair"):
         compare(tmp_path)
 
 
-def test_extra_windows_replica_cannot_hide_wheel_mismatch(tmp_path):
+@pytest.mark.parametrize("target", TARGETS)
+def test_extra_replica_cannot_hide_wheel_mismatch(tmp_path, target):
     fixture_reports(tmp_path)
-    path = windows_row(tmp_path, 3)
+    path = replica_row(tmp_path, target, 3)
     row = json.loads(path.read_text())
     row["wheels"]["sdk"]["first"]["sha256"] = "d" * 64
     row["wheels"]["sdk"]["second"]["sha256"] = "d" * 64
@@ -139,16 +143,18 @@ def test_extra_windows_replica_cannot_hide_wheel_mismatch(tmp_path):
 @pytest.mark.parametrize("key,value", [
     ("python", "3.11.10"), ("machine", "x86_64"), ("image_os", "another"),
 ])
-def test_extra_windows_replica_cannot_hide_other_drift(tmp_path, key, value):
+@pytest.mark.parametrize("target", TARGETS)
+def test_extra_replica_cannot_hide_other_drift(tmp_path, key, value, target):
     fixture_reports(tmp_path)
-    mutate_row(windows_row(tmp_path, 3), **{key: value})
+    mutate_row(replica_row(tmp_path, target, 3), **{key: value})
     with pytest.raises(ValueError, match="environment mismatch"):
         compare(tmp_path)
 
 
-def test_extra_windows_replica_is_mandatory(tmp_path):
+@pytest.mark.parametrize("target", TARGETS)
+def test_extra_replica_is_mandatory(tmp_path, target):
     fixture_reports(tmp_path)
-    path = windows_row(tmp_path, 3)
+    path = replica_row(tmp_path, target, 3)
     path.unlink()
     path.parent.rmdir()
     with pytest.raises(ValueError, match="report set"):
