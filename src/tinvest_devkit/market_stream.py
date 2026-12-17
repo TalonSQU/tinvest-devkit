@@ -27,6 +27,17 @@ class MarketStreamError(RuntimeError):
     """Stream interrupted or invalid; previous observations may be stale."""
 
 
+class MarketStreamInterrupted(MarketStreamError):
+    """Finite transport interruption, with a sanitized reason code."""
+    def __init__(self, reason: str, message: str):
+        super().__init__(message)
+        self.reason = reason
+
+    @property
+    def retryable(self) -> bool:
+        return self.reason in ("EOF", "DEADLINE_EXCEEDED", "UNAVAILABLE")
+
+
 @dataclass(frozen=True)
 class PriceSubscription:
     instrument_uid: str
@@ -177,15 +188,15 @@ class _PullStream:
                 event = self._accept(next(self._call))
                 if event is not None:
                     return event
-            raise MarketStreamError("stream message budget exhausted; new subscription required")
+            raise MarketStreamInterrupted("BUDGET", "stream message budget exhausted; new subscription required")
         except StopIteration:
             self.close()
-            raise MarketStreamError("stream ended; new subscription required") from None
+            raise MarketStreamInterrupted("EOF", "stream ended; new subscription required") from None
         except grpc.RpcError as error:
             self.close()
             code = error.code()
             status = code.name if isinstance(code, grpc.StatusCode) else "UNKNOWN"
-            raise MarketStreamError(f"stream interrupted ({status})") from None
+            raise MarketStreamInterrupted(status, f"stream interrupted ({status})") from None
         except Exception:
             self.close()
             raise
