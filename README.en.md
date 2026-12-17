@@ -2,7 +2,7 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.1.57 — development candidate** (published release: 0.1.1)
+**Version 0.1.58 — development candidate** (published release: 0.1.1)
 
 Reusable tools for Python projects using the T-Invest API. The existing client is strictly read-only. The target is a foundation for custom trading terminals with a separate, not yet implemented execution layer. See the [platform plan](docs/TERMINAL_PLATFORM.en.md).
 
@@ -12,7 +12,7 @@ The package isolates application code from official SDK structures, providing ap
 
 - Python 3.11+; t-tech-investments SDK 1.49.3 pinned: 1.55.1 upgrade BLOCKED by source/wheel TLS bundle discrepancy and Pillow SCA.
 - Account discovery, money and security positions, portfolio snapshots, last prices, historical candles and executed operations.
-- Portfolio: accrued coupon interest, position variation margin, average price in points, class_code and separate virtual positions; field availability depends on the SDK adapter.
+- Portfolio: accrued coupon interest, position variation margin, average price in points, class_code and separate virtual positions; default transport distinguishes absent nested messages from explicit zero. `missing_message_fields` on the snapshot and each position lists absent wire field names; `None` means the adapter did not establish presence. Required Decimal fields retain their legacy projection for compatibility, but a missing field is not a factual zero. Virtual position dates have datetime precision (microseconds).
 - Account withdrawal limits: separate money, blocked and blocked_guarantee arrays, without deriving a net available balance.
 - Order book snapshots and trading status by UID: Decimal quotations, lot quantities, timestamps and order-type availability flags (not account permissions).
 - Read active orders, individual order state by exchange ID or request ID, and active stop orders via AccountReadScope; Decimal money and commissions. Not full order history or reconciliation.

@@ -1540,3 +1540,32 @@ def test_clearing_certificate_rejects_bad_uid_before_transport(uid):
     client = TInvestReadClient(Settings(token="synthetic", account_id=None), client_factory=forbidden)
     with pytest.raises(ValueError, match="asset_uid"):
         client.get_clearing_certificate(uid)
+
+
+def test_default_portfolio_preserves_wire_presence(local_broker, monkeypatch):
+    from decimal import Decimal
+    calls, channels, behavior, _, responses = local_broker
+    forwarded = _capture_forwarded_timeouts(monkeypatch)
+    response = operations_pb2.PortfolioResponse(account_id="account")
+    position = response.positions.add(instrument_uid="physical")
+    position.average_position_price_pt.SetInParent()
+    response.virtual_positions.add(instrument_uid="virtual").expire_date.SetInParent()
+    responses["GetPortfolio"] = response
+    behavior.append(grpc.StatusCode.UNAVAILABLE)
+    client = TInvestReadClient(Settings(token="synthetic", account_id="account"),
+                               retry_delay_seconds=0, rpc_timeout_seconds=5)
+    with client.session() as child:
+        snapshot = child.get_portfolio()
+        assert snapshot.positions[0].current_nkd is None
+        assert snapshot.positions[0].average_position_price_pt == Decimal(0)
+        assert "var_margin" in snapshot.positions[0].missing_message_fields
+        assert snapshot.virtual_positions[0].expire_date == datetime(1970, 1, 1, tzinfo=timezone.utc)
+        assert "total_amount_portfolio" in snapshot.missing_message_fields
+        responses["GetPortfolio"].account_id = "other"
+        with pytest.raises(ValueError, match="account"):
+            child.get_portfolio()
+    assert len(channels) == 1
+    assert [row[0] for row in calls] == ["GetPortfolio"] * 3
+    assert all(row[1].account_id == "account" and row[2]["authorization"] == "Bearer synthetic"
+               for row in calls)
+    assert forwarded == [5.0] * 3

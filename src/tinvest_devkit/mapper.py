@@ -14,6 +14,7 @@ from t_tech.invest import (
 )
 
 from t_tech.invest._grpc_helpers import PLACEHOLDER
+from t_tech.invest.grpc import operations_pb2
 from t_tech.invest.grpc.operations import (
     PortfolioResponse as GeneratedPortfolioResponse,
     PositionsResponse as GeneratedPositionsResponse,
@@ -249,12 +250,27 @@ def map_positions_response(
     )
 
 
+_PORTFOLIO_WIRE_TYPES = (operations_pb2.PortfolioResponse, operations_pb2.PortfolioPosition,
+                         operations_pb2.VirtualPortfolioPosition)
+
+
+def _missing_message_fields(value, names: tuple[str, ...]) -> tuple[str, ...] | None:
+    """None means that the adapter cannot attest wire presence."""
+    if not isinstance(value, _PORTFOLIO_WIRE_TYPES):
+        return None
+    return tuple(name for name in names if not value.HasField(name))
+
+
 def _optional_money(value, field: str) -> MoneyPosition | None:
+    if isinstance(value, _PORTFOLIO_WIRE_TYPES) and not value.HasField(field):
+        return None
     raw = getattr(value, field, None)
     return None if raw is None or raw is PLACEHOLDER else map_money_position(raw)
 
 
 def _optional_quotation(value, field: str) -> Decimal | None:
+    if isinstance(value, _PORTFOLIO_WIRE_TYPES) and not value.HasField(field):
+        return None
     raw = getattr(value, field, None)
     return None if raw is None or raw is PLACEHOLDER else quotation_to_decimal(raw)
 
@@ -266,7 +282,9 @@ def _portfolio_class_code(value) -> str | None:
 
 def map_virtual_portfolio_position(value) -> VirtualPortfolioPosition:
     date = value.expire_date
-    if date is PLACEHOLDER or date is None:
+    if isinstance(value, operations_pb2.VirtualPortfolioPosition):
+        date = date.ToDatetime(tzinfo=timezone.utc) if value.HasField("expire_date") else None
+    elif date is PLACEHOLDER or date is None:
         date = None
     elif not isinstance(date, datetime) or date.utcoffset() is None:
         raise ValueError("invalid virtual position expiry")
@@ -285,6 +303,10 @@ def map_virtual_portfolio_position(value) -> VirtualPortfolioPosition:
         expire_date=date, current_price=map_money_position(value.current_price),
         average_position_price_fifo=map_money_position(value.average_position_price_fifo),
         daily_yield=map_money_position(value.daily_yield),
+        missing_message_fields=_missing_message_fields(value, (
+            "quantity", "average_position_price", "expected_yield", "expected_yield_fifo",
+            "expire_date", "current_price", "average_position_price_fifo", "daily_yield",
+        )),
     )
 
 
@@ -348,11 +370,17 @@ def map_portfolio_position(
         average_position_price_pt=_optional_quotation(value, "average_position_price_pt"),
         var_margin=_optional_money(value, "var_margin"),
         var_margin_settled=_optional_money(value, "var_margin_settled"),
+        missing_message_fields=_missing_message_fields(value, (
+            "quantity", "average_position_price", "expected_yield", "current_nkd",
+            "average_position_price_pt", "current_price", "average_position_price_fifo",
+            "quantity_lots", "blocked_lots", "var_margin", "expected_yield_fifo",
+            "daily_yield", "var_margin_settled",
+        )),
     )
 
 
 def map_portfolio_response(
-    response: PortfolioResponse | GeneratedPortfolioResponse,
+    response: PortfolioResponse | GeneratedPortfolioResponse | operations_pb2.PortfolioResponse,
 ) -> PortfolioSnapshot:
     virtual = getattr(response, "virtual_positions", PLACEHOLDER)
     if virtual is PLACEHOLDER or virtual is None:
@@ -426,6 +454,12 @@ def map_portfolio_response(
             for value in response.positions
         ),
         virtual_positions=tuple(map_virtual_portfolio_position(value) for value in virtual),
+        missing_message_fields=_missing_message_fields(response, (
+            "total_amount_shares", "total_amount_bonds", "total_amount_etf",
+            "total_amount_currencies", "total_amount_futures", "expected_yield",
+            "total_amount_options", "total_amount_sp", "total_amount_portfolio",
+            "daily_yield", "daily_yield_relative", "total_amount_dfa",
+        )),
     )
 
 def map_historic_candle(
