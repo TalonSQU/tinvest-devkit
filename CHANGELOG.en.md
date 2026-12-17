@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.67 — candidate
+
+- Trade and candle streams on the shared bounded pull/TLS path. Explicit sources and intervals, acknowledgement/OHLC checks, nanos, no dedup or false finality.
+
 ## 0.1.66 — candidate
 
 - Order book MarketDataServerSideStream: depth, source, UID, is_consistent, levels and price/limit presence checks; shared bounded pull and TLS path.
