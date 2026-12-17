@@ -11,7 +11,7 @@ import subprocess
 from tools.reproduce_wheel import SDK_HASH, TOOLS
 
 TARGETS = {"ubuntu-latest": "Linux", "windows-latest": "Windows"}
-REPLICAS = {"ubuntu-latest": (1, 2), "windows-latest": (1, 2, 3)}
+REPLICAS = {target: (1, 2, 3) for target in TARGETS}
 PACKAGES = ("devkit", "sdk")
 DIGEST = re.compile(r"[0-9a-f]{64}")
 COMMIT = re.compile(r"[0-9a-f]{40}")
@@ -85,7 +85,7 @@ def compare_reports(root, commit, epoch, run_id, attempt):
             wheels.append(verify_row(row, target, replica, commit, epoch, run_id, attempt))
             rows.append(row)
         keys = ("python", "machine", "image_os", "image_version")
-        # Only image revision drift is tolerated in the extra Windows replica.
+        # Only image revision drift is tolerated in the third replica per OS.
         # All replicas still need identical package descriptors; at least two
         # must independently build under the exact same reported environment.
         require(all(all(row[key] == rows[0][key] for key in keys[:-1])

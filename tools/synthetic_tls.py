@@ -40,9 +40,11 @@ def generate(root):
         "[good]\nbasicConstraints = critical,CA:FALSE\n"
         "keyUsage = critical,digitalSignature,keyEncipherment\n"
         "extendedKeyUsage = serverAuth\nsubjectAltName = IP:127.0.0.1\n"
+        "subjectKeyIdentifier = hash\nauthorityKeyIdentifier = keyid:always\n"
         "[wrong]\nbasicConstraints = critical,CA:FALSE\n"
         "keyUsage = critical,digitalSignature,keyEncipherment\n"
-        "extendedKeyUsage = serverAuth\nsubjectAltName = IP:127.0.0.2\n",
+        "extendedKeyUsage = serverAuth\nsubjectAltName = IP:127.0.0.2\n"
+        "subjectKeyIdentifier = hash\nauthorityKeyIdentifier = keyid:always\n",
         encoding="ascii",
     )
     env = dict(os.environ, OPENSSL_CONF=str(config))
@@ -58,16 +60,22 @@ def generate(root):
     for name in ("trusted", "untrusted"):
         run("req", "-new", "-x509", "-newkey", "rsa:2048", "-nodes",
             "-sha256", "-days", "2", "-config", str(config),
-            "-extensions", "ca", "-keyout", f"{name}.key",
+            "-subj", f"/CN=tdk-synthetic-{name}-root", "-extensions", "ca", "-keyout", f"{name}.key",
             "-out", f"{name}.pem")
     for serial, name in enumerate(("good", "wrong"), start=10):
         run("req", "-new", "-newkey", "rsa:2048", "-nodes", "-sha256",
-            "-config", str(config), "-keyout", f"{name}.key",
+            "-config", str(config), "-subj", f"/CN=tdk-synthetic-{name}-leaf",
+            "-keyout", f"{name}.key",
             "-out", f"{name}.csr")
         run("x509", "-req", "-in", f"{name}.csr", "-CA", "trusted.pem",
             "-CAkey", "trusted.key", "-set_serial", str(serial),
             "-days", "2", "-sha256", "-extfile", str(config),
             "-extensions", name, "-out", f"{name}.pem")
+
+    # Independent strict positive checks before exercising either TLS client.
+    for name, address in (("good", "127.0.0.1"), ("wrong", "127.0.0.2")):
+        run("verify", "-x509_strict", "-purpose", "sslserver", "-verify_ip", address,
+            "-CAfile", "trusted.pem", f"{name}.pem")
 
     for path in root.iterdir():
         if path.name not in CERT_FILES:
