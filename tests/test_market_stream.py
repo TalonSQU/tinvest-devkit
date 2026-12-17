@@ -50,6 +50,7 @@ def stream_server(monkeypatch):
         calls.append((request, dict(context.invocation_metadata()), context.time_remaining()))
         yield from messages
         if context.is_active():
+            context.add_callback(release.set)
             release.wait(5)
     server = grpc.server(ThreadPoolExecutor(max_workers=1))
     service = pb.DESCRIPTOR.services_by_name["MarketDataStreamService"]
@@ -517,3 +518,36 @@ def test_price_stream_state_on_deadline(stream_server):
         with pytest.raises(MarketStreamError, match="DEADLINE_EXCEEDED"):
             next(stream)
         assert stream.state is StreamState.CLOSED
+
+
+
+@pytest.mark.parametrize("kind", ["price", "book"])
+def test_recovery_wire_reopens_after_deadline(stream_server, monkeypatch, kind):
+    from tinvest_devkit import market_recovery as recovery
+    from tinvest_devkit.market_stream import StreamBookType
+    messages, calls, opened = stream_server
+    if kind == "price":
+        messages.extend([ack(), price()])
+        opener, kwargs = recovery.open_recovering_last_price_stream, {}
+    else:
+        messages.extend([book_ack(), book()])
+        opener = recovery.open_recovering_order_book_stream
+        kwargs = dict(depth=10, book_type=StreamBookType.EXCHANGE)
+    # Only the backoff is shortened; actual first RPC deadline is observed.
+    monkeypatch.setattr(recovery, "sleep", lambda seconds: None)
+    with opener(SETTINGS, (UID,), duration_seconds=1, max_sessions=2, **kwargs) as events:
+        assert next(events).generation == 1
+        assert next(events).generation == 1
+        gap = next(events)
+        assert gap == recovery.SnapshotSessionGap(1, "DEADLINE_EXCEEDED", True)
+        with pytest.raises(ValueError):
+            opened[0].unary_unary("/unused")(b"", timeout=0.1)
+        # Release the synthetic server's first handler before a second RPC.
+        # The fixture has a single worker, so a second call uses a separate
+        # channel but waits for that handler. See the release-on-cancel guard.
+        assert next(events).generation == 2
+        assert next(events).generation == 2
+    assert len(calls) == len(opened) == 2
+    for channel in opened:
+        with pytest.raises(ValueError):
+            channel.unary_unary("/unused")(b"", timeout=0.1)

@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.69 — candidate
+
+- Opt-in price/book recovery: gap before new subscription, generations, bounded attempts/backoff, no retry of protocol/permission errors. Not historical gap filling.
+
 ## 0.1.68 — candidate
 
 - Info trading status stream with exact timestamps and available market flags; local subscription state for all five market streams, no freshness or trading permission inference.
