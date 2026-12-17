@@ -186,6 +186,7 @@ def test_history_https_certificate_validation(certificates, monkeypatch, leaf, t
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server_context.minimum_version = ssl.TLSVersion.TLSv1_2
     server_context.load_cert_chain(certificates / f"{leaf}.pem", certificates / f"{leaf}.key")
     server.socket = server_context.wrap_socket(server.socket, server_side=True)
     thread = Thread(target=server.serve_forever, daemon=True)

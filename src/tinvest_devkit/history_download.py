@@ -45,6 +45,7 @@ def _new_connection() -> http.client.HTTPSConnection:
     # Do not initialize SSL key logging from SSLKEYLOGFILE. Use the existing
     # platform/OpenSSL trust configuration, with required hostname validation.
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_default_certs()
     return http.client.HTTPSConnection(HOST, timeout=TIMEOUT_SECONDS, context=context)
 
