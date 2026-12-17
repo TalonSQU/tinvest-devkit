@@ -267,6 +267,16 @@ class _OperationsRead:
         return stub.GetPortfolio(
             operations_pb2.PortfolioRequest(account_id=account_id), metadata=self._metadata)
 
+    @safe_sdk_call
+    @handle_request_error("GetBrokerReport")
+    def get_broker_report_page(self, *, task_id: str, page: int):
+        # Only the read oneof is constructible here. Preserve nested messages.
+        request = operations_pb2.BrokerReportRequest(
+            get_broker_report_request=operations_pb2.GetBrokerReportRequest(
+                task_id=task_id, page=page))
+        stub = operations_pb2_grpc.OperationsServiceStub(self._channel)
+        return stub.GetBrokerReport(request, metadata=self._metadata)
+
 
 class _OrderReads:
     """Explicit read-only entry points; instantiate SDK services only on demand."""
