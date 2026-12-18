@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.2.2 — development
+
+- Check documentation version and consumer import parity.
+
 ## 0.2.1 — development
 
 - Reconcile release documentation with published tag and CI evidence.

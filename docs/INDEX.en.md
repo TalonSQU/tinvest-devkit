@@ -20,6 +20,7 @@ Russian is primary; .en.md files are English translations.
 | Release 0.2.0 | [Приёмка](RELEASE_0_2_0.md) | [Acceptance](RELEASE_0_2_0.en.md) |
 | Consumer API | [Интеграция](CONSUMER_API.md) | [Integration](CONSUMER_API.en.md) |
 | Report 2026-12-14 | [Отчёт 14.12.2026](DAILY_REPORT_2026-12-14.md) | [Report 2026-12-14](DAILY_REPORT_2026-12-14.en.md) |
+| Research 2026-12-18 | [Исследование](RESEARCH_2026-12-18.md) | [Research](RESEARCH_2026-12-18.en.md) |
 | Platform plan | [План платформы](TERMINAL_PLATFORM.md) | [Platform plan](TERMINAL_PLATFORM.en.md) |
 | Roadmap | [Дорожная карта](ROADMAP.md) | [Roadmap](ROADMAP.en.md) |
 

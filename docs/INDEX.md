@@ -20,6 +20,7 @@
 | 0.2.0 | [Приёмка](RELEASE_0_2_0.md) | [Acceptance](RELEASE_0_2_0.en.md) |
 | Consumer API | [Интеграция](CONSUMER_API.md) | [Integration](CONSUMER_API.en.md) |
 | Отчёт 14.12.2026 | [Отчёт 14.12.2026](DAILY_REPORT_2026-12-14.md) | [Report 2026-12-14](DAILY_REPORT_2026-12-14.en.md) |
+| Исследование 18.12.2026 | [Исследование](RESEARCH_2026-12-18.md) | [Research](RESEARCH_2026-12-18.en.md) |
 | План платформы | [План платформы](TERMINAL_PLATFORM.md) | [Platform plan](TERMINAL_PLATFORM.en.md) |
 | Дорожная карта | [Дорожная карта](ROADMAP.md) | [Roadmap](ROADMAP.en.md) |
 
