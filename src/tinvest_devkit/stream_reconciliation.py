@@ -68,8 +68,12 @@ def compare_stop_event(event: AccountStopUpdate, snapshot: StopOrderSnapshot) ->
     if any(a and b and a != b for _, a, b in identities):
         return StreamComparison(ComparisonStatus.IDENTITY_CONFLICT)
     missing = [name for name, a, b in identities if not a or not b]
+    # Stream order_type is the child exchange OrderType (LIMIT=1, MARKET=2).
+    # REST order_type is StopOrderType. Its exchange_order_type uses a different enum.
+    child_type = {1: "LIMIT", 2: "MARKET"}.get(event.order_type)
+    rest_child_type = {1: "MARKET", 2: "LIMIT"}.get(snapshot.exchange_order_type)
     return _compare((("status", event.status or None, snapshot.status or None),
-                     ("order_type", event.order_type or None, snapshot.order_type or None)), missing)
+                     ("child_order_type", child_type, rest_child_type)), missing)
 
 
 def _compare(fields, missing):

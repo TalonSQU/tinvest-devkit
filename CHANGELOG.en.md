@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.89 — candidate
+
+- Compare stop stream child order types with the corresponding REST enum, preserving unknown values.
+
 ## 0.1.88 — candidate
 
 - Handle broker-internal or reassigned stream order IDs conservatively during REST comparison.
