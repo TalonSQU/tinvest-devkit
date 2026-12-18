@@ -21,3 +21,5 @@
 | `account_stream_journal` | `open_account_stream_journal` |
 
 Аналитика: client и history; интеграции потоков: market/account streams и журналы; симуляция: offline execution; sandbox: только явное включение; создание проекта: scaffold и bootstrap. См. [архитектуру](ARCHITECTURE.md) и [возможности платформы](TERMINAL_PLATFORM.md). Production-мутации исключены. Smoke импортов проверяет собранный wheel вне checkout с проверенными зависимостями runner; не подтверждает live-связь и полную поведенческую совместимость.
+
+CI также собирает wheel из sdist без доступа к индексу и проверяет импорты в отдельном target с проверенными зависимостями runner; это не независимая установка в чистый venv.
