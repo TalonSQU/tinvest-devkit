@@ -87,7 +87,7 @@ def test_active_release_metadata_matches_package():
         changelog = (ROOT / f"CHANGELOG{suffix}.md").read_text(encoding="utf-8")
         assert version in readme.splitlines()[4]
         assert version in roadmap.splitlines()[6]
-        assert re.search(r"^## (\\d+\\.\\d+\\.\\d+)", changelog, re.M).group(1) == version
+        assert re.search(r"^## (\d+\.\d+\.\d+)", changelog, re.M).group(1) == version
 
 
 def test_consumer_import_contract_matches_distribution_smoke():
@@ -102,6 +102,6 @@ def test_consumer_import_contract_matches_distribution_smoke():
     assert actual
     for suffix in ("", ".en"):
         doc = (ROOT / f"docs/CONSUMER_API{suffix}.md").read_text(encoding="utf-8")
-        expected = {(module, name) for module, entries in re.findall(r"^\\| `(\\w+)` \\| (.+) \\|$", doc, re.M)
-                    for name in re.findall(r"`(\\w+)`", entries)}
+        expected = {(module, name) for module, entries in re.findall(r"^\| `(\w+)` \| (.+) \|$", doc, re.M)
+                    for name in re.findall(r"`(\w+)`", entries)}
         assert expected == actual
