@@ -216,3 +216,5 @@ End-to-end synthetic scenario: `python -m pytest tests/test_offline_recovery.py`
 Typed order reads validate request ID, UID, direction and lots against indexed columns in one transaction. Raw page retains its previous contract; hashes do not establish authenticity.
 
 Stop snapshots preserve original nanos for three timestamps and the missing message-field ledger. Legacy payloads lacking all four additional fields restore with unknown precision/presence; partial schemas are rejected.
+
+Optional stop comparison: comparable_prices and comparable_creation_time default to false. Caller confirms equal units and time semantics; compare Decimal/currency and exact seconds/nanos. Unknown presence excludes the field. SDK orders.proto and stoporders.proto (5b3bcca6) do not guarantee identical semantics.
