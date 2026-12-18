@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from tinvest_devkit.__main__ import main
