@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.98 — candidate
+
+- Refresh roadmap and 0.2.0 acceptance criteria.
+
 ## 0.1.97 — candidate
 
 - Opt-in stop price and creation-time comparison.
