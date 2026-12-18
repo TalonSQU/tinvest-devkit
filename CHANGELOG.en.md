@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.2.5 — development
+
+- Explicit local bootstrap source and preflight before scaffolding.
+
 ## 0.2.4 — development
 
 - Isolate settings loading from process environment mutation.

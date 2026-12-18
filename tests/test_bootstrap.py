@@ -453,3 +453,20 @@ def test_bootstrap_refuses_same_project_and_devkit(tmp_path):
     with pytest.raises(ValueError, match="must differ"):
         bootstrap_project(devkit, devkit, runner=lambda *args: calls.append(args))
     assert calls == []
+
+
+def test_cli_explicit_source_preflight(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from tinvest_devkit import __main__ as cli
+    devkit = make_devkit(tmp_path)
+    destination = tmp_path / "generated"
+    destination.mkdir()
+    calls = []
+    def fake_bootstrap(project, source, **kwargs):
+        calls.append((project, source))
+        return SimpleNamespace(venv_python=project / "python")
+    monkeypatch.setattr(cli, "bootstrap_project", fake_bootstrap)
+    assert cli.main(["new", "DemoProject", "--destination", str(destination), "--devkit-root", str(tmp_path / "missing")]) == 1
+    assert not list(destination.iterdir())
+    assert cli.main(["new", "DemoProject", "--destination", str(destination), "--devkit-root", str(devkit)]) == 0
+    assert calls == [(destination / "DemoProject", devkit.resolve())]

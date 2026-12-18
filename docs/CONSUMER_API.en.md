@@ -25,3 +25,5 @@ Analytics: client and history; streaming integrations: market/account streams an
 CI also rebuilds a wheel from sdist without index access and checks imports in a separate target with verified runner dependencies; this is not an independent clean-venv installation.
 
 load_settings reads the selected file without mutating process environment. Existing environment variables take precedence. Explicit load_env_file retains its legacy mutating behavior.
+
+Installed CLI: use `tinvest-devkit new DemoProject --no-bootstrap` for scaffolding only, or `--devkit-root PATH` with a trusted local source checkout for bootstrap. Bootstrap may access package indexes; the installed-distribution smoke checks only offline scaffolding and rejection of missing source.

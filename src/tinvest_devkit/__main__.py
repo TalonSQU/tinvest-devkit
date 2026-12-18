@@ -5,6 +5,7 @@ from pathlib import Path
 
 from tinvest_devkit.bootstrap import (
     bootstrap_project,
+    validate_devkit_root,
 )
 from tinvest_devkit.doctor import (
     main as doctor_main,
@@ -85,6 +86,9 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    new_parser.add_argument("--devkit-root", type=Path,
+                            help="trusted local devkit source directory for bootstrap")
+
     new_parser.add_argument(
         "--no-git",
         action="store_true",
@@ -112,6 +116,9 @@ def main(
 
     if args.command == "new":
         try:
+            devkit_root = None
+            if not args.no_bootstrap:
+                devkit_root = validate_devkit_root(args.devkit_root or _resolve_devkit_root())
             result = scaffold_project(
                 args.project_name,
                 destination=Path(
@@ -153,7 +160,7 @@ def main(
             bootstrap_result = (
                 bootstrap_project(
                     result.project_path,
-                    _resolve_devkit_root(),
+                    devkit_root,
                     initialize_git=(
                         not args.no_git
                     ),
