@@ -1,12 +1,14 @@
 from dataclasses import replace
+from decimal import Decimal
 import unittest
 
 from t_tech.invest.grpc import orders_pb2, stoporders_pb2
 
-from tinvest_devkit.account_stream import AccountOrderUpdate, AccountStopUpdate
+from tinvest_devkit.account_stream import AccountOrderUpdate, AccountStopUpdate, AccountTrade, AccountTrades
 from tinvest_devkit.order_reads import map_order, map_stop_orders
+from tinvest_devkit.offline_execution import CashAsset, CashInstrument
 from tinvest_devkit.stream_reconciliation import (
-    ComparisonStatus as S, compare_order_event, compare_stop_event,
+    ComparisonStatus as S, compare_order_event, compare_stop_event, compare_trade_event,
 )
 
 UID = "00000000-0000-0000-0000-000000000003"
@@ -69,6 +71,30 @@ class StreamReconciliationTests(unittest.TestCase):
         result = compare_stop_event(event, replace(snapshot, exchange_order_type=0))
         self.assertEqual((result.status, result.unavailable_fields),
                          (S.INSUFFICIENT_FIELDS, ("child_order_type",)))
+
+    def test_trade_pieces_lots_and_missing_evidence(self):
+        wire = orders_pb2.OrderState(
+            order_id="exchange-1", order_request_id=REQ, instrument_uid=UID,
+            direction=1, lots_requested=3, lots_executed=2, execution_report_status=5,
+            stages=[orders_pb2.OrderStage(trade_id="trade-1", quantity=2,
+                    price={"units": 100, "currency": "rub"})])
+        snapshot = map_order(wire, "synthetic")
+        instrument = CashInstrument(UID, CashAsset.SHARE, "rub", 10, Decimal("0.01"))
+        event = AccountTrades("synthetic", "exchange-1", None, 1, "figi", UID,
+                              (AccountTrade("trade-1", None, Decimal("100"), 20),))
+        result = compare_trade_event(event, snapshot, instrument)
+        self.assertEqual(result.status, S.EQUAL_OBSERVED_FIELDS)
+        wrong = replace(event, trades=(replace(event.trades[0], quantity_pieces=2),))
+        result = compare_trade_event(wrong, snapshot, instrument)
+        self.assertEqual(result.trades[0].comparison.different_fields, ("quantity_pieces",))
+        unknown = replace(event, reported_order_id="internal")
+        self.assertEqual(compare_trade_event(unknown, snapshot, instrument).status, S.INSUFFICIENT_FIELDS)
+        missing = replace(event, trades=(replace(event.trades[0], trade_id="absent"),))
+        self.assertEqual(compare_trade_event(missing, snapshot, instrument).status, S.INSUFFICIENT_FIELDS)
+        duplicate = replace(event, trades=event.trades * 2)
+        self.assertEqual(compare_trade_event(duplicate, snapshot, instrument).status, S.IDENTITY_CONFLICT)
+        self.assertEqual(compare_trade_event(replace(event, account_id="other"), snapshot, instrument).status,
+                         S.IDENTITY_CONFLICT)
 
     def test_explicit_types(self):
         with self.assertRaises(ValueError):
