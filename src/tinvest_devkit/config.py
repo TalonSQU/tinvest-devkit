@@ -11,11 +11,12 @@ class Settings:
     account_id: str | None = field(default=None, repr=False)
 
 
-def load_env_file(path: str | Path = ".env") -> None:
+def _read_env_file(path: str | Path) -> dict[str, str]:
+    values: dict[str, str] = {}
     env_path = Path(path)
 
     if not env_path.exists():
-        return
+        return values
 
     for raw_line in env_path.read_text(
         encoding="utf-8-sig"
@@ -33,8 +34,15 @@ def load_env_file(path: str | Path = ".env") -> None:
         key = key.strip()
         value = value.strip()
 
-        if key and key not in os.environ:
-            os.environ[key] = value
+        if key:
+            values.setdefault(key, value)
+    return values
+
+
+def load_env_file(path: str | Path = ".env") -> None:
+    """Explicit legacy environment mutation; prefer load_settings for isolation."""
+    for key, value in _read_env_file(path).items():
+        os.environ.setdefault(key, value)
 
 
 def load_settings(
@@ -42,16 +50,16 @@ def load_settings(
     *,
     require_account_id: bool = False,
 ) -> Settings:
-    load_env_file(env_path)
+    values = _read_env_file(env_path)
 
     token = os.getenv(
         "TINVEST_TOKEN",
-        "",
+        values.get("TINVEST_TOKEN", ""),
     ).strip()
 
     account_id = os.getenv(
         "TINVEST_ACCOUNT_ID",
-        "",
+        values.get("TINVEST_ACCOUNT_ID", ""),
     ).strip()
 
     if not token:

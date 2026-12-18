@@ -147,3 +147,16 @@ def test_settings_repr_hides_token_and_account_id():
     assert settings.token == "synthetic-secret-834"
     assert settings.account_id == "synthetic-account-834"
     assert settings == Settings("synthetic-secret-834", "synthetic-account-834")
+
+
+def test_independent_configuration_files(tmp_path, monkeypatch):
+    import os
+    for key in ("TINVEST_TOKEN", "TINVEST_ACCOUNT_ID", "TDK_TEST_OTHER"):
+        monkeypatch.delenv(key, raising=False)
+    first, second = tmp_path / "first.env", tmp_path / "second.env"
+    first.write_text("TINVEST_TOKEN=first\nTINVEST_ACCOUNT_ID=one\nTDK_TEST_OTHER=x\n", encoding="utf-8")
+    second.write_text("TINVEST_TOKEN=second\n", encoding="utf-8")
+    before = dict(os.environ)
+    assert load_settings(first) == Settings("first", "one")
+    assert load_settings(second) == Settings("second")
+    assert dict(os.environ) == before

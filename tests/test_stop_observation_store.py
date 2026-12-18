@@ -65,3 +65,34 @@ def test_stop_wire_precision_and_legacy(tmp_path):
         assert old.create_date == row.create_date
         assert old.create_date_nanos is None
         assert old.missing_message_fields is None
+
+
+def test_stop_store_negative_controls(tmp_path):
+    import sqlite3
+    from contextlib import closing
+    wire = stoporders_pb2.StopOrder(stop_order_id=STOP.stop_order_id,
+                                    instrument_uid=STOP.instrument_uid, direction=2,
+                                    lots_requested=1, status=2)
+    row = map_stop_orders([wire], "synthetic")[0]
+    path = tmp_path / "bounded.sqlite"
+    with open_stop_observation_store(path, max_records=1) as store:
+        first = store.append(row, observed_ns=10)
+        assert store.append(row, observed_ns=11) == first
+        with pytest.raises(StopHistoryError, match="budget"):
+            store.append(replace(row, status=3), observed_ns=12)
+        assert store.page("synthetic", STOP.stop_order_id).records == (first,)
+    with closing(sqlite3.connect(path)) as conn:
+        conn.execute("UPDATE stop_observations SET digest='invalid'")
+        conn.commit()
+    with open_stop_observation_store(path) as store:
+        with pytest.raises(StopHistoryError, match="invalid stored"):
+            store.page("synthetic", STOP.stop_order_id)
+    foreign = tmp_path / "foreign.sqlite"
+    with closing(sqlite3.connect(foreign)) as conn:
+        conn.execute("CREATE TABLE unrelated (id INTEGER)")
+        conn.commit()
+    with pytest.raises(StopHistoryError, match="foreign"):
+        with open_stop_observation_store(foreign):
+            pytest.fail("foreign database accepted")
+    with closing(sqlite3.connect(foreign)) as conn:
+        assert conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall() == [("unrelated",)]
