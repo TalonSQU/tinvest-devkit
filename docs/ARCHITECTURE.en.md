@@ -6,7 +6,7 @@ The primary goal is a reusable developer toolkit for custom applications, platfo
 
 ## Purpose and boundaries
 
-tinvest-devkit is an integration layer between a Python application and the official T-Invest SDK. It isolates application code from SDK structures, providing immutable application-owned models, mapping, configuration, diagnostics and project creation. Strategies, accounting, taxation, P&L, persistence, bots and interfaces belong to consuming applications.
+tinvest-devkit is an integration layer between a Python application and the official T-Invest SDK. It isolates application code from SDK structures, providing immutable application-owned models, mapping, configuration, diagnostics and project creation. Strategies, accounting, taxation, P&L, application-specific persistence, bots and interfaces belong to consuming applications. The devkit provides dedicated reusable SQLite evidence and history stores; consumers own retention and lifecycle.
 
 ~~~text
 Application → TInvestReadClient → t-tech-investments SDK → T-Invest API
@@ -63,7 +63,7 @@ Doctor checks Python, SDK, .env, configuration, connectivity, accounts, selected
 
 Scaffold creates .env.example, .gitignore, .gitattributes, pyproject.toml, pytest.ini, README and architecture documentation in Russian and English, src package, starter main and tests. It refuses to overwrite an existing directory and never creates a real .env, copies credentials, installs packages or calls the broker.
 
-Bootstrap requires the devkit source checkout and generated project. BootstrapCommand records a sequential runner plan: venv → upgrade pip → SDK dependencies → local editable devkit → requirements-dev.txt → editable generated project → optional git init and git branch -M main → pytest → compileall. The absolute devkit path is used only during bootstrap, not stored in generated source. Fake runners test the plan without execution. CLI new performs both stages by default; --no-bootstrap generates files only, --no-git skips Git.
+Bootstrap requires the devkit source checkout and generated project. BootstrapCommand records a sequential runner plan: venv → upgrade pip → SDK dependencies → local editable devkit → requirements-dev.txt → editable generated project → optional git init and git branch -M main → pip check → pytest → compileall. The absolute devkit path is used only during bootstrap, not stored in generated source. Fake runners test the plan without execution. CLI new performs both stages by default; --no-bootstrap generates files only, --no-git skips Git.
 
 ## Acceptance and failure boundaries
 
@@ -73,7 +73,7 @@ Failure boundaries: missing token — config/doctor; invalid account — client/
 
 ## Security and maintenance
 
-Read-only access; never generate or copy secrets; exclude real .env from Git. Sanitize tokens, account IDs and private data before sharing logs. .gitattributes uses LF for Python/Markdown/configuration, CRLF for PowerShell/CMD/BAT and binary for images/databases.
+Production access is read-only; never generate or copy secrets; exclude real .env from Git. Sanitize tokens, account IDs and private data before sharing logs. .gitattributes uses LF for Python/Markdown/configuration, CRLF for PowerShell/CMD/BAT and binary for images/databases.
 
 Future work: read-only API coverage, stable models, SDK compatibility, deterministic tests, reliable bootstrap, diagnostics and documentation. Do not introduce UI or application-specific accounting without a separate goal.
 
@@ -85,7 +85,7 @@ TInvestReadClient.session() is an explicit context for sequential read-only RPCs
 
 ## Terminal foundation
 
-The [platform plan](TERMINAL_PLATFORM.en.md) expands the goal without changing the read-only boundary. `get_order_book(uid, depth=20)` and `get_trading_status(uid)` reuse unary deadline/retry/session and validate the response UID. Depth 1..50 is a local defensive bound, not a promise of broker support for every value. Book quantities are lots; prices are raw Decimal quotations, not universal cash values. Timestamps and values are retained as decoded by the SDK; absent timestamp/price cannot reliably be distinguished from SDK defaults, and freshness or trading permission is not inferred. Separate execution remains unimplemented.
+The [platform plan](TERMINAL_PLATFORM.en.md) expands the goal without changing the read-only boundary. `get_order_book(uid, depth=20)` and `get_trading_status(uid)` reuse unary deadline/retry/session and validate the response UID. Depth 1..50 is a local defensive bound, not a promise of broker support for every value. Book quantities are lots; prices are raw Decimal quotations, not universal cash values. Timestamps and values are retained as decoded by the SDK; absent timestamp/price cannot reliably be distinguished from SDK defaults, and freshness or trading permission is not inferred. Separate offline and opt-in sandbox execution components exist; production execution is excluded.
 
 `catalog.py` contains application-owned immutable catalog and option models. `get_asset_catalog(scope=CatalogScope.BASE, kind=None)` returns assets, nested instruments and links, preserving identities and original types; duplicate identities within one collection or missing required UIDs fail. Links outside the response and instruments in different asset groups are retained. `get_option_chain(asset_uid, expected_position_uid=None)` uses OptionsBy instead of deprecated Options and retains lot, tick, strike/currency, expiry, option terms and trade flags. Asset and position UIDs are not interchangeable. Flags and decoded values do not prove trading permission, freshness or completeness.
 
@@ -98,3 +98,5 @@ The [platform plan](TERMINAL_PLATFORM.en.md) expands the goal without changing t
 ### Monetary precision
 
 MoneyValue and Quotation are converted from integer `units * 1_000_000_000 + nano` to Decimal at up to nine fractional places without context-dependent Decimal arithmetic. The caller's context is not modified. Subsequent consumer computations have their own rounding rules.
+
+For the supported consumer entry points and current execution/storage boundaries, see [Consumer API](CONSUMER_API.en.md).

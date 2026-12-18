@@ -4,7 +4,7 @@
 
 The primary goal is a reusable developer toolkit for custom applications, platforms, integrations, analytics and automation using T-Invest. A trading terminal is one consumer, not the product itself. Prefer composable modules, stable public contracts and consumer examples. Offline execution and opt-in sandbox components exist; production execution is excluded.
 
-Snapshot on 2026-12-18. Reusable developer toolkit; existing client read-only. [Platform plan](TERMINAL_PLATFORM.en.md). Published release 0.2.0; development 0.2.8. [Release evidence](RELEASE_0_2_0.en.md).
+Snapshot on 2026-12-18. Reusable developer toolkit; existing client read-only. [Platform plan](TERMINAL_PLATFORM.en.md). Published release 0.2.0; development 0.2.9. [Release evidence](RELEASE_0_2_0.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|

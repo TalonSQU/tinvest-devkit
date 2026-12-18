@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.2.9 — development
+
+- Align architecture documentation with implemented components.
+
 ## 0.2.8 — development
 
 - Validate bootstrap source identity and installed dependencies.
