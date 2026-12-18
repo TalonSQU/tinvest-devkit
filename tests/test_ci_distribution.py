@@ -62,7 +62,8 @@ def test_sdist_rejects_missing_docs_and_secret(tmp_path):
 
 
 @pytest.mark.parametrize("name", ["C:/outside", "pkg\\outside", "pkg/.ENV",
-                                  "pkg/.env.", "pkg/private.DB", "pkg/private.SQLITE3"])
+                                  "pkg/.env.", "pkg/private.DB", "pkg/private.SQLITE3", "pkg/private.db.", "pkg/.. /outside",
+                                  "pkg/CON.txt", "pkg/a//b", "pkg/a/./b"])
 def test_cross_platform_archive_names(tmp_path, name):
     wheel = tmp_path / "package.whl"
     write_wheel(wheel, ["tinvest_devkit/client.py", name])
@@ -76,3 +77,19 @@ def test_cross_platform_archive_names(tmp_path, name):
                         "package/requirements.txt", name])
     with pytest.raises(ValueError, match="archive content"):
         inspect_sdist(sdist, source)
+
+
+def test_wheel_case_alias_and_special_member(tmp_path):
+    import stat
+    wheel = tmp_path / "package.whl"
+    write_wheel(wheel, ["tinvest_devkit/client.py", "Pkg/a", "pkg/b"])
+    with pytest.raises(ValueError, match="wheel content"):
+        inspect_wheel(wheel)
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr("tinvest_devkit/client.py", b"fixture")
+        entry = zipfile.ZipInfo("link")
+        entry.create_system = 3
+        entry.external_attr = (stat.S_IFLNK | 0o777) << 16
+        archive.writestr(entry, b"target")
+    with pytest.raises(ValueError, match="wheel content"):
+        inspect_wheel(wheel)

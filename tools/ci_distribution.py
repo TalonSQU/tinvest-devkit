@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path, PurePosixPath
+import re
+import stat
 import subprocess
 import sys
 import tarfile
@@ -14,17 +16,41 @@ from tools.reproduce_wheel import ROOT, copy_checkout, only_file, sha256
 
 
 def forbidden(name):
-    path = PurePosixPath(name)
-    return (not name or "\\" in name or ":" in name or path.is_absolute()
-            or ".." in path.parts or any(part.rstrip(" .").casefold() == ".env"
-                                         for part in path.parts)
-            or path.suffix.casefold() in {".db", ".sqlite3"})
+    parts = name.removesuffix("/").split("/")
+    for part in parts:
+        if (not part or part in {".", ".."} or part.endswith((" ", "."))
+                or any(ord(c) < 32 or c in '<>:"|?*\\' for c in part)
+                or part.casefold() == ".env"
+                or re.fullmatch(r"(?i:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])",
+                                part.split(".")[0].rstrip(" "))):
+            return True
+    return PurePosixPath(name).suffix.casefold() in {".db", ".sqlite3"}
+
+
+def colliding(names):
+    seen = {}
+    explicit = set()
+    for name in names:
+        parts = name.removesuffix("/").split("/")
+        key = tuple(part.casefold() for part in parts)
+        if key in explicit:
+            return True
+        explicit.add(key)
+        for i in range(1, len(parts) + 1):
+            prefix = key[:i]
+            spelling = tuple(parts[:i])
+            if prefix in seen and seen[prefix] != spelling:
+                return True
+            seen[prefix] = spelling
+    return False
 
 
 def inspect_wheel(path):
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
-        if (len(names) != len(set(names)) or archive.testzip() is not None
+        if (colliding(names) or any(stat.S_IFMT(e.external_attr >> 16) not in (0, stat.S_IFREG, stat.S_IFDIR)
+                       for e in archive.infolist())
+                or archive.testzip() is not None
                 or any(forbidden(entry.orig_filename) or forbidden(entry.filename)
                        for entry in archive.infolist())
                 or "tinvest_devkit/client.py" not in names):
@@ -38,7 +64,7 @@ def inspect_sdist(path, source):
     with tarfile.open(path, "r:gz") as archive:
         members = archive.getmembers()
         names = [member.name for member in members]
-        if (len(names) != len(set(names)) or any(forbidden(name) for name in names)
+        if (colliding(names) or any(forbidden(name) for name in names)
                 or any(not (m.isfile() or m.isdir()) for m in members)):
             raise ValueError("unexpected source archive content")
         roots = {PurePosixPath(name).parts[0] for name in names if PurePosixPath(name).parts}
