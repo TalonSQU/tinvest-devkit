@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.92 — candidate
+
+- Batch correlation of private events and REST observations by exact account-scoped IDs.
+
 ## 0.1.91 — candidate
 
 - Unknown enums and unconfirmed price presence no longer establish equality during reconciliation.
