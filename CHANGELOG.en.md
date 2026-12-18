@@ -4,7 +4,11 @@
 
 All notable changes to this project are documented in this file.
 
-## 0.2.0 — candidate
+## 0.2.1 — development
+
+- Reconcile release documentation with published tag and CI evidence.
+
+## 0.2.0 — released 2026-12-18
 
 Reusable developer toolkit: read-only API, instrument catalog, market history and streams, durable account observations, offline cash simulation, explicit sandbox adapter, scaffolding and consumer import contract. SDK remains pinned to 1.49.3 (source commit `5b3bcca6af9d3a4e0bc347261ee6f6493acfe814`); #76 remains blocked. No production execution, live acceptance or completeness guarantee.
 

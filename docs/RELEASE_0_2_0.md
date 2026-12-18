@@ -1,18 +1,13 @@
-# Приёмка 0.2.0 — план
+# Доказательства релиза 0.2.0
 
 [Русский — оригинал](RELEASE_0_2_0.md) | [English](RELEASE_0_2_0.en.md)
 
-Статус: NOT ACCEPTED. Не опубликовано. Цель: offline/read-only ядро и opt-in sandbox, не production.
+Опубликован 18.12.2026 10:41:45 UTC. Релиз исходников; wheel/sdist не приложены.
 
-- [ ] Зафиксировать точный SHA кандидата, версию и чистый diff.
-- [ ] Все пять workflow на SHA кандидата и итогового main успешны; Windows/Linux, CodeQL, Stack, WFP, воспроизводимость.
-- [ ] Проверить wheel/sdist и установку в чистую среду, smoke потребителя, bootstrap, pip check, compileall, pytest.
-- [ ] Проверить совместимость публичных read-only контрактов и offline recovery, отсутствие сетевых запросов в synthetic тестах.
-- [ ] Закрыть принятые Issues/PR, подтвердить удаление завершённых веток.
-- [ ] Зафиксировать точный SDK pin и открытый #76; не обновлять SDK без отдельной приёмки.
-- [ ] Отдельно указать неподтверждённые live права, полноту истории/стримов, live sandbox и отсутствие production исполнения.
-- [ ] Зафиксировать доказательства и разрешение публикации; только затем тег и GitHub Release.
-
-Не считать CI подтверждением реальной торговли или полноты API. Локальная синхронизация владельца проверяется отдельно.
+- [v0.2.0](https://github.com/TalonSQU/tinvest-devkit/releases/tag/v0.2.0): `9ba78658db7086d911132792477d3744b484a960`
+- Кандидат: `a1911247a31a75bf677a7c357b6428114130f900`, 5/5 PASS.
+- Main: 5/5 PASS: [50275774308](https://github.com/TalonSQU/tinvest-devkit/actions/runs/50275774308), [50275774521](https://github.com/TalonSQU/tinvest-devkit/actions/runs/50275774521), [50275774256](https://github.com/TalonSQU/tinvest-devkit/actions/runs/50275774256), [50275774258](https://github.com/TalonSQU/tinvest-devkit/actions/runs/50275774258), [50275774332](https://github.com/TalonSQU/tinvest-devkit/actions/runs/50275774332).
+- Владелец подтвердил чистый main, расхождение 0/0 и RELEASE_0.2.0_PASS.
+- Проверка wheel/sdist и импорт wheel в отдельном target прошли CI; независимая установка sdist в чистый venv не подтверждена. Synthetic loopback допустим; live-приёмки нет.
 
 Универсальный инструментарий: read-only API, каталог инструментов, история и потоки рынка, долговременные наблюдения счетов, offline симуляция, явный sandbox, генерация проектов и контракт импортов. SDK остаётся 1.49.3 (исходный коммит `5b3bcca6af9d3a4e0bc347261ee6f6493acfe814`); #76 заблокирован. Без production исполнения, live-приёмки и гарантии полноты.
