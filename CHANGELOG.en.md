@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.83 — candidate
+
+- Assess observed effects of uncertain sandbox order commands without automatic retries or journal changes.
+
 ## 0.1.82 — candidate
 
 - Add basic sandbox stop submit/cancel, bounded historical queries and journal protection. Mock-tested only.
