@@ -43,6 +43,17 @@ class StreamReconciliationTests(unittest.TestCase):
         result = compare_order_event(replace(event, order_request_id=None), snapshot)
         self.assertEqual((result.status, result.unavailable_fields), (S.INSUFFICIENT_FIELDS, ("request_id",)))
 
+    def test_internal_or_reassigned_order_id_requires_exchange_confirmation(self):
+        event, snapshot = order_event(), order_snapshot()
+        internal = replace(event, reported_order_id="broker-internal")
+        result = compare_order_event(internal, snapshot)
+        self.assertEqual((result.status, result.unavailable_fields), (S.INSUFFICIENT_FIELDS, ("exchange_id",)))
+        result = compare_order_event(replace(internal, order_request_id=None), snapshot)
+        self.assertEqual(result.status, S.INSUFFICIENT_FIELDS)
+        self.assertEqual(result.unavailable_fields, ("exchange_id", "request_id"))
+        self.assertEqual(compare_order_event(replace(event, order_request_id="other"), snapshot).status,
+                         S.IDENTITY_CONFLICT)
+
     def test_stop_identity_and_missing_status(self):
         event = AccountStopUpdate("synthetic", "stop-1", None, 2, None, None, 2, UID, "TEST", "TEST", 2)
         wire = stoporders_pb2.StopOrder(stop_order_id="stop-1", instrument_uid=UID,
