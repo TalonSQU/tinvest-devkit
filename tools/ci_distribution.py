@@ -15,8 +15,10 @@ from tools.reproduce_wheel import ROOT, copy_checkout, only_file, sha256
 
 def forbidden(name):
     path = PurePosixPath(name)
-    return (path.is_absolute() or ".." in path.parts or ".env" in path.parts
-            or path.suffix in {".db", ".sqlite3"})
+    return (not name or "\\" in name or ":" in name or path.is_absolute()
+            or ".." in path.parts or any(part.rstrip(" .").casefold() == ".env"
+                                         for part in path.parts)
+            or path.suffix.casefold() in {".db", ".sqlite3"})
 
 
 def inspect_wheel(path):
@@ -79,11 +81,27 @@ def main():
             script = "import sys, pathlib, os\nfor key in tuple(os.environ):\n    if key.startswith('TINVEST_'):\n        del os.environ[key]\nsys.path.insert(0, sys.argv[1])\nimport tinvest_devkit\nassert pathlib.Path(tinvest_devkit.__file__).resolve().is_relative_to(pathlib.Path(sys.argv[1]).resolve())\nfrom tinvest_devkit.client import TInvestReadClient, AccountReadScope\nfrom tinvest_devkit.config import Settings, load_settings\nfrom tinvest_devkit.history_store import open_history_store, ArchiveKind\nfrom tinvest_devkit.market_stream import open_last_price_stream, open_order_book_stream, open_trade_stream, open_candle_stream, open_trading_status_stream\nfrom tinvest_devkit.account_stream import open_account_order_stream, open_account_trade_stream\nfrom tinvest_devkit.offline_execution import OrderIntent, CashInstrument, RiskLimits, preview_order, OfflineSimulator\nfrom tinvest_devkit.sandbox_adapter import open_sandbox_client\nfrom tinvest_devkit.scaffold import scaffold_project\nfrom tinvest_devkit.bootstrap import bootstrap_project\nfrom tinvest_devkit.stream_batch import compare_account_batch\nfrom tinvest_devkit.stop_observation_store import open_stop_observation_store\nfrom tinvest_devkit.order_observation_store import open_order_observation_store\nfrom tinvest_devkit.account_stream_journal import open_account_stream_journal"
             subprocess.run([sys.executable, "-I", "-c", script, str(target)],
                            cwd=work, check=True, timeout=60)
+            rebuilt = work / "rebuilt"
+            rebuilt.mkdir()
+            subprocess.run([sys.executable, "-I", "-m", "pip", "--isolated", "wheel",
+                            "--no-index", "--no-deps", "--no-build-isolation",
+                            "--no-cache-dir", "--wheel-dir", str(rebuilt), str(sdist)],
+                           cwd=work, check=True, timeout=180)
+            rebuilt_wheel = only_file(rebuilt, "*.whl")
+            inspect_wheel(rebuilt_wheel)
+            if rebuilt_wheel.name != wheel.name:
+                raise ValueError("sdist wheel identity mismatch")
+            sdist_target = work / "sdist-installed"
+            subprocess.run([sys.executable, "-I", "-m", "pip", "--isolated", "install",
+                            "--no-index", "--no-deps", "--target", str(sdist_target),
+                            str(rebuilt_wheel)], cwd=work, check=True, timeout=180)
+            subprocess.run([sys.executable, "-I", "-c", script, str(sdist_target)],
+                           cwd=work, check=True, timeout=60)
             result = {
                 "status": "PASS", "commit": commit,
                 "wheel_entries": wheel_entries,
                 "documentation_files": documentation_files,
-                "consumer_imports": "PASS",
+                "consumer_imports": "PASS", "sdist_consumer_imports": "PASS",
                 "wheel_bytes": wheel.stat().st_size, "wheel_sha256": sha256(wheel),
                 "sdist_bytes": sdist.stat().st_size, "sdist_sha256": sha256(sdist),
             }

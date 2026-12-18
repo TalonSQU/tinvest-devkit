@@ -56,3 +56,20 @@ def test_sdist_rejects_missing_docs_and_secret(tmp_path):
                         "package/requirements.txt", "package/.env"])
     with pytest.raises(ValueError, match="archive content"):
         inspect_sdist(sdist, source)
+
+
+@pytest.mark.parametrize("name", ["C:/outside", "pkg\\outside", "pkg/.ENV",
+                                  "pkg/.env.", "pkg/private.DB", "pkg/private.SQLITE3"])
+def test_cross_platform_archive_names(tmp_path, name):
+    wheel = tmp_path / "package.whl"
+    write_wheel(wheel, ["tinvest_devkit/client.py", name])
+    with pytest.raises(ValueError, match="wheel content"):
+        inspect_wheel(wheel)
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "README.md").touch()
+    sdist = tmp_path / "package.tar.gz"
+    write_sdist(sdist, ["package/README.md", "package/LICENSE",
+                        "package/requirements.txt", name])
+    with pytest.raises(ValueError, match="archive content"):
+        inspect_sdist(sdist, source)

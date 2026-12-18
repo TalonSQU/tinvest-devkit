@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.2.3 — development
+
+- Rebuild and smoke sdist wheel; reject ambiguous cross-platform archive paths.
+
 ## 0.2.2 — development
 
 - Check documentation version and consumer import parity.
