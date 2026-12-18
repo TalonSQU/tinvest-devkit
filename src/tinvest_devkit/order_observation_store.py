@@ -133,6 +133,8 @@ def _typed(record, account_id):
         _integer(snapshot.lots_executed, 0, snapshot.lots_requested, "executed lots")
         _integer(snapshot.direction, 1, 2, "order direction")
         _uuid(snapshot.instrument_uid)
+        if snapshot.request_id is not None:
+            _account(snapshot.request_id)
         return TypedOrderObservation(record, snapshot)
     except (ValueError, TypeError, KeyError, ArithmeticError, RecursionError):
         raise OrderHistoryError("invalid typed order observation") from None
@@ -299,9 +301,26 @@ class OrderObservationStore:
     def typed_page(self, account_id: str, exchange_id: str, *, after_id: int = 0,
                    limit: int = 100) -> TypedOrderPage:
         """Restore typed snapshots in the checked account and exchange scope."""
-        page = self.page(account_id, exchange_id, after_id=after_id, limit=limit)
-        return TypedOrderPage(tuple(_typed(row, account_id) for row in page.records),
-                              page.next_after_id)
+        account = _account_hash(account_id)
+        _account(exchange_id)
+        _integer(after_id, 0, MAX_INT64, "observation cursor")
+        _integer(limit, 1, 1000, "page size")
+        with _transaction(self._connection):
+            rows = self._connection.execute(
+                "SELECT observation_id, exchange_id, observed_at_ns, source, payload_sha256, payload_json,"
+                " request_id, instrument_uid, direction, lots_requested FROM order_observations"
+                " WHERE account_hash=? AND exchange_id=? AND observation_id>? ORDER BY observation_id LIMIT ?",
+                (account, exchange_id, after_id, limit + 1)).fetchall()
+            records = []
+            for row in rows[:limit]:
+                restored = _typed(_stored(row[:6]), account_id)
+                snapshot = restored.snapshot
+                if row[6:] != (snapshot.request_id, snapshot.instrument_uid,
+                               snapshot.direction, snapshot.lots_requested):
+                    raise OrderHistoryError("order observation metadata mismatch")
+                records.append(restored)
+            return TypedOrderPage(tuple(records), records[-1].evidence.observation_id
+                                  if len(rows) > limit else None)
 
 
 @contextmanager

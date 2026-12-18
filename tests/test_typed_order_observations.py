@@ -53,3 +53,20 @@ def test_invalid_typed_payload(tmp_path, field, value):
     with open_order_observation_store(path) as store:
         with pytest.raises(OrderHistoryError):
             store.typed_page("synthetic", "exchange-1")
+
+
+@pytest.mark.parametrize("column,value", [
+    ("request_id", "other"), ("instrument_uid", "00000000-0000-0000-0000-000000000099"),
+    ("direction", 2), ("lots_requested", 99),
+])
+def test_index_metadata_mismatch(tmp_path, column, value):
+    path = tmp_path / "orders.sqlite"
+    with open_order_observation_store(path) as store:
+        store.append(order_snapshot(), observed_at_ns=1, source=ObservationSource.ORDER_STATE)
+    with closing(sqlite3.connect(path)) as conn:
+        conn.execute(f"UPDATE order_observations SET {column}=?", (value,))
+        conn.commit()
+    with open_order_observation_store(path) as store:
+        assert len(store.page("synthetic", "exchange-1").records) == 1
+        with pytest.raises(OrderHistoryError):
+            store.typed_page("synthetic", "exchange-1")
