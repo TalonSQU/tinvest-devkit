@@ -1,9 +1,12 @@
 from dataclasses import replace
 from decimal import Decimal
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 from tinvest_devkit.offline_execution import Kind, OrderIntent, Side, TimeInForce
-from tinvest_devkit.sandbox_assessment import Effect as E, assess_command
+from tinvest_devkit.sandbox_assessment import Effect as E, assess_command, inspect_uncertain_command
+from tinvest_devkit.sandbox_command_journal import CommandState
 from tinvest_devkit.sandbox_command_journal import CommandKind as K, SandboxCommand
 from tinvest_devkit.sandbox_observation import OrderStatus as S, SandboxObservation
 
@@ -50,6 +53,34 @@ class AssessmentTests(unittest.TestCase):
                                         replacement=replace(new, status=S.REJECTED)).effect, E.INCONCLUSIVE)
         self.assertEqual(assess_command(REPLACE, original=INTENT, current=old,
                                         replacement=replace(new, exchange_order_id="exchange-1")).effect, E.CONFLICT)
+
+    def test_read_only_inspection(self):
+        client = Mock()
+        journal = Mock()
+        journal.get.return_value = SimpleNamespace(state=CommandState.UNKNOWN)
+        client.get_order_state.side_effect = [replace(NEW, status=S.CANCELLED),
+            replace(NEW, request_id=NEW_INTENT.request_id, exchange_order_id="exchange-2")]
+        result = inspect_uncertain_command(client, journal, REPLACE, original=INTENT, prior=NEW)
+        self.assertEqual(result.assessment.effect, E.REPLACEMENT_OBSERVED)
+        self.assertEqual(client.get_order_state.call_count, 2)
+        journal.record_result.assert_not_called()
+        journal.claim.assert_not_called()
+
+    def test_unavailable_and_invalid_inspection(self):
+        client = Mock()
+        journal = Mock()
+        journal.get.return_value = SimpleNamespace(state=CommandState.DISPATCHED)
+        client.get_order_state.side_effect = RuntimeError("unavailable")
+        result = inspect_uncertain_command(client, journal, SUBMIT)
+        self.assertEqual((result.assessment.effect, result.unavailable), (E.INCONCLUSIVE, ("current",)))
+        client.reset_mock()
+        journal.get.return_value = SimpleNamespace(state=CommandState.PREPARED)
+        with self.assertRaises(ValueError):
+            inspect_uncertain_command(client, journal, SUBMIT)
+        client.get_order_state.assert_not_called()
+        journal.get.return_value = SimpleNamespace(state=CommandState.UNKNOWN)
+        client.get_order_state.side_effect = ValueError("identity")
+        self.assertEqual(inspect_uncertain_command(client, journal, SUBMIT).assessment.effect, E.CONFLICT)
 
     def test_regression_and_invalid_context(self):
         partial = replace(NEW, status=S.PARTIAL, filled_lots=1)

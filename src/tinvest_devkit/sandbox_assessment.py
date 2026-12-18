@@ -76,3 +76,52 @@ def assess_command(command: SandboxCommand, *, original: OrderIntent | None = No
             and replacement is not None and replacement.status is not OrderStatus.REJECTED):
         return CommandAssessment(Effect.REPLACEMENT_OBSERVED, "OLD_CANCELLED_NEW_OBSERVED")
     return CommandAssessment(Effect.INCONCLUSIVE, "REPLACEMENT_NOT_FULLY_OBSERVED")
+
+@dataclass(frozen=True)
+class CommandInspection:
+    assessment: CommandAssessment
+    current: SandboxObservation | None
+    replacement: SandboxObservation | None
+    unavailable: tuple[str, ...]
+
+
+def inspect_uncertain_command(client, journal, command: SandboxCommand, *,
+                              original: OrderIntent | None = None,
+                              prior: SandboxObservation | None = None) -> CommandInspection:
+    """Read sandbox state for a claimed command. Does not send or update anything.
+
+    Missing or unavailable responses remain inconclusive. An identity mismatch
+    is a conflict. The caller retains the journal and independently resolves it.
+    """
+    from .order_reads import OrderIdKind
+    from .sandbox_command_journal import CommandState
+
+    preflight = assess_command(command, original=original, prior=prior)
+    if preflight.effect is Effect.CONFLICT:
+        raise ValueError("prior observation does not match command")
+    record = journal.get(command)
+    if record is None or record.state not in (CommandState.DISPATCHED, CommandState.UNKNOWN):
+        raise ValueError("only an uncertain claimed command can be inspected")
+    unavailable = []
+
+    def read(label, order_id, kind):
+        try:
+            return client.get_order_state(command.account_id, order_id, id_kind=kind)
+        except RuntimeError:
+            unavailable.append(label)
+            return None
+
+    try:
+        if command.kind is CommandKind.SUBMIT:
+            current = read("current", command.request_id, OrderIdKind.REQUEST)
+            replacement = None
+        else:
+            current = read("current", command.target_exchange_id, OrderIdKind.EXCHANGE)
+            replacement = (read("replacement", command.request_id, OrderIdKind.REQUEST)
+                           if command.kind is CommandKind.REPLACE else None)
+        assessment = assess_command(command, original=original, prior=prior,
+                                    current=current, replacement=replacement)
+    except ValueError:
+        return CommandInspection(CommandAssessment(Effect.CONFLICT, "INVALID_BROKER_OBSERVATION"),
+                                 None, None, tuple(unavailable))
+    return CommandInspection(assessment, current, replacement, tuple(unavailable))
