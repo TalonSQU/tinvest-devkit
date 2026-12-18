@@ -1,4 +1,5 @@
 """Exercise the offline consumer without credentials or network."""
+from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -36,7 +37,7 @@ class OfflineTerminalTests(unittest.TestCase):
                 self.assertEqual(confirmed.returncode, 0, confirmed.stderr)
                 self.assertTrue(json.loads(confirmed.stdout)["recorded"])
             import sqlite3
-            with sqlite3.connect(path) as connection:
+            with closing(sqlite3.connect(path)) as connection:
                 self.assertEqual(connection.execute("SELECT COUNT(*) FROM simulation_records").fetchone(), (1,))
 
     def test_confirmation_requires_both_arguments(self):
