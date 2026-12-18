@@ -65,6 +65,13 @@ def test_stop_and_trade_namespaces():
     result = compare_account_batch((event, trade), (row, stop))
     assert result.matches[0].snapshot_index == 1
     assert result.matches[1].status is MatchStatus.MISSING_TERMS
+    assert result.matches[1].snapshot_index == 0
+    assert result.matches[1].comparison is None
+    assert result.unmatched_snapshot_indices == (0,)
+    mixed = compare_account_batch((trade, order_event()), (row, stop))
+    assert mixed.matches[0].status is MatchStatus.MISSING_TERMS
+    assert mixed.matches[1].status is MatchStatus.MATCHED
+    assert mixed.unmatched_snapshot_indices == (1,)
     terms = CashInstrument(UID, CashAsset.SHARE, "rub", 10, Decimal("0.01"))
     result = compare_account_batch((trade,), (row, stop), (terms,))
     assert result.matches[0].snapshot_index == 0

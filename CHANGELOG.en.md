@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.2.6 — development
+
+- Clarified batch reconciliation status semantics without changing behavior.
+
 ## 0.2.5 — development
 
 - Explicit local bootstrap source and preflight before scaffolding.

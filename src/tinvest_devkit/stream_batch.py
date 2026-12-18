@@ -40,6 +40,9 @@ def compare_account_batch(events: tuple, snapshots: tuple,
 
     No fuzzy matching, RPC, journal mutation, or assertion of complete delivery.
     Trade events require an exact exchange ID and explicit cash terms.
+    unmatched_snapshot_indices lists snapshots with no MATCHED result;
+    MISSING_TERMS identifies a candidate but does not complete comparison.
+    MATCHED itself does not imply equality or sufficient evidence.
     """
     for rows in (events, snapshots, instruments):
         if type(rows) is not tuple or len(rows) > MAX_BATCH_ROWS:
