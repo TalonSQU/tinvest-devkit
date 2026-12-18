@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.99 — candidate
+
+- Document consumer imports and smoke installed wheel.
+
 ## 0.1.98 — candidate
 
 - Refresh roadmap and 0.2.0 acceptance criteria.

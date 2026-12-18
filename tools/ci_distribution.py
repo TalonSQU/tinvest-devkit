@@ -70,6 +70,13 @@ def main():
             sdist = only_file(output, "*.tar.gz")
             if {p.name for p in output.iterdir()} != {wheel.name, sdist.name}:
                 raise ValueError("unexpected distribution output")
+            target = work / "installed"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--no-index",
+                            "--no-deps", "--target", str(target), str(wheel)],
+                           cwd=work, check=True, timeout=180)
+            script = "import sys, pathlib\nsys.path.insert(0, sys.argv[1])\nimport tinvest_devkit\nassert pathlib.Path(tinvest_devkit.__file__).resolve().is_relative_to(pathlib.Path(sys.argv[1]).resolve())\nfrom tinvest_devkit.client import TInvestReadClient, AccountReadScope\nfrom tinvest_devkit.config import Settings, load_settings\nfrom tinvest_devkit.history_store import open_history_store, ArchiveKind\nfrom tinvest_devkit.market_stream import open_last_price_stream, open_order_book_stream, open_trade_stream, open_candle_stream, open_trading_status_stream\nfrom tinvest_devkit.account_stream import open_account_order_stream, open_account_trade_stream\nfrom tinvest_devkit.offline_execution import OrderIntent, CashInstrument, RiskLimits, preview_order, OfflineSimulator\nfrom tinvest_devkit.sandbox_adapter import open_sandbox_client\nfrom tinvest_devkit.scaffold import scaffold_project\nfrom tinvest_devkit.bootstrap import bootstrap_project\nfrom tinvest_devkit.stream_batch import compare_account_batch\nfrom tinvest_devkit.stop_observation_store import open_stop_observation_store\nfrom tinvest_devkit.order_observation_store import open_order_observation_store\nfrom tinvest_devkit.account_stream_journal import open_account_stream_journal"
+            subprocess.run([sys.executable, "-I", "-c", script, str(target)],
+                           cwd=work, check=True, timeout=60)
             result = {
                 "status": "PASS", "commit": commit,
                 "wheel_entries": inspect_wheel(wheel),
