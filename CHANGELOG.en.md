@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.93 — candidate
+
+- Typed private journal reads after restart.
+
 ## 0.1.92 — candidate
 
 - Batch correlation of private events and REST observations by exact account-scoped IDs.

@@ -2,14 +2,19 @@
 from __future__ import annotations
 
 from contextlib import closing, contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
+from decimal import Decimal
+from types import UnionType
+from typing import get_args, get_origin, get_type_hints
 from enum import Enum
 from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
 
-from .account_stream import AccountOrderUpdate, AccountStopUpdate, AccountStreamReady, AccountTrades
+from .account_stream import AccountOrderUpdate, AccountStopUpdate, AccountStreamReady, AccountTrades, AccountTrade
+from .broker_reports import ReportTime
+from .order_reads import OrderMoney
 from .history_store import _schema, _transaction
 from .offline_execution import MAX_INT64, _account, _integer, _uuid
 from .order_observation_store import _encode, _account_hash
@@ -74,6 +79,68 @@ class StreamEvidence:
 class StreamEvidencePage:
     records: tuple[StreamEvidence, ...]
     next_after_id: int | None
+
+
+@dataclass(frozen=True, repr=False)
+class TypedStreamEvidence:
+    evidence: StreamEvidence
+    event: AccountOrderUpdate | AccountStopUpdate | AccountTrades
+
+
+@dataclass(frozen=True, repr=False)
+class TypedStreamPage:
+    records: tuple[TypedStreamEvidence, ...]
+    next_after_id: int | None
+
+
+def _decode(value, annotation):
+    origin = get_origin(annotation)
+    args = get_args(annotation)
+    if origin is UnionType and type(None) in args and len(args) == 2:
+        return None if value is None else _decode(value, next(a for a in args if a is not type(None)))
+    if origin is tuple and len(args) == 2 and args[1] is Ellipsis:
+        if type(value) is not list:
+            raise ValueError
+        return tuple(_decode(item, args[0]) for item in value)
+    if annotation in (str, int):
+        if type(value) is not annotation:
+            raise ValueError
+        return value
+    if annotation is Decimal:
+        if type(value) is not str:
+            raise ValueError
+        result = Decimal(value)
+        if not result.is_finite():
+            raise ValueError
+        return result
+    if annotation in (AccountOrderUpdate, AccountStopUpdate, AccountTrades,
+                      AccountTrade, OrderMoney, ReportTime):
+        if type(value) is not dict or set(value) != {f.name for f in fields(annotation)}:
+            raise ValueError
+        hints = get_type_hints(annotation)
+        result = annotation(**{key: _decode(item, hints[key]) for key, item in value.items()})
+        if annotation is ReportTime and not (
+                -62135596800 <= result.seconds <= 253402300799 and 0 <= result.nanos < 1000000000):
+            raise ValueError
+        return result
+    raise ValueError
+
+
+def _typed(record, account_id):
+    try:
+        cls = {"ORDER": AccountOrderUpdate, "STOP": AccountStopUpdate, "TRADES": AccountTrades}[record.kind]
+        data = json.loads(record.payload)
+        if type(data) is not dict or "account_id" in data:
+            raise ValueError
+        event = _decode(dict(data, account_id=account_id), cls)
+        encoded = asdict(event)
+        del encoded["account_id"]
+        if json.dumps(encoded, sort_keys=True, separators=(",", ":"), default=_encode,
+                      allow_nan=False) != record.payload:
+            raise ValueError
+        return TypedStreamEvidence(record, event)
+    except (ValueError, TypeError, KeyError, ArithmeticError, RecursionError):
+        raise StreamJournalError("invalid typed stream evidence") from None
 
 
 def _uuid_value(value):
@@ -219,6 +286,13 @@ class AccountStreamJournal:
                 (session_id, after_id, limit + 1)).fetchall()
             records = tuple(_event(row) for row in rows[:limit])
             return StreamEvidencePage(records, records[-1].event_id if len(rows) > limit else None)
+
+    def typed_page(self, account_id: str, session_id: str, *, after_id: int = 0,
+                   limit: int = 100) -> TypedStreamPage:
+        """Restore exact stored event types within the checked account scope."""
+        page = self.page(account_id, session_id, after_id=after_id, limit=limit)
+        return TypedStreamPage(tuple(_typed(row, account_id) for row in page.records),
+                               page.next_after_id)
 
     def open_sessions(self, account_id: str) -> tuple[OpenStreamSession, ...]:
         """Find sessions requiring explicit gap marking after a process restart."""
