@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.2.10 — development
+
+- Align security documentation with current sandbox and egress boundaries.
+
 ## 0.2.9 — development
 
 - Align architecture documentation with implemented components.
