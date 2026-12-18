@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
+from datetime import datetime, timezone
 from enum import Enum
 
 from .account_stream import AccountOrderUpdate, AccountStopUpdate, AccountTrades
@@ -63,8 +64,11 @@ def compare_order_event(event: AccountOrderUpdate, snapshot: OrderSnapshot) -> S
     return _compare(fields, missing)
 
 
-def compare_stop_event(event: AccountStopUpdate, snapshot: StopOrderSnapshot) -> StreamComparison:
-    """Compare a stop event with a REST stop row, retaining separate stop IDs."""
+def compare_stop_event(event: AccountStopUpdate, snapshot: StopOrderSnapshot, *,
+                       comparable_prices: bool = False, comparable_creation_time: bool = False) -> StreamComparison:
+    """Compare stop observations; optional fields require caller-confirmed semantics."""
+    if type(comparable_prices) is not bool or type(comparable_creation_time) is not bool:
+        raise ValueError("explicit comparison flags required")
     if type(event) is not AccountStopUpdate or type(snapshot) is not StopOrderSnapshot:
         raise ValueError("explicit stop event and REST snapshot required")
     identities = (("account", event.account_id, snapshot.requested_account_id),
@@ -78,8 +82,32 @@ def compare_stop_event(event: AccountStopUpdate, snapshot: StopOrderSnapshot) ->
     # REST order_type is StopOrderType. Its exchange_order_type uses a different enum.
     child_type = {1: "LIMIT", 2: "MARKET"}.get(event.order_type)
     rest_child_type = {1: "MARKET", 2: "LIMIT"}.get(snapshot.exchange_order_type)
-    return _compare((("status", _known(event.status, range(2, 6)), _known(snapshot.status, range(2, 6))),
-                     ("child_order_type", child_type, rest_child_type)), missing)
+    fields = [("status", _known(event.status, range(2, 6)), _known(snapshot.status, range(2, 6))),
+              ("child_order_type", child_type, rest_child_type)]
+    if comparable_prices:
+        for name in ("price", "stop_price"):
+            left, right = getattr(event, name), getattr(snapshot, name)
+            if snapshot.missing_message_fields is None or name in snapshot.missing_message_fields:
+                right = None
+            def money(value):
+                if (value is None or not isinstance(value.value, Decimal)
+                        or not value.value.is_finite() or not value.currency):
+                    return None
+                return value.value, value.currency
+            fields.append((name, money(left), money(right)))
+    if comparable_creation_time:
+        stamp, nanos = snapshot.create_date, snapshot.create_date_nanos
+        right = None
+        if (snapshot.missing_message_fields is not None
+                and "create_date" not in snapshot.missing_message_fields
+                and stamp is not None and stamp.utcoffset() is not None
+                and type(nanos) is int and 0 <= nanos < 1000000000
+                and stamp.microsecond == nanos // 1000):
+            delta = stamp.astimezone(timezone.utc) - datetime(1970, 1, 1, tzinfo=timezone.utc)
+            right = (delta.days * 86400 + delta.seconds, nanos)
+        left = None if event.created_at is None else (event.created_at.seconds, event.created_at.nanos)
+        fields.append(("creation_time", left, right))
+    return _compare(fields, missing)
 
 
 def _compare(fields, missing):

@@ -75,6 +75,32 @@ class StreamReconciliationTests(unittest.TestCase):
         self.assertEqual((result.status, result.unavailable_fields),
                          (S.INSUFFICIENT_FIELDS, ("child_order_type",)))
 
+    def test_stop_optional_comparison(self):
+        from tinvest_devkit.order_reads import OrderMoney
+        from tinvest_devkit.broker_reports import ReportTime
+        money = OrderMoney(Decimal("10"), "rub")
+        event = AccountStopUpdate("synthetic", "stop-1", ReportTime(1700000000, 123456789),
+                                  2, money, money, 2, UID, "TEST", "TEST", 2)
+        wire = stoporders_pb2.StopOrder(stop_order_id="stop-1", instrument_uid=UID,
+                                        direction=2, exchange_order_type=1, status=2,
+                                        price={"units": 10, "currency": "rub"},
+                                        stop_price={"units": 10, "currency": "rub"})
+        wire.create_date.seconds = 1700000000
+        wire.create_date.nanos = 123456789
+        row = map_stop_orders([wire], "synthetic")[0]
+        flags = dict(comparable_prices=True, comparable_creation_time=True)
+        self.assertEqual(compare_stop_event(event, row, **flags).status, S.EQUAL_OBSERVED_FIELDS)
+        changed = replace(row, price=OrderMoney(Decimal("10"), "usd"), create_date_nanos=123456788)
+        self.assertEqual(compare_stop_event(event, changed, **flags).different_fields,
+                         ("price", "creation_time"))
+        self.assertEqual(compare_stop_event(event, changed).status, S.EQUAL_OBSERVED_FIELDS)
+        legacy = replace(row, missing_message_fields=None)
+        self.assertEqual(compare_stop_event(event, legacy, **flags).unavailable_fields,
+                         ("price", "stop_price", "creation_time"))
+        wire.ClearField("price")
+        self.assertEqual(compare_stop_event(event, map_stop_orders([wire], "synthetic")[0],
+                                           **flags).unavailable_fields, ("price",))
+
     def test_trade_pieces_lots_and_missing_evidence(self):
         wire = orders_pb2.OrderState(
             order_id="exchange-1", order_request_id=REQ, instrument_uid=UID,
