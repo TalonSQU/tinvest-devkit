@@ -27,33 +27,38 @@ def forbidden(name):
     return PurePosixPath(name).suffix.casefold() in {".db", ".sqlite3"}
 
 
-def colliding(names):
+def colliding(entries):
     seen = {}
     explicit = set()
-    for name in names:
+    files = set()
+    parents = set()
+    for name, is_dir in entries:
         parts = name.removesuffix("/").split("/")
         key = tuple(part.casefold() for part in parts)
         if key in explicit:
             return True
         explicit.add(key)
+        if not is_dir:
+            files.add(key)
+        parents.update(key[:i] for i in range(1, len(key)))
         for i in range(1, len(parts) + 1):
             prefix = key[:i]
             spelling = tuple(parts[:i])
             if prefix in seen and seen[prefix] != spelling:
                 return True
             seen[prefix] = spelling
-    return False
+    return bool(files & parents)
 
 
 def inspect_wheel(path):
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
-        if (colliding(names) or any(stat.S_IFMT(e.external_attr >> 16) not in (0, stat.S_IFREG, stat.S_IFDIR)
+        if (colliding((e.filename, e.is_dir()) for e in archive.infolist()) or any(stat.S_IFMT(e.external_attr >> 16) not in (0, stat.S_IFDIR if e.is_dir() else stat.S_IFREG)
                        for e in archive.infolist())
                 or archive.testzip() is not None
                 or any(forbidden(entry.orig_filename) or forbidden(entry.filename)
                        for entry in archive.infolist())
-                or "tinvest_devkit/client.py" not in names):
+                or "tinvest_devkit/client.py" not in {e.filename for e in archive.infolist() if not e.is_dir()}):
             raise ValueError("unexpected wheel content")
     return len(names)
 
@@ -64,13 +69,13 @@ def inspect_sdist(path, source):
     with tarfile.open(path, "r:gz") as archive:
         members = archive.getmembers()
         names = [member.name for member in members]
-        if (colliding(names) or any(forbidden(name) for name in names)
+        if (colliding((m.name, m.isdir()) for m in members) or any(forbidden(name) for name in names)
                 or any(not (m.isfile() or m.isdir()) for m in members)):
             raise ValueError("unexpected source archive content")
         roots = {PurePosixPath(name).parts[0] for name in names if PurePosixPath(name).parts}
         if len(roots) != 1:
             raise ValueError("expected one source distribution root")
-        files = {name.split("/", 1)[1] for name in names if "/" in name}
+        files = {m.name.split("/", 1)[1] for m in members if m.isfile() and "/" in m.name}
     if not expected or not (expected | {"LICENSE", "requirements.txt"}) <= files:
         raise ValueError("source distribution missing required documentation")
     return len(expected)
