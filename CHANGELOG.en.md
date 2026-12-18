@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.79 — candidate
+
+- Add a deterministic offline terminal consumer example with explicit local journal confirmation and replay.
+
 ## 0.1.78 — candidate
 
 - Pure validation of normalized sandbox order observations, including fill progression and terminal consistency. No transport or broker calls.
