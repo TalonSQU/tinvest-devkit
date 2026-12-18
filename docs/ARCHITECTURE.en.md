@@ -2,6 +2,8 @@
 
 [Русский — оригинал](ARCHITECTURE.md) | [English](ARCHITECTURE.en.md)
 
+The primary goal is a reusable developer toolkit for custom applications, platforms, integrations, analytics and automation using T-Invest. A trading terminal is one consumer, not the product itself. Prefer composable modules, stable public contracts and consumer examples. Offline execution and opt-in sandbox components exist; production execution is excluded.
+
 ## Purpose and boundaries
 
 tinvest-devkit is an integration layer between a Python application and the official T-Invest SDK. It isolates application code from SDK structures, providing immutable application-owned models, mapping, configuration, diagnostics and project creation. Strategies, accounting, taxation, P&L, persistence, bots and interfaces belong to consuming applications.

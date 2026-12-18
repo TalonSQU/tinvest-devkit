@@ -2,9 +2,9 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.1.97 — development candidate** (published release: 0.1.1)
+**Version 0.1.98 — development candidate** (published release: 0.1.1)
 
-Reusable tools for Python projects using the T-Invest API. The existing client is strictly read-only. The target is a foundation for custom trading terminals with a separate, not yet implemented execution layer. See the [platform plan](docs/TERMINAL_PLATFORM.en.md).
+The primary goal is a reusable developer toolkit for custom applications, platforms, integrations, analytics and automation using T-Invest. A trading terminal is one consumer, not the product itself. Prefer composable modules, stable public contracts and consumer examples. Offline execution and opt-in sandbox components exist; production execution is excluded. The existing client remains strictly read-only.
 
 The package isolates application code from official SDK structures, providing application-owned models, mapping, configuration, diagnostics and new-project scaffolding and bootstrap.
 

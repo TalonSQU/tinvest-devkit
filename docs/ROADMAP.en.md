@@ -2,7 +2,9 @@
 
 [Русский — оригинал](ROADMAP.md) | [English](ROADMAP.en.md)
 
-Snapshot on 2026-12-16. Product: trading platform foundation, existing client read-only. [Platform plan](TERMINAL_PLATFORM.en.md). Published release 0.1.1; 0.1.97 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
+The primary goal is a reusable developer toolkit for custom applications, platforms, integrations, analytics and automation using T-Invest. A trading terminal is one consumer, not the product itself. Prefer composable modules, stable public contracts and consumer examples. Offline execution and opt-in sandbox components exist; production execution is excluded.
+
+Snapshot on 2026-12-16. Product: trading platform foundation, existing client read-only. [Platform plan](TERMINAL_PLATFORM.en.md). Published release 0.1.1; 0.1.98 is a candidate until acceptance and publication. Initial evidence: [audit report](DAILY_REPORT_2026-12-14.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -34,8 +36,8 @@ Snapshot on 2026-12-16. Product: trading platform foundation, existing client re
 | TDK-ROOT-02 | P2 | DONE: producer isolation | PR #59 merged, main 59f914e 5/5 workflow PASS; 534 tests per OS and 8/8 candidate phases |
 | TDK-TERM-01 | P1 | DONE: order book and trading status | PR #60 merged, 548 tests per OS, 5/5 candidate workflows, Linux egress 48/48; live separate |
 | TDK-TERM-02 | P1 | PARTIAL: reference data | PR #61/#65/#67–71 merged; main 7208101 5/5 PASS, 643 tests/OS: catalog, schedules and margin, offline valuation, coupons/dividends/events, share/ETF/future/option/note/DFA cards, indicatives. 0.1.57 candidate: GetAssetBy for clearing certificates with nominal presence validation; remaining fields and live separate |
-| TDK-TERM-03 | P1 | PARTIAL: market history | PR #63, main b22b43c 5/5 PASS; PR #64 merged, 596 tests/OS, 5/5 candidate workflows; GetLastTrades, GetClosePrices, offline CSV; 0.1.59 offline ZIP; 0.1.60 candidate: annual candle GetHistory; trade download, storage and coverage separate |
-| TDK-TERM-04 | P1 | PARTIAL: account audit | PR #62/#72 merged; 0.1.51 candidate 39b4011 5/5 PASS, 645 tests/OS, separate futures/options balances and account_id validation. GetWithdrawLimits implemented in 0.1.54 candidate; 0.1.56 candidate: portfolio fields, accrued interest, position margin, separate virtual positions and account_id validation; 0.1.58 candidate: portfolio wire presence and missing-message ledger; 0.1.61 candidate: read existing GetBrokerReport, checked totals; 0.1.62 candidate: separate explicit generation; 0.1.63 candidate: offline ID-based observation comparison; 0.1.64 candidate: GetOrders current-day filter; READY: durable order history via local storage and reconciliation semantics |
+| TDK-TERM-03 | P1 | PARTIAL: market history | PR #63, main b22b43c 5/5 PASS; PR #64 merged, 596 tests/OS, 5/5 candidate workflows; GetLastTrades, GetClosePrices, offline CSV; 0.1.59 offline ZIP; 0.1.60 candidate: annual candle GetHistory; daily trade download and SQLite storage implemented; coverage separate |
+| TDK-TERM-04 | P1 | PARTIAL: account audit | PARTIAL: durable order/stop observations, typed restart and metadata validation (#108, #121, #124, #126); live account and completeness unverified. |
 
 Candidate static audit: `python -m tools.audit_sdk_wheel <wheel> --version 1.55.1 --sha256 <digest>` checks the external pin and RECORD without extraction/import; it is not provenance attestation or security approval. The real wheel and source were checked using the exact tools in owner local acceptance. Comparison: `python -m tools.compare_sdk_source` (see --help); not build attestation.
 
