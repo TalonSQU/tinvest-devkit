@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.2.7 — development
+
+- Reject ambiguous distribution paths and special wheel members.
+
 ## 0.2.6 — development
 
 - Clarified batch reconciliation status semantics without changing behavior.
