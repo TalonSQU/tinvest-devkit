@@ -10,7 +10,10 @@ from tools.ci_distribution import inspect_sdist, inspect_wheel
 def write_wheel(path, names):
     with zipfile.ZipFile(path, "w") as archive:
         for name in names:
-            archive.writestr(name, b"fixture")
+            entry = zipfile.ZipInfo(name)
+            # ZipInfo normalizes native separators on Windows; preserve raw fixture.
+            entry.filename = name
+            archive.writestr(entry, b"fixture")
 
 
 def write_sdist(path, names):
