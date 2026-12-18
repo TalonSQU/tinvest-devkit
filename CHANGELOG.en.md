@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.87 — candidate
+
+- Compare private order and stop stream observations against explicit REST snapshots without asserting gap completeness.
+
 ## 0.1.86 — candidate
 
 - Add a dedicated private stream journal with explicit session gaps and bounded storage.
