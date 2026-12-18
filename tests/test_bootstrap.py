@@ -230,7 +230,7 @@ def test_build_bootstrap_commands(
         host_python="C:/Python311/python.exe",
     )
 
-    assert len(commands) == 10
+    assert len(commands) == 11
 
     assert commands[0].args == (
         "C:/Python311/python.exe",
@@ -311,13 +311,14 @@ def test_build_bootstrap_commands(
         "main",
     )
 
-    assert commands[8].args == (
+    assert commands[8].args == (venv_python, "-m", "pip", "check")
+    assert commands[9].args == (
         venv_python,
         "-m",
         "pytest",
     )
 
-    assert commands[9].args == (
+    assert commands[10].args == (
         venv_python,
         "-m",
         "compileall",
@@ -373,7 +374,7 @@ def test_build_bootstrap_commands_without_git(
         "main",
     ) not in args
 
-    assert len(commands) == 8
+    assert len(commands) == 9
 
 
 def test_bootstrap_project_executes_commands(
@@ -412,8 +413,8 @@ def test_bootstrap_project_executes_commands(
         runner=fake_runner,
     )
 
-    assert len(result.commands) == 10
-    assert len(calls) == 10
+    assert len(result.commands) == 11
+    assert len(calls) == 11
 
     assert result.project_path == (
         project.resolve()
@@ -470,3 +471,14 @@ def test_cli_explicit_source_preflight(tmp_path, monkeypatch):
     assert not list(destination.iterdir())
     assert cli.main(["new", "DemoProject", "--destination", str(destination), "--devkit-root", str(devkit)]) == 0
     assert calls == [(destination / "DemoProject", devkit.resolve())]
+
+
+@pytest.mark.parametrize("metadata", ['[project]\nname = "other"\n', "[project", "[project]\n"])
+def test_wrong_source_rejected(tmp_path, metadata):
+    project = make_project(tmp_path)
+    devkit = make_devkit(tmp_path)
+    (devkit / "pyproject.toml").write_text(metadata, encoding="utf-8")
+    calls = []
+    with pytest.raises(ValueError):
+        bootstrap_project(project, devkit, runner=lambda *args: calls.append(args))
+    assert not calls

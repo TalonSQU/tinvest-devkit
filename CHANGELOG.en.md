@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.2.8 — development
+
+- Validate bootstrap source identity and installed dependencies.
+
 ## 0.2.7 — development
 
 - Reject ambiguous distribution paths and special wheel members.
