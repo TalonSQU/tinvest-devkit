@@ -25,7 +25,8 @@ def inspect_wheel(path):
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
         if (len(names) != len(set(names)) or archive.testzip() is not None
-                or any(forbidden(name) for name in names)
+                or any(forbidden(entry.orig_filename) or forbidden(entry.filename)
+                       for entry in archive.infolist())
                 or "tinvest_devkit/client.py" not in names):
             raise ValueError("unexpected wheel content")
     return len(names)
