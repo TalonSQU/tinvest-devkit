@@ -29,3 +29,5 @@ load_settings reads the selected file without mutating process environment. Exis
 Installed CLI: use `tinvest-devkit new DemoProject --no-bootstrap` for scaffolding only, or `--devkit-root PATH` with a trusted local source checkout for bootstrap. Bootstrap may access package indexes; the installed-distribution smoke checks only offline scaffolding and rejection of missing source.
 
 Batch reconciliation: `unmatched_snapshot_indices` contains snapshots without any `MATCHED` result. `MISSING_TERMS` identifies a candidate but cannot compare it. `MATCHED` does not establish equality, sufficient evidence or completeness.
+
+Bootstrap checks the source project name and runs pip check before tests. This is not source authentication or a fully locked installation.

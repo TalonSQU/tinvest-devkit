@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Sequence
@@ -75,6 +76,12 @@ def validate_devkit_root(path: str | Path) -> Path:
             "tinvest-devkit pyproject.toml "
             f"not found: {devkit}"
         )
+
+    with (devkit / "pyproject.toml").open("rb") as source:
+        metadata = tomllib.load(source)
+    project = metadata.get("project")
+    if not isinstance(project, dict) or project.get("name") != "tinvest-devkit":
+        raise ValueError("expected tinvest-devkit project identity")
 
     requirements = (
         devkit
@@ -250,6 +257,7 @@ def build_bootstrap_commands(
 
     commands.extend(
         [
+            BootstrapCommand(args=(str(venv_python), "-m", "pip", "check"), cwd=project),
             BootstrapCommand(
                 args=(
                     str(venv_python),
