@@ -23,7 +23,7 @@ Owner decision 2026-12-16: develop the devkit as a reusable core for custom trad
 | TDK-TERM-06 | Offline execution | 0.1.74 candidate cash share/ETF immutable intent, UUIDs, exact price/lots, simulator, per-order risk, confirmation and bounded audit; 0.1.75 candidate durable SQLite audit; 0.1.76 candidate snapshot-to-offline adapter; 0.1.77 candidate: reported limit-order price bounds checked at capture; READY: independent sandbox contract |
 | TDK-TERM-07 | Sandbox execution | PARTIAL: 0.1.78 candidate pure normalized order observation checks; transport, stop orders and command reconciliation remain pending. Separate endpoint/token required. |
 | TDK-TERM-08 | Production | BLOCKED: SDK/account permission verification, explicit enablement, risk limits, intent journal, kill switch and uncertain outcome reconciliation; separate manual acceptance, never CI |
-| TDK-TERM-09 | Terminal consumer | WAITING: example application and independent UI architecture; no GUI/OS coupling in core |
+| TDK-TERM-09 | Terminal consumer | PARTIAL: 0.1.79 candidate deterministic offline CLI example with preview, explicit local confirmation and replay. UI remains outside core. |
 
 ## Contract control
 
@@ -160,3 +160,7 @@ GetWithdrawLimits: `get_withdraw_limits(account_id=...)` and `AccountReadScope.g
 ### Sandbox observation validation
 
 `sandbox_observation.reconcile_order` validates caller-normalized order observations against the explicit intent and previous observation. It checks account, request, instrument, side, quantity, stable exchange ID, cumulative fills and terminal consistency. A missing observation returns None and does not establish rejection or cancellation. The caller must retain prior evidence. This pure helper does not map SDK messages, identify the endpoint, send commands or resolve uncertain command outcomes. Unknown broker statuses must not be coerced into supported statuses. No live verification has been performed. [Sandbox state contract](https://developer.tbank.ru/invest/api/sandbox-service-get-sandbox-order-state).
+
+### Offline consumer example
+
+Run `python examples/offline_terminal.py` from the repository after installing the package. The example uses synthetic data and prints a digest. To record the exact preview locally, rerun with `--journal PATH --confirm-digest DIGEST`. Repeating the same inputs reuses the record. Use a dedicated trusted SQLite file. The digest is a consistency check, not authorization. No broker connection, credentials or trading commands are used.
