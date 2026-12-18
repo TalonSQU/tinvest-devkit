@@ -23,3 +23,5 @@ Supported entry points for the 0.2.0 release, imported from `tinvest_devkit.<mod
 Analytics: client and history; streaming integrations: market/account streams and journals; simulation: offline execution; sandbox: explicit opt-in only; project setup: scaffold and bootstrap. See [architecture](ARCHITECTURE.en.md) and [platform capabilities](TERMINAL_PLATFORM.en.md). No production mutations. Import smoke uses the built wheel outside checkout, with verified runner dependencies; it does not establish live connectivity or full behavioral compatibility.
 
 CI also rebuilds a wheel from sdist without index access and checks imports in a separate target with verified runner dependencies; this is not an independent clean-venv installation.
+
+load_settings reads the selected file without mutating process environment. Existing environment variables take precedence. Explicit load_env_file retains its legacy mutating behavior.
