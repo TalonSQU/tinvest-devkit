@@ -14,3 +14,5 @@ Status: NOT ACCEPTED. Not published. Scope: offline/read-only core and opt-in sa
 - [ ] Record evidence and publication authorization before tag and GitHub Release.
 
 CI does not establish real trading or API completeness. Owner local synchronization is verified separately.
+
+Reusable developer toolkit: read-only API, instrument catalog, market history and streams, durable account observations, offline cash simulation, explicit sandbox adapter, scaffolding and consumer import contract. SDK remains pinned to 1.49.3 (source commit `5b3bcca6af9d3a4e0bc347261ee6f6493acfe814`); #76 remains blocked. No production execution, live acceptance or completeness guarantee.
