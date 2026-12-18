@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.84 — candidate
+
+- Inspect uncertain ordinary sandbox commands through read-only order-state requests without journal mutation.
+
 ## 0.1.83 — candidate
 
 - Assess observed effects of uncertain sandbox order commands without automatic retries or journal changes.
