@@ -33,3 +33,5 @@ Batch reconciliation: `unmatched_snapshot_indices` contains snapshots without an
 Bootstrap checks the source project name and runs pip check before tests. This is not source authentication or a fully locked installation.
 
 Configuration file keys follow native environment semantics: case-insensitive on Windows, case-sensitive elsewhere. First file occurrence wins; process variables override even when empty.
+
+Bootstrap requires a fresh .venv and, unless Git initialization is disabled, no existing .git entry. It never force-renames a branch. Existing environments are not automatically removed.
