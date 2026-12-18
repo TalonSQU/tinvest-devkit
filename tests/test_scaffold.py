@@ -291,6 +291,8 @@ def test_cli_new_bootstraps_project(
             },
         )()
 
+    monkeypatch.setattr("tinvest_devkit.__main__._resolve_devkit_root",
+                        lambda: Path(__file__).resolve().parents[1])
     monkeypatch.setattr(
         "tinvest_devkit.__main__.bootstrap_project",
         fake_bootstrap,
@@ -355,6 +357,8 @@ def test_cli_new_no_git_passes_false(
             },
         )()
 
+    monkeypatch.setattr("tinvest_devkit.__main__._resolve_devkit_root",
+                        lambda: Path(__file__).resolve().parents[1])
     monkeypatch.setattr(
         "tinvest_devkit.__main__.bootstrap_project",
         fake_bootstrap,
@@ -394,6 +398,8 @@ def test_cli_new_no_bootstrap_skips_bootstrap(
             "bootstrap must not be called"
         )
 
+    monkeypatch.setattr("tinvest_devkit.__main__._resolve_devkit_root",
+                        lambda: Path(__file__).resolve().parents[1])
     monkeypatch.setattr(
         "tinvest_devkit.__main__.bootstrap_project",
         fake_bootstrap,
@@ -436,6 +442,8 @@ def test_cli_new_reports_bootstrap_failure(
             "bootstrap exploded"
         )
 
+    monkeypatch.setattr("tinvest_devkit.__main__._resolve_devkit_root",
+                        lambda: Path(__file__).resolve().parents[1])
     monkeypatch.setattr(
         "tinvest_devkit.__main__.bootstrap_project",
         fake_bootstrap,
