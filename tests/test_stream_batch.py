@@ -46,3 +46,27 @@ def test_limits_and_types():
         compare_account_batch([], ())
     with pytest.raises(ValueError):
         compare_account_batch((object(),), ())
+
+
+def test_stop_and_trade_namespaces():
+    from decimal import Decimal
+    from t_tech.invest.grpc import stoporders_pb2
+    from tinvest_devkit.account_stream import AccountStopUpdate, AccountTrades, AccountTrade
+    from tinvest_devkit.order_reads import map_stop_orders
+    from tinvest_devkit.offline_execution import CashAsset, CashInstrument
+    from test_stream_reconciliation import UID
+    row = order_snapshot()
+    stop = map_stop_orders([stoporders_pb2.StopOrder(
+        stop_order_id="exchange-1", instrument_uid=UID, direction=2,
+        exchange_order_type=1, status=2)], "synthetic")[0]
+    event = AccountStopUpdate("synthetic", "exchange-1", None, 2, None, None, 2, UID, "TEST", "TEST", 2)
+    trade = AccountTrades("synthetic", "exchange-1", None, 1, "figi", UID,
+                          (AccountTrade("trade-1", None, Decimal("100"), 10),))
+    result = compare_account_batch((event, trade), (row, stop))
+    assert result.matches[0].snapshot_index == 1
+    assert result.matches[1].status is MatchStatus.MISSING_TERMS
+    terms = CashInstrument(UID, CashAsset.SHARE, "rub", 10, Decimal("0.01"))
+    result = compare_account_batch((trade,), (row, stop), (terms,))
+    assert result.matches[0].snapshot_index == 0
+    assert result.matches[0].comparison.status is ComparisonStatus.INSUFFICIENT_FIELDS
+    assert result.unmatched_snapshot_indices == (1,)
