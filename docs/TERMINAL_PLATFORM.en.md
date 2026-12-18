@@ -2,6 +2,8 @@
 
 [Русский — оригинал](TERMINAL_PLATFORM.md) | [English](TERMINAL_PLATFORM.en.md)
 
+The primary goal is a reusable developer toolkit for custom applications, platforms, integrations, analytics and automation using T-Invest. A trading terminal is one consumer, not the product itself. Prefer composable modules, stable public contracts and consumer examples. Offline execution and opt-in sandbox components exist; production execution is excluded.
+
 Owner decision 2026-12-16: develop the devkit as a reusable core for custom trading, monitoring and audit terminals. Baseline main 0.1.38, 59f914e, 5/5 workflows PASS. This is a plan, not a claim of full readiness or API coverage.
 
 ## Boundaries
