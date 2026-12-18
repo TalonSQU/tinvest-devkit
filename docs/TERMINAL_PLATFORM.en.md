@@ -202,3 +202,5 @@ The stop stream's `order_type` describes the child exchange order. It is compare
 `compare_trade_event` compares supplied stream trades with REST fills by trade ID, explicit cash lot size and currency. Stream quantities are pieces and REST stage quantities are lots. An unmatched trade or unconfirmed order ID remains insufficient. A stream event is a subset, so REST-only trades do not prove a gap. Duplicate IDs are ambiguous. This comparison cannot establish complete delivery.
 
 Unknown statuses and directions, including ALL as a stop status, do not establish equality. REST fill price requires known wire presence; legacy without a presence ledger remains insufficient.
+
+`stream_batch.compare_account_batch` correlates up to 1000 rows per input by exact account-scoped IDs, preserving indices and multiplicity and identifying ambiguous and unmatched rows. It does not prove history completeness.
