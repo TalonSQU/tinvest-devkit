@@ -16,7 +16,7 @@ import sqlite3
 
 from .history_store import _schema, _transaction
 from .offline_execution import MAX_INT64, _account, _integer, _uuid
-from .order_reads import OrderSnapshot, OrderMoney, OrderFill, OrderPriceKind
+from .order_reads import OrderSnapshot, OrderMoney, OrderFill, OrderPriceKind, StopOrderSnapshot, TrailingSnapshot
 
 _APP_ID = 1413761844
 _MAX_PAYLOAD = 128 * 1024
@@ -83,7 +83,7 @@ def _decode(value, annotation):
         if type(value) is not list:
             raise ValueError
         return tuple(_decode(item, args[0]) for item in value)
-    if annotation in (str, int):
+    if annotation in (str, int, bool):
         if type(value) is not annotation:
             raise ValueError
         return value
@@ -105,7 +105,7 @@ def _decode(value, annotation):
         if result.utcoffset() is None:
             raise ValueError
         return result.astimezone(timezone.utc)
-    if annotation in (OrderSnapshot, OrderMoney, OrderFill):
+    if annotation in (OrderSnapshot, OrderMoney, OrderFill, StopOrderSnapshot, TrailingSnapshot):
         if type(value) is not dict or set(value) != {f.name for f in fields(annotation)}:
             raise ValueError
         hints = get_type_hints(annotation)

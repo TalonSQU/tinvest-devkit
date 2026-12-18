@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.95 — candidate
+
+- Durable REST stop observations.
+
 ## 0.1.94 — candidate
 
 - Typed REST order observation reads.
