@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.94 — candidate
+
+- Typed REST order observation reads.
+
 ## 0.1.93 — candidate
 
 - Typed private journal reads after restart.

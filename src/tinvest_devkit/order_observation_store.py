@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 from contextlib import closing, contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
+from types import UnionType
+from typing import get_args, get_origin, get_type_hints
 from datetime import datetime, timezone
 from decimal import Decimal
 from enum import Enum
@@ -14,7 +16,7 @@ import sqlite3
 
 from .history_store import _schema, _transaction
 from .offline_execution import MAX_INT64, _account, _integer, _uuid
-from .order_reads import OrderSnapshot
+from .order_reads import OrderSnapshot, OrderMoney, OrderFill, OrderPriceKind
 
 _APP_ID = 1413761844
 _MAX_PAYLOAD = 128 * 1024
@@ -59,6 +61,81 @@ class StoredOrderObservation:
 class OrderObservationPage:
     records: tuple[StoredOrderObservation, ...]
     next_after_id: int | None
+
+
+@dataclass(frozen=True, repr=False)
+class TypedOrderObservation:
+    evidence: StoredOrderObservation
+    snapshot: OrderSnapshot
+
+
+@dataclass(frozen=True, repr=False)
+class TypedOrderPage:
+    records: tuple[TypedOrderObservation, ...]
+    next_after_id: int | None
+
+
+def _decode(value, annotation):
+    origin, args = get_origin(annotation), get_args(annotation)
+    if origin is UnionType and type(None) in args and len(args) == 2:
+        return None if value is None else _decode(value, next(a for a in args if a is not type(None)))
+    if origin is tuple and len(args) == 2 and args[1] is Ellipsis:
+        if type(value) is not list:
+            raise ValueError
+        return tuple(_decode(item, args[0]) for item in value)
+    if annotation in (str, int):
+        if type(value) is not annotation:
+            raise ValueError
+        return value
+    if annotation is OrderPriceKind:
+        if type(value) is not int:
+            raise ValueError
+        return OrderPriceKind(value)
+    if annotation is Decimal:
+        if type(value) is not str:
+            raise ValueError
+        result = Decimal(value)
+        if not result.is_finite():
+            raise ValueError
+        return result
+    if annotation is datetime:
+        if type(value) is not str:
+            raise ValueError
+        result = datetime.fromisoformat(value)
+        if result.utcoffset() is None:
+            raise ValueError
+        return result.astimezone(timezone.utc)
+    if annotation in (OrderSnapshot, OrderMoney, OrderFill):
+        if type(value) is not dict or set(value) != {f.name for f in fields(annotation)}:
+            raise ValueError
+        hints = get_type_hints(annotation)
+        result = annotation(**{key: _decode(item, hints[key]) for key, item in value.items()})
+        if annotation in (OrderSnapshot, OrderFill):
+            stamp, nanos = ((result.order_date, result.order_date_nanos)
+                            if annotation is OrderSnapshot else
+                            (result.execution_time, result.execution_time_nanos))
+            if nanos is not None and (stamp is None or not 0 <= nanos < 1000000000
+                                      or stamp.microsecond != nanos // 1000):
+                raise ValueError
+        return result
+    raise ValueError
+
+
+def _typed(record, account_id):
+    try:
+        data = json.loads(record.payload_json)
+        if type(data) is not dict or "requested_account_id" in data:
+            raise ValueError
+        snapshot = _decode(dict(data, requested_account_id=account_id), OrderSnapshot)
+        if snapshot.exchange_order_id != record.exchange_id or _payload(snapshot) != record.payload_json:
+            raise ValueError
+        _integer(snapshot.lots_requested, 1, MAX_INT64, "requested lots")
+        _integer(snapshot.lots_executed, 0, snapshot.lots_requested, "executed lots")
+        _integer(snapshot.direction, 1, 2, "order direction")
+        _uuid(snapshot.instrument_uid)
+        return TypedOrderObservation(record, snapshot)
+    except (ValueError, TypeError, KeyError, ArithmeticError, RecursionError):
+        raise OrderHistoryError("invalid typed order observation") from None
 
 
 def _hash(value: str) -> str:
@@ -217,6 +294,14 @@ class OrderObservationStore:
                 "ORDER BY observation_id LIMIT ?", (account, exchange_id, after_id, limit + 1)).fetchall()
             records = tuple(_stored(row) for row in rows[:limit])
             return OrderObservationPage(records, records[-1].observation_id if len(rows) > limit else None)
+
+
+    def typed_page(self, account_id: str, exchange_id: str, *, after_id: int = 0,
+                   limit: int = 100) -> TypedOrderPage:
+        """Restore typed snapshots in the checked account and exchange scope."""
+        page = self.page(account_id, exchange_id, after_id=after_id, limit=limit)
+        return TypedOrderPage(tuple(_typed(row, account_id) for row in page.records),
+                              page.next_after_id)
 
 
 @contextmanager
