@@ -133,3 +133,50 @@ def test_invalid_cash_book_and_scope(clock):
             adapter.preview_from_book_view(view, INTENT, INSTRUMENT, replace(LIMITS, account_id="other"))
     finally:
         view.close()
+
+
+@pytest.mark.parametrize("side", [Side.BUY, Side.SELL])
+@pytest.mark.parametrize("lower, upper, price, error", [
+    (D(100), D(102), D(100), None),
+    (D(100), D(102), D(102), None),
+    (D(100), D(102), D(99), "LIMIT_PRICE_OUTSIDE_OBSERVED_BOUNDS"),
+    (D(100), D(102), D(103), "LIMIT_PRICE_OUTSIDE_OBSERVED_BOUNDS"),
+    (None, D(100), D(101), "LIMIT_PRICE_OUTSIDE_OBSERVED_BOUNDS"),
+    (D(102), None, D(101), "LIMIT_PRICE_OUTSIDE_OBSERVED_BOUNDS"),
+    (None, D(101), D(101), None),
+    (D(101), None, D(101), None),
+    (None, None, D(101), None),
+    (D(102), D(100), D(101), "INVALID_PRICE_BOUNDS"),
+    (D(0), None, D(101), "INVALID_PRICE_BOUNDS"),
+    (None, D("NaN"), D(101), "INVALID_PRICE_BOUNDS"),
+    (None, D("Infinity"), D(101), "INVALID_PRICE_BOUNDS"),
+])
+def test_reported_limit_price_bounds(clock, side, lower, upper, price, error):
+    view = new_view(replace(source_book(), limit_down=lower, limit_up=upper))
+    intent = replace(INTENT, side=side, limit_price=price)
+    try:
+        next(view)
+        next(view)
+        if error is not None:
+            with pytest.raises(adapter.SnapshotUnavailable, match=error):
+                adapter.preview_from_book_view(view, intent, INSTRUMENT, LIMITS)
+        else:
+            capture = adapter.preview_from_book_view(view, intent, INSTRUMENT, LIMITS)
+            assert capture.preview == preview_order(intent, INSTRUMENT, capture.book,
+                                                    LIMITS, as_of_ns=capture.as_of_ns)
+    finally:
+        view.close()
+
+
+def test_market_preview_unchanged_by_reported_limit_order_bounds(clock):
+    view = new_view(replace(source_book(), limit_down=D(99), limit_up=D(101)))
+    intent = replace(INTENT, kind=Kind.MARKET, limit_price=None, time_in_force=None)
+    try:
+        next(view)
+        next(view)
+        capture = adapter.preview_from_book_view(view, intent, INSTRUMENT, LIMITS)
+        assert capture.preview.outcome is Outcome.FULL
+        assert capture.preview == preview_order(intent, INSTRUMENT, capture.book,
+                                                LIMITS, as_of_ns=capture.as_of_ns)
+    finally:
+        view.close()
