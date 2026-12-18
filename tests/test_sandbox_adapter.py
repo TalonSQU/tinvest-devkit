@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from t_tech.invest.grpc import orders_pb2
+from t_tech.invest.grpc import orders_pb2, stoporders_pb2
 
 from tinvest_devkit.offline_execution import Kind, OrderIntent, Side, TimeInForce
 from tinvest_devkit.order_reads import OrderIdKind
@@ -16,6 +16,8 @@ from tinvest_devkit.sandbox_command_journal import (
     CommandKind as K, CommandState as S, SandboxCommand, open_sandbox_command_journal,
 )
 from tinvest_devkit.sandbox_observation import OrderStatus, SandboxObservation
+from tinvest_devkit.sandbox_stops import (SandboxStopCommand, StopCommandKind as SK,
+                                         StopExpiry, StopIntent, StopKind)
 
 UID = "00000000-0000-0000-0000-000000000003"
 REQ = "00000000-0000-0000-0000-000000000002"
@@ -104,6 +106,60 @@ class SandboxAdapterTests(unittest.TestCase):
             self.client.get_order_state("synthetic", "other", id_kind=OrderIdKind.EXCHANGE)
         with self.assertRaises(ValueError):
             self.client.get_order_state("synthetic", REQ, id_kind=2)
+
+    def test_stop_submit_cancel_and_query(self):
+        intent = StopIntent("00000000-0000-0000-0000-000000000008",
+                            "00000000-0000-0000-0000-000000000009", "synthetic", UID,
+                            Side.SELL, 3, StopKind.STOP_LIMIT, Decimal("99"),
+                            StopExpiry.GOOD_TILL_CANCEL, limit_price=Decimal("98.5"))
+        submit = SandboxStopCommand(SK.SUBMIT, intent.request_id, "synthetic", intent=intent)
+        self.stub.PostSandboxStopOrder.return_value = stoporders_pb2.PostStopOrderResponse(
+            stop_order_id="stop-1", order_request_id=intent.request_id)
+        row = stoporders_pb2.StopOrder(stop_order_id="stop-1", status=2)
+        cancel = SandboxStopCommand(SK.CANCEL, "00000000-0000-0000-0000-000000000010",
+                                    "synthetic", "stop-1")
+        response = stoporders_pb2.CancelStopOrderResponse()
+        response.time.seconds = 1
+        self.stub.CancelSandboxStopOrder.return_value = response
+        self.stub.GetSandboxStopOrders.return_value = stoporders_pb2.GetStopOrdersResponse(stop_orders=[row])
+        with open_sandbox_command_journal(self.path) as journal:
+            self.client.execute_stop(submit, journal, approved_digest=submit.digest)
+            self.assertEqual(journal.get(submit).state, S.ACKNOWLEDGED)
+            with self.assertRaises(SandboxOutcomeUnknown):
+                self.client.execute_stop(submit, journal, approved_digest=submit.digest)
+            result = self.client.get_stop_orders("synthetic", status=2)
+            target = self.client.active_stop_target("synthetic", result.stop_orders[0])
+            self.client.execute_stop(cancel, journal, approved_digest=cancel.digest, target=target)
+            self.assertEqual(journal.get(cancel).state, S.ACKNOWLEDGED)
+        request = self.stub.PostSandboxStopOrder.call_args.args[0]
+        self.assertEqual((request.stop_order_type, request.stop_price.units, request.price.nano),
+                         (3, 99, 500000000))
+        self.stub.PostSandboxStopOrder.assert_called_once()
+        self.assertEqual(self.stub.CancelSandboxStopOrder.call_args.args[0].stop_order_id, "stop-1")
+        with self.assertRaises(ValueError):
+            self.client.active_stop_target("synthetic", stoporders_pb2.StopOrder(stop_order_id="stop-1", status=4))
+        with self.assertRaises(ValueError):
+            self.client.get_stop_orders("synthetic", status=0)
+        with self.assertRaises(ValueError):
+            self.client.get_stop_orders("synthetic", status=4)
+        with self.assertRaises(ValueError):
+            self.client.get_stop_orders("synthetic", status=4, from_seconds=1, to_seconds=40 * 86400)
+        self.client.get_stop_orders("synthetic", status=4, from_seconds=1, to_seconds=100)
+        query = self.stub.GetSandboxStopOrders.call_args.args[0]
+        self.assertEqual((getattr(query, "from").seconds, query.to.seconds), (1, 100))
+
+    def test_stop_timeout_is_not_retried(self):
+        intent = StopIntent("00000000-0000-0000-0000-000000000008",
+                            "00000000-0000-0000-0000-000000000009", "synthetic", UID,
+                            Side.SELL, 1, StopKind.STOP_LOSS, Decimal("99"), StopExpiry.GOOD_TILL_CANCEL)
+        command = SandboxStopCommand(SK.SUBMIT, intent.request_id, "synthetic", intent=intent)
+        self.stub.PostSandboxStopOrder.side_effect = TimeoutError()
+        with open_sandbox_command_journal(self.path) as journal:
+            for _ in range(2):
+                with self.assertRaises(SandboxOutcomeUnknown):
+                    self.client.execute_stop(command, journal, approved_digest=command.digest)
+            self.assertEqual(journal.get(command).state, S.UNKNOWN)
+        self.stub.PostSandboxStopOrder.assert_called_once()
 
     def test_opt_in_and_fixed_tls_endpoint(self):
         with patch("tinvest_devkit.sandbox_adapter.grpc.secure_channel") as channel:

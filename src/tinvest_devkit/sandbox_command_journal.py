@@ -12,6 +12,7 @@ import sqlite3
 
 from .history_store import _schema, _transaction
 from .offline_execution import MAX_INT64, OrderIntent, _account, _encode, _integer, _uuid
+from .sandbox_stops import SandboxStopCommand
 
 _APPLICATION_ID = 1413761843
 _SQL = """CREATE TABLE sandbox_commands (
@@ -117,7 +118,7 @@ class SandboxCommandJournal:
         self._max_records = max_records
 
     def _read(self, command):
-        if type(command) is not SandboxCommand:
+        if type(command) not in (SandboxCommand, SandboxStopCommand):
             raise ValueError("explicit sandbox command required")
         row = self._connection.execute(
             "SELECT command_digest, state, evidence_digest FROM sandbox_commands WHERE request_id = ?",
@@ -138,7 +139,7 @@ class SandboxCommandJournal:
             raise CommandJournalError("request ID reused for different command")
         return CommandRecord(command.request_id, digest, state, evidence)
 
-    def prepare(self, command: SandboxCommand) -> CommandRecord:
+    def prepare(self, command: SandboxCommand | SandboxStopCommand) -> CommandRecord:
         """Register exact inputs; an identical registration is idempotent."""
         with _transaction(self._connection, write=True):
             record = self._read(command)
@@ -151,11 +152,11 @@ class SandboxCommandJournal:
                                      (command.request_id, command.digest, CommandState.PREPARED.value))
             return self._read(command)
 
-    def get(self, command: SandboxCommand) -> CommandRecord | None:
+    def get(self, command: SandboxCommand | SandboxStopCommand) -> CommandRecord | None:
         with _transaction(self._connection):
             return self._read(command)
 
-    def claim(self, command: SandboxCommand) -> bool:
+    def claim(self, command: SandboxCommand | SandboxStopCommand) -> bool:
         """Return True once only. DISPATCHED means it may already have been sent."""
         with _transaction(self._connection, write=True):
             record = self._read(command)
@@ -167,7 +168,7 @@ class SandboxCommandJournal:
                                      (CommandState.DISPATCHED.value, command.request_id))
             return True
 
-    def record_result(self, command: SandboxCommand, state: CommandState, *,
+    def record_result(self, command: SandboxCommand | SandboxStopCommand, state: CommandState, *,
                       evidence_digest: str | None = None) -> CommandRecord:
         """Record explicit caller-classified evidence. Never retry a mutation here."""
         if state not in (CommandState.UNKNOWN, CommandState.ACKNOWLEDGED, CommandState.REJECTED):
