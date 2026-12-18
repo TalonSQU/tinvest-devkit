@@ -210,3 +210,5 @@ Unknown statuses and directions, including ALL as a stop status, do not establis
 `store.typed_page` restores OrderSnapshot with Decimal, UTC, nanos and presence ledger. Checks canonical JSON and exchange ID; another account returns an empty page. Schema unchanged. Select snapshots and events explicitly for reconciliation; stop snapshots are not stored yet.
 
 End-to-end synthetic scenario: `python -m pytest tests/test_offline_recovery.py`. After restart explicitly mark the gap, read typed_page from both stores, select a specific REST snapshot and pass events and snapshot to compare_account_batch. Multiple snapshots of one ID are ambiguous; temporal selection remains the consumer's responsibility.
+
+`open_stop_observation_store` stores typed stop snapshots in a separate trusted SQLite file, with exact Decimal, deduplication and bounded pages. Does not establish wire presence, completeness or provenance; account is hashed, data is not encrypted.
