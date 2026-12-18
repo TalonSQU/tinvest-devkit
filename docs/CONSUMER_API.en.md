@@ -31,3 +31,5 @@ Installed CLI: use `tinvest-devkit new DemoProject --no-bootstrap` for scaffoldi
 Batch reconciliation: `unmatched_snapshot_indices` contains snapshots without any `MATCHED` result. `MISSING_TERMS` identifies a candidate but cannot compare it. `MATCHED` does not establish equality, sufficient evidence or completeness.
 
 Bootstrap checks the source project name and runs pip check before tests. This is not source authentication or a fully locked installation.
+
+Configuration file keys follow native environment semantics: case-insensitive on Windows, case-sensitive elsewhere. First file occurrence wins; process variables override even when empty.

@@ -35,7 +35,7 @@ def _read_env_file(path: str | Path) -> dict[str, str]:
         value = value.strip()
 
         if key:
-            values.setdefault(key, value)
+            values.setdefault(key.upper() if os.name == "nt" else key, value)
     return values
 
 
