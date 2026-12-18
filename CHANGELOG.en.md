@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.78 — candidate
+
+- Pure validation of normalized sandbox order observations, including fill progression and terminal consistency. No transport or broker calls.
+
 ## 0.1.77 — candidate
 
 - Offline snapshot adapter checks reported limit-order price bounds at capture; missing bounds are not invented. Digest v1 and journal schema remain unchanged.
