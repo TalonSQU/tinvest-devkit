@@ -60,32 +60,8 @@ def resolve_venv_python(
     )
 
 
-def validate_bootstrap_paths(
-    project_path: str | Path,
-    devkit_path: str | Path,
-) -> tuple[Path, Path]:
-    project = Path(
-        project_path
-    ).resolve()
-
-    devkit = Path(
-        devkit_path
-    ).resolve()
-
-    if not project.is_dir():
-        raise FileNotFoundError(
-            f"project directory not found: {project}"
-        )
-
-    if not (
-        project
-        / "pyproject.toml"
-    ).is_file():
-        raise FileNotFoundError(
-            "generated project pyproject.toml "
-            f"not found: {project}"
-        )
-
+def validate_devkit_root(path: str | Path) -> Path:
+    devkit = Path(path).resolve()
     if not devkit.is_dir():
         raise FileNotFoundError(
             f"devkit directory not found: {devkit}"
@@ -115,6 +91,36 @@ def validate_bootstrap_paths(
         raise FileNotFoundError(
             "tinvest-devkit requirements-dev.txt not found"
         )
+    return devkit
+
+
+def validate_bootstrap_paths(
+    project_path: str | Path,
+    devkit_path: str | Path,
+) -> tuple[Path, Path]:
+    project = Path(
+        project_path
+    ).resolve()
+
+    devkit = Path(
+        devkit_path
+    ).resolve()
+
+    if not project.is_dir():
+        raise FileNotFoundError(
+            f"project directory not found: {project}"
+        )
+
+    if not (
+        project
+        / "pyproject.toml"
+    ).is_file():
+        raise FileNotFoundError(
+            "generated project pyproject.toml "
+            f"not found: {project}"
+        )
+
+    validate_devkit_root(devkit)
     if project == devkit:
         raise ValueError("project directory must differ from devkit directory")
 
