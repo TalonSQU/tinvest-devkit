@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.86 — candidate
+
+- Add a dedicated private stream journal with explicit session gaps and bounded storage.
+
 ## 0.1.85 — candidate
 
 - Add a dedicated SQLite store for explicitly supplied order observations with identity checks and bounded pagination.
