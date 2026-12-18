@@ -208,3 +208,5 @@ GetWithdrawLimits: `get_withdraw_limits(account_id=...)` и `AccountReadScope.ge
 `journal.typed_page` восстанавливает типизированные события с проверкой схемы и canonical JSON, точными Decimal и ReportTime. Счёт берётся из проверенного контекста сессии. REST-снимки передаются отдельно; схема SQLite не меняется. Хеш не является подписью.
 
 `store.typed_page` восстанавливает OrderSnapshot с Decimal, UTC, наносекундами и ledger наличия полей. Проверяет canonical JSON и exchange ID; чужой счёт возвращает пустую страницу. Схема неизменна. Для сверки используйте явно выбранные снимки и события; стоп-снимки пока не хранятся.
+
+Сквозной синтетический сценарий: `python -m pytest tests/test_offline_recovery.py`. После перезапуска явно отметьте gap, прочитайте typed_page обоих хранилищ, выберите конкретный REST-снимок и передайте события и снимок в compare_account_batch. Несколько снимков одного ID неоднозначны; выбор времени остаётся у потребителя.

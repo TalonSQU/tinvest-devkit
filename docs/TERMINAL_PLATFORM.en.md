@@ -208,3 +208,5 @@ Unknown statuses and directions, including ALL as a stop status, do not establis
 `journal.typed_page` restores typed events with schema and canonical JSON checks, exact Decimal and ReportTime. Account comes from checked session scope. REST snapshots are supplied separately; SQLite schema is unchanged. Hashes are not signatures.
 
 `store.typed_page` restores OrderSnapshot with Decimal, UTC, nanos and presence ledger. Checks canonical JSON and exchange ID; another account returns an empty page. Schema unchanged. Select snapshots and events explicitly for reconciliation; stop snapshots are not stored yet.
+
+End-to-end synthetic scenario: `python -m pytest tests/test_offline_recovery.py`. After restart explicitly mark the gap, read typed_page from both stores, select a specific REST snapshot and pass events and snapshot to compare_account_batch. Multiple snapshots of one ID are ambiguous; temporal selection remains the consumer's responsibility.
