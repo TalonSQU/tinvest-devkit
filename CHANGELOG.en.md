@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.80 — candidate
+
+- Add a durable local sandbox command claim journal with explicit uncertain and terminal outcomes. No broker transport.
+
 ## 0.1.79 — candidate
 
 - Add a deterministic offline terminal consumer example with explicit local journal confirmation and replay.
