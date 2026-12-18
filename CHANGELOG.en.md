@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.90 — candidate
+
+- Compare private trade events with REST fills using explicit cash lot size and currency.
+
 ## 0.1.89 — candidate
 
 - Compare stop stream child order types with the corresponding REST enum, preserving unknown values.
