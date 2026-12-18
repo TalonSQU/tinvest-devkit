@@ -68,6 +68,9 @@ class StreamReconciliationTests(unittest.TestCase):
         result = compare_stop_event(replace(event, order_type=1), snapshot)
         self.assertEqual((result.status, result.different_fields),
                          (S.DIFFERENT_OBSERVED_FIELDS, ("child_order_type",)))
+        for value in (0, 1, 99):
+            self.assertEqual(compare_stop_event(replace(event, status=value),
+                             replace(snapshot, status=value)).status, S.INSUFFICIENT_FIELDS)
         result = compare_stop_event(event, replace(snapshot, exchange_order_type=0))
         self.assertEqual((result.status, result.unavailable_fields),
                          (S.INSUFFICIENT_FIELDS, ("child_order_type",)))
@@ -84,6 +87,10 @@ class StreamReconciliationTests(unittest.TestCase):
                               (AccountTrade("trade-1", None, Decimal("100"), 20),))
         result = compare_trade_event(event, snapshot, instrument)
         self.assertEqual(result.status, S.EQUAL_OBSERVED_FIELDS)
+        absent = replace(snapshot, fills=(replace(snapshot.fills[0], missing_message_fields=("price",)),))
+        self.assertEqual(compare_trade_event(event, absent, instrument).status, S.INSUFFICIENT_FIELDS)
+        legacy = replace(snapshot, fills=(replace(snapshot.fills[0], missing_message_fields=None),))
+        self.assertEqual(compare_trade_event(event, legacy, instrument).status, S.INSUFFICIENT_FIELDS)
         wrong = replace(event, trades=(replace(event.trades[0], quantity_pieces=2),))
         result = compare_trade_event(wrong, snapshot, instrument)
         self.assertEqual(result.trades[0].comparison.different_fields, ("quantity_pieces",))
@@ -95,6 +102,15 @@ class StreamReconciliationTests(unittest.TestCase):
         self.assertEqual(compare_trade_event(duplicate, snapshot, instrument).status, S.IDENTITY_CONFLICT)
         self.assertEqual(compare_trade_event(replace(event, account_id="other"), snapshot, instrument).status,
                          S.IDENTITY_CONFLICT)
+
+    def test_unknown_order_enums_are_not_evidence(self):
+        event, snapshot = order_event(), order_snapshot()
+        for field in ("status", "direction"):
+            for value in (0, 99):
+                result = compare_order_event(replace(event, **{field: value}),
+                                             replace(snapshot, **{field: value}))
+                self.assertEqual(result.status, S.INSUFFICIENT_FIELDS)
+                self.assertIn(field, result.unavailable_fields)
 
     def test_explicit_types(self):
         with self.assertRaises(ValueError):
