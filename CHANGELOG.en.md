@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.91 — candidate
+
+- Unknown enums and unconfirmed price presence no longer establish equality during reconciliation.
+
 ## 0.1.90 — candidate
 
 - Compare private trade events with REST fills using explicit cash lot size and currency.

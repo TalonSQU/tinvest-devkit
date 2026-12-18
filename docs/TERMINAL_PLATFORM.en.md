@@ -200,3 +200,5 @@ The first order-stream message can contain a broker-internal ID before an exchan
 The stop stream's `order_type` describes the child exchange order. It is compared with REST `exchange_order_type` after enum conversion. REST `order_type` describes the stop itself. Unspecified or unsupported child types remain unknown.
 
 `compare_trade_event` compares supplied stream trades with REST fills by trade ID, explicit cash lot size and currency. Stream quantities are pieces and REST stage quantities are lots. An unmatched trade or unconfirmed order ID remains insufficient. A stream event is a subset, so REST-only trades do not prove a gap. Duplicate IDs are ambiguous. This comparison cannot establish complete delivery.
+
+Unknown statuses and directions, including ALL as a stop status, do not establish equality. REST fill price requires known wire presence; legacy without a presence ledger remains insufficient.

@@ -24,6 +24,10 @@ class StreamComparison:
     unavailable_fields: tuple[str, ...] = ()
 
 
+def _known(value, allowed):
+    return value if value in allowed else None
+
+
 def compare_order_event(event: AccountOrderUpdate, snapshot: OrderSnapshot) -> StreamComparison:
     """Compare two observations, which may be from different times.
 
@@ -34,7 +38,7 @@ def compare_order_event(event: AccountOrderUpdate, snapshot: OrderSnapshot) -> S
         raise ValueError("explicit order event and REST snapshot required")
     identities = (("account", event.account_id, snapshot.requested_account_id),
                   ("instrument", event.instrument_uid, snapshot.instrument_uid),
-                  ("direction", event.direction, snapshot.direction))
+                  ("direction", _known(event.direction, (1, 2)), _known(snapshot.direction, (1, 2))))
     if any(a and b and a != b for _, a, b in identities):
         return StreamComparison(ComparisonStatus.IDENTITY_CONFLICT)
     missing = [name for name, a, b in identities if not a or not b]
@@ -53,7 +57,7 @@ def compare_order_event(event: AccountOrderUpdate, snapshot: OrderSnapshot) -> S
         missing.append("exchange_id")
     if not request_match:
         missing.append("request_id")
-    fields = (("status", event.status or None, snapshot.status or None),
+    fields = (("status", _known(event.status, range(1, 6)), _known(snapshot.status, range(1, 6))),
               ("lots_requested", event.lots_requested or None, snapshot.lots_requested or None),
               ("lots_executed", event.lots_executed, snapshot.lots_executed))
     return _compare(fields, missing)
@@ -66,7 +70,7 @@ def compare_stop_event(event: AccountStopUpdate, snapshot: StopOrderSnapshot) ->
     identities = (("account", event.account_id, snapshot.requested_account_id),
                   ("stop_id", event.stop_order_id, snapshot.stop_order_id),
                   ("instrument", event.instrument_uid, snapshot.instrument_uid),
-                  ("direction", event.direction, snapshot.direction))
+                  ("direction", _known(event.direction, (1, 2)), _known(snapshot.direction, (1, 2))))
     if any(a and b and a != b for _, a, b in identities):
         return StreamComparison(ComparisonStatus.IDENTITY_CONFLICT)
     missing = [name for name, a, b in identities if not a or not b]
@@ -74,7 +78,7 @@ def compare_stop_event(event: AccountStopUpdate, snapshot: StopOrderSnapshot) ->
     # REST order_type is StopOrderType. Its exchange_order_type uses a different enum.
     child_type = {1: "LIMIT", 2: "MARKET"}.get(event.order_type)
     rest_child_type = {1: "MARKET", 2: "LIMIT"}.get(snapshot.exchange_order_type)
-    return _compare((("status", event.status or None, snapshot.status or None),
+    return _compare((("status", _known(event.status, range(2, 6)), _known(snapshot.status, range(2, 6))),
                      ("child_order_type", child_type, rest_child_type)), missing)
 
 
@@ -122,7 +126,7 @@ def compare_trade_event(event: AccountTrades, snapshot: OrderSnapshot,
     identities = ((event.account_id, snapshot.requested_account_id),
                   (event.instrument_uid, snapshot.instrument_uid),
                   (event.instrument_uid, instrument.instrument_uid),
-                  (event.direction, snapshot.direction))
+                  (_known(event.direction, (1, 2)), _known(snapshot.direction, (1, 2))))
     if any(a and b and a != b for a, b in identities):
         return TradeStreamComparison(ComparisonStatus.IDENTITY_CONFLICT, ())
     missing = []
@@ -148,6 +152,9 @@ def compare_trade_event(event: AccountTrades, snapshot: OrderSnapshot,
         fields = [("quantity_pieces", trade.quantity_pieces if trade.quantity_pieces > 0 else None,
                    fill.quantity_lots * instrument.lot_size if fill.quantity_lots > 0 else None)]
         currency = fill.price.currency if fill.price else None
+        if fill.missing_message_fields is None or "price" in fill.missing_message_fields:
+            rest_price = None
+            currency = None
         if not currency or currency != instrument.currency:
             fields.append(("currency", instrument.currency, currency or None))
             price = None
