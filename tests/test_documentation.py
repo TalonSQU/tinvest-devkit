@@ -76,3 +76,32 @@ def test_generated_project_has_bilingual_documentation(tmp_path):
     _check_local_links(root)
     assert not (root / ".env").exists()
     assert not (root / ".venv").exists()
+
+
+def test_active_release_metadata_matches_package():
+    import tomllib
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    for suffix in ("", ".en"):
+        readme = (ROOT / f"README{suffix}.md").read_text(encoding="utf-8")
+        roadmap = (ROOT / f"docs/ROADMAP{suffix}.md").read_text(encoding="utf-8")
+        changelog = (ROOT / f"CHANGELOG{suffix}.md").read_text(encoding="utf-8")
+        assert version in readme.splitlines()[4]
+        assert version in roadmap.splitlines()[6]
+        assert re.search(r"^## (\\d+\\.\\d+\\.\\d+)", changelog, re.M).group(1) == version
+
+
+def test_consumer_import_contract_matches_distribution_smoke():
+    import ast
+    source = ast.parse((ROOT / "tools/ci_distribution.py").read_text(encoding="utf-8"))
+    script = next(node.value.value for node in ast.walk(source)
+                  if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
+                  and any(isinstance(t, ast.Name) and t.id == "script" for t in node.targets))
+    actual = {(node.module.removeprefix("tinvest_devkit."), alias.name)
+              for node in ast.walk(ast.parse(script)) if isinstance(node, ast.ImportFrom)
+              and node.module and node.module.startswith("tinvest_devkit.") for alias in node.names}
+    assert actual
+    for suffix in ("", ".en"):
+        doc = (ROOT / f"docs/CONSUMER_API{suffix}.md").read_text(encoding="utf-8")
+        expected = {(module, name) for module, entries in re.findall(r"^\\| `(\\w+)` \\| (.+) \\|$", doc, re.M)
+                    for name in re.findall(r"`(\\w+)`", entries)}
+        assert expected == actual

@@ -2,7 +2,7 @@
 
 [Русский — оригинал](CONSUMER_API.md) | [English](CONSUMER_API.en.md)
 
-Supported entry points for the 0.2.0 candidate, imported from `tinvest_devkit.<module>`. This is a minimum import contract, not a guarantee of all signatures or internal behavior. Existing imports remain available. No root re-exports required.
+Supported entry points for the 0.2.0 release, imported from `tinvest_devkit.<module>`. This is a minimum import contract, not a guarantee of all signatures or internal behavior. Existing imports remain available. No root re-exports required.
 
 | Module | Entry points |
 |---|---|
