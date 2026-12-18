@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.85 — candidate
+
+- Add a dedicated SQLite store for explicitly supplied order observations with identity checks and bounded pagination.
+
 ## 0.1.84 — candidate
 
 - Inspect uncertain ordinary sandbox commands through read-only order-state requests without journal mutation.
