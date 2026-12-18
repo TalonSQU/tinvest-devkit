@@ -1,6 +1,6 @@
 # Приёмка 0.2.0 — план
 
-[English](RELEASE_0_2_0.en.md)
+[Русский — оригинал](RELEASE_0_2_0.md) | [English](RELEASE_0_2_0.en.md)
 
 Статус: NOT ACCEPTED. Не опубликовано. Цель: offline/read-only ядро и opt-in sandbox, не production.
 

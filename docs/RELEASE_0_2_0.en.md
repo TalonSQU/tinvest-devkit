@@ -1,6 +1,6 @@
 # 0.2.0 acceptance — plan
 
-[Russian](RELEASE_0_2_0.md)
+[Русский — оригинал](RELEASE_0_2_0.md) | [English](RELEASE_0_2_0.en.md)
 
 Status: NOT ACCEPTED. Not published. Scope: offline/read-only core and opt-in sandbox, not production.
 
