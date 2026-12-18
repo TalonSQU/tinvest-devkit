@@ -58,6 +58,51 @@ class AccountStreamJournalTests(unittest.TestCase):
             journal.begin(SID2, READY, kind=K.ORDERS, started_ns=21)
             self.assertEqual(len(journal.open_sessions("synthetic")), 1)
 
+    def test_typed_restart_and_batch(self):
+        from dataclasses import replace
+        from decimal import Decimal
+        from tinvest_devkit.account_stream import AccountTrade
+        from tinvest_devkit.broker_reports import ReportTime
+        from tinvest_devkit.stream_batch import compare_account_batch, MatchStatus
+        from test_stream_reconciliation import order_event, order_snapshot
+        order = order_event()
+        trade = replace(TRADES, trades=(AccountTrade("trade", ReportTime(10, 123456789),
+                                                    Decimal("1.234567890"), 10),))
+        with open_account_stream_journal(self.path) as journal:
+            journal.begin(SID, READY, kind=K.ORDERS, started_ns=10)
+            journal.begin(SID2, READY, kind=K.TRADES, started_ns=10)
+            journal.append(SID, order, observed_ns=11)
+            journal.append(SID, STOP, observed_ns=12)
+            journal.append(SID2, trade, observed_ns=13)
+        with open_account_stream_journal(self.path) as journal:
+            page = journal.typed_page("synthetic", SID, limit=1)
+            self.assertEqual(page.records[0].event, order)
+            self.assertEqual(compare_account_batch((page.records[0].event,), (order_snapshot(),))
+                             .matches[0].status, MatchStatus.MATCHED)
+            self.assertEqual(journal.typed_page("synthetic", SID, after_id=page.next_after_id)
+                             .records[0].event, STOP)
+            restored = journal.typed_page("synthetic", SID2).records[0].event
+            self.assertEqual(restored, trade)
+            self.assertEqual(str(restored.trades[0].price), "1.234567890")
+            with self.assertRaises(StreamJournalError):
+                journal.typed_page("other", SID)
+
+    def test_typed_invalid_payload(self):
+        from hashlib import sha256
+        import sqlite3
+        from contextlib import closing
+        with open_account_stream_journal(self.path) as journal:
+            journal.begin(SID, READY, kind=K.ORDERS, started_ns=10)
+            journal.append(SID, STOP, observed_ns=11)
+        payload = "{}"
+        with closing(sqlite3.connect(self.path)) as conn:
+            conn.execute("UPDATE stream_events SET payload=?, payload_hash=?",
+                         (payload, sha256(payload.encode()).hexdigest()))
+            conn.commit()
+        with open_account_stream_journal(self.path) as journal:
+            with self.assertRaises(StreamJournalError):
+                journal.typed_page("synthetic", SID)
+
     def test_budget_and_invalid_events(self):
         with open_account_stream_journal(self.path, max_events=1) as journal:
             journal.begin(SID, READY, kind=K.ORDERS, started_ns=10)

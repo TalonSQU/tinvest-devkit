@@ -204,3 +204,5 @@ The stop stream's `order_type` describes the child exchange order. It is compare
 Unknown statuses and directions, including ALL as a stop status, do not establish equality. REST fill price requires known wire presence; legacy without a presence ledger remains insufficient.
 
 `stream_batch.compare_account_batch` correlates up to 1000 rows per input by exact account-scoped IDs, preserving indices and multiplicity and identifying ambiguous and unmatched rows. It does not prove history completeness.
+
+`journal.typed_page` restores typed events with schema and canonical JSON checks, exact Decimal and ReportTime. Account comes from checked session scope. REST snapshots are supplied separately; SQLite schema is unchanged. Hashes are not signatures.
