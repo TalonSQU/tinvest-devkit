@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.81 — candidate
+
+- Add an explicitly enabled fixed-endpoint sandbox adapter with one-time journal claims and conservative uncertain outcomes. Mock-tested only.
+
 ## 0.1.80 — candidate
 
 - Add a durable local sandbox command claim journal with explicit uncertain and terminal outcomes. No broker transport.
