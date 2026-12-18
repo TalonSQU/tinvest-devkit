@@ -31,15 +31,25 @@ def compare_order_event(event: AccountOrderUpdate, snapshot: OrderSnapshot) -> S
     if type(event) is not AccountOrderUpdate or type(snapshot) is not OrderSnapshot:
         raise ValueError("explicit order event and REST snapshot required")
     identities = (("account", event.account_id, snapshot.requested_account_id),
-                  ("exchange_id", event.reported_order_id, snapshot.exchange_order_id),
                   ("instrument", event.instrument_uid, snapshot.instrument_uid),
                   ("direction", event.direction, snapshot.direction))
     if any(a and b and a != b for _, a, b in identities):
         return StreamComparison(ComparisonStatus.IDENTITY_CONFLICT)
     missing = [name for name, a, b in identities if not a or not b]
-    if event.order_request_id and snapshot.request_id and event.order_request_id != snapshot.request_id:
+    request_match = bool(event.order_request_id and snapshot.request_id
+                         and event.order_request_id == snapshot.request_id)
+    if event.order_request_id and snapshot.request_id and not request_match:
         return StreamComparison(ComparisonStatus.IDENTITY_CONFLICT)
-    if not event.order_request_id or not snapshot.request_id:
+    exchange_match = bool(event.reported_order_id and snapshot.exchange_order_id
+                          and event.reported_order_id == snapshot.exchange_order_id)
+    if not exchange_match:
+        # The first stream event may carry a broker-internal order ID.
+        # Without a matching request ID, the rows cannot be correlated safely.
+        if not request_match:
+            return StreamComparison(ComparisonStatus.INSUFFICIENT_FIELDS,
+                                    unavailable_fields=("exchange_id", "request_id"))
+        missing.append("exchange_id")
+    if not request_match:
         missing.append("request_id")
     fields = (("status", event.status or None, snapshot.status or None),
               ("lots_requested", event.lots_requested or None, snapshot.lots_requested or None),

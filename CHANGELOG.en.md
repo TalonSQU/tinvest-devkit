@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.88 — candidate
+
+- Handle broker-internal or reassigned stream order IDs conservatively during REST comparison.
+
 ## 0.1.87 — candidate
 
 - Compare private order and stop stream observations against explicit REST snapshots without asserting gap completeness.
