@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.96 — candidate
+
+- Validate indexed REST observation metadata.
+
 ## 0.1.95 — candidate
 
 - Durable REST stop observations.
