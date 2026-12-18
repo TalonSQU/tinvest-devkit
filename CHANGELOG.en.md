@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.2.11 — development
+
+- Preserve native configuration key case semantics.
+
 ## 0.2.10 — development
 
 - Align security documentation with current sandbox and egress boundaries.

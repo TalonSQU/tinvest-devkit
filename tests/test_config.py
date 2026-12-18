@@ -160,3 +160,33 @@ def test_independent_configuration_files(tmp_path, monkeypatch):
     assert load_settings(first) == Settings("first", "one")
     assert load_settings(second) == Settings("second")
     assert dict(os.environ) == before
+
+
+@pytest.mark.parametrize("platform, expected", [("nt", "first"), ("posix", "second")])
+def test_file_key_case_policy(tmp_path, monkeypatch, platform, expected):
+    import os
+    from tinvest_devkit import config
+    monkeypatch.delenv("TINVEST_TOKEN", raising=False)
+    path = tmp_path / "settings.env"
+    path.write_text("tinvest_token=first\nTINVEST_TOKEN=second\nTINVEST_TOKEN=third\n", encoding="utf-8-sig")
+    before = dict(os.environ)
+    from types import SimpleNamespace
+    monkeypatch.setattr(config, "os", SimpleNamespace(name=platform, getenv=os.getenv))
+    assert load_settings(path).token == expected
+    assert dict(os.environ) == before
+    monkeypatch.setenv("TINVEST_TOKEN", "")
+    with pytest.raises(ValueError, match="TINVEST_TOKEN is required"):
+        load_settings(path)
+
+
+def test_explicit_legacy_loader(tmp_path, monkeypatch):
+    import os
+    from tinvest_devkit.config import load_env_file
+    monkeypatch.delenv("TINVEST_TOKEN", raising=False)
+    path = tmp_path / "settings.env"
+    path.write_text("TINVEST_TOKEN=first\nTINVEST_TOKEN=second\n", encoding="utf-8")
+    load_env_file(path)
+    assert os.environ["TINVEST_TOKEN"] == "first"
+    monkeypatch.setenv("TINVEST_TOKEN", "override")
+    load_env_file(path)
+    assert os.environ["TINVEST_TOKEN"] == "override"

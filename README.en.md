@@ -2,7 +2,7 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.2.10 — development** (published release: [0.2.0](https://github.com/TalonSQU/tinvest-devkit/releases/tag/v0.2.0))
+**Version 0.2.11 — development** (published release: [0.2.0](https://github.com/TalonSQU/tinvest-devkit/releases/tag/v0.2.0))
 
 The primary goal is a reusable developer toolkit for custom applications, platforms, integrations, analytics and automation using T-Invest. A trading terminal is one consumer, not the product itself. Prefer composable modules, stable public contracts and consumer examples. Offline execution and opt-in sandbox components exist; production execution is excluded. The existing client remains strictly read-only.
 
