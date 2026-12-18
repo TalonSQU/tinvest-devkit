@@ -126,6 +126,10 @@ class StopOrderSnapshot:
     price: OrderMoney
     stop_price: OrderMoney
     trailing_data: TrailingSnapshot
+    create_date_nanos: int | None = None
+    activation_date_time_nanos: int | None = None
+    expiration_time_nanos: int | None = None
+    missing_message_fields: tuple[str, ...] | None = None
 
 
 def _money(value) -> OrderMoney:
@@ -209,8 +213,9 @@ def map_stop_orders(values, account_id: str) -> tuple[StopOrderSnapshot, ...]:
             raise ValueError("Invalid stop order lot count")
         trailing = value.trailing_data
         wire = hasattr(value, "HasField")
-        stamps = tuple(_wire_time(value, name)[0] if wire else getattr(value, name)
-                       for name in ("create_date", "activation_date_time", "expiration_time"))
+        times = tuple(_wire_time(value, name) if wire else (getattr(value, name), None)
+                      for name in ("create_date", "activation_date_time", "expiration_time"))
+        stamps = tuple(item[0] for item in times)
         result.append(StopOrderSnapshot(
             account_id, identity, _identity(value.exchange_order_id),
             value.instrument_uid or None, value.figi or None,
@@ -225,6 +230,8 @@ def map_stop_orders(values, account_id: str) -> tuple[StopOrderSnapshot, ...]:
                 int(trailing.status), quotation_to_decimal(trailing.price),
                 quotation_to_decimal(trailing.extr),
             ),
+            *(item[1] for item in times),
+            _missing(value) if wire else None,
         ))
     return tuple(result)
 

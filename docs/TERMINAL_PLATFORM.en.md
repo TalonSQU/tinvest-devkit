@@ -214,3 +214,5 @@ End-to-end synthetic scenario: `python -m pytest tests/test_offline_recovery.py`
 `open_stop_observation_store` stores typed stop snapshots in a separate trusted SQLite file, with exact Decimal, deduplication and bounded pages. Does not establish wire presence, completeness or provenance; account is hashed, data is not encrypted.
 
 Typed order reads validate request ID, UID, direction and lots against indexed columns in one transaction. Raw page retains its previous contract; hashes do not establish authenticity.
+
+Stop snapshots preserve original nanos for three timestamps and the missing message-field ledger. Legacy payloads lacking all four additional fields restore with unknown precision/presence; partial schemas are rejected.
