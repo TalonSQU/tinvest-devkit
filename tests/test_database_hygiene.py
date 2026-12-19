@@ -12,10 +12,10 @@ def test_database_and_sidecars_are_ignored(tmp_path, extension):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     (tmp_path / ".gitignore").write_bytes((ROOT / ".gitignore").read_bytes())
     paths = [f"nested/fixture.{extension}{suffix}" for suffix in ("", "-journal", "-wal", "-shm")]
-    result = subprocess.run(["git", "-c", "core.excludesFile=", "check-ignore", "--stdin"],
-                            cwd=tmp_path, input="\n".join(paths) + "\n",
-                            text=True, capture_output=True, check=True)
-    assert result.stdout.splitlines() == paths
+    result = subprocess.run(["git", "-c", "core.excludesFile=", "check-ignore", "--stdin", "-z"],
+                            cwd=tmp_path, input=("\0".join(paths) + "\0").encode("ascii"),
+                            capture_output=True, check=True)
+    assert result.stdout == ("\0".join(paths) + "\0").encode("ascii")
     control = subprocess.run(["git", "-c", "core.excludesFile=", "check-ignore", "nested/fixture.py"],
                              cwd=tmp_path, capture_output=True)
     assert control.returncode == 1
