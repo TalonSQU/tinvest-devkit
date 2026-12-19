@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.2.15 — development
+
+- Check current version metadata across bilingual documentation in regression tests.
+
 ## 0.2.14 — development
 
 - Align README and roadmap with accepted bootstrap and release evidence.
