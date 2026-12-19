@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.2.14 — development
+
+- Align README and roadmap with accepted bootstrap and release evidence.
+
 ## 0.2.13 — development
 
 - Protect existing Git repositories and virtual environments during bootstrap.
