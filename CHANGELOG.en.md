@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.2.18 — development
+
+- Preserve partial scaffold output on failure and refuse file collisions.
+
 ## 0.2.17 — development
 
 - Exclude local database files and SQLite sidecars from Git and source distributions.
