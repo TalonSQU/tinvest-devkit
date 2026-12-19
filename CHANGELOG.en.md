@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.2.17 — development
+
+- Exclude local database files and SQLite sidecars from Git and source distributions.
+
 ## 0.2.16 — development
 
 - Reconcile historical roadmap candidates with verified main workflow evidence.

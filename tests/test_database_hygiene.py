@@ -1,0 +1,24 @@
+"""Verify local database exclusions with synthetic paths only."""
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize("extension", ["db", "sqlite3"])
+def test_database_and_sidecars_are_ignored(tmp_path, extension):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / ".gitignore").write_bytes((ROOT / ".gitignore").read_bytes())
+    paths = [f"nested/fixture.{extension}{suffix}" for suffix in ("", "-journal", "-wal", "-shm")]
+    result = subprocess.run(["git", "-c", "core.excludesFile=", "check-ignore", "--stdin"],
+                            cwd=tmp_path, input="\n".join(paths) + "\n",
+                            text=True, capture_output=True, check=True)
+    assert result.stdout.splitlines() == paths
+    control = subprocess.run(["git", "-c", "core.excludesFile=", "check-ignore", "nested/fixture.py"],
+                             cwd=tmp_path, capture_output=True)
+    assert control.returncode == 1
+    exclusions = next(line.split()[1:] for line in (ROOT / "MANIFEST.in").read_text().splitlines()
+                      if line.startswith("global-exclude "))
+    assert all(f"*.{extension}{suffix}" in exclusions for suffix in ("", "-journal", "-wal", "-shm"))

@@ -1,5 +1,5 @@
 include *.md LICENSE requirements.txt requirements-dev.txt constraints-ci.txt constraints-build.txt pytest.ini .env.example
 recursive-include docs *.md
-global-exclude .env *.db *.sqlite3 *.py[cod]
+global-exclude .env *.db *.sqlite3 *.db-journal *.db-wal *.db-shm *.sqlite3-journal *.sqlite3-wal *.sqlite3-shm *.py[cod]
 
 recursive-include locks *.txt *.json
