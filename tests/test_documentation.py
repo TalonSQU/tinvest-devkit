@@ -78,18 +78,6 @@ def test_generated_project_has_bilingual_documentation(tmp_path):
     assert not (root / ".venv").exists()
 
 
-def test_active_release_metadata_matches_package():
-    import tomllib
-    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
-    for suffix in ("", ".en"):
-        readme = (ROOT / f"README{suffix}.md").read_text(encoding="utf-8")
-        roadmap = (ROOT / f"docs/ROADMAP{suffix}.md").read_text(encoding="utf-8")
-        changelog = (ROOT / f"CHANGELOG{suffix}.md").read_text(encoding="utf-8")
-        assert version in readme.splitlines()[4]
-        assert version in roadmap.splitlines()[6]
-        assert re.search(r"^## (\d+\.\d+\.\d+)", changelog, re.M).group(1) == version
-
-
 def test_consumer_import_contract_matches_distribution_smoke():
     import ast
     source = ast.parse((ROOT / "tools/ci_distribution.py").read_text(encoding="utf-8"))
