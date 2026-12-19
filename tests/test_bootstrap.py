@@ -486,3 +486,24 @@ def test_no_git_preserves_existing_repository(tmp_path):
     (project / ".git").mkdir()
     commands = build_bootstrap_commands(project, devkit, initialize_git=False)
     assert all(c.args[0] != "git" for c in commands)
+
+
+@pytest.mark.parametrize("name", [".git", ".venv"])
+@pytest.mark.parametrize("dangling", [True, False])
+def test_bootstrap_rejects_symlink(tmp_path, name, dangling):
+    project = make_project(tmp_path)
+    devkit = make_devkit(tmp_path)
+    destination = tmp_path / "external-target"
+    if not dangling:
+        destination.mkdir()
+    target = project / name
+    try:
+        target.symlink_to(destination, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("directory symlinks unavailable")
+    calls = []
+    with pytest.raises(FileExistsError, match="fresh"):
+        bootstrap_project(project, devkit, runner=lambda *args: calls.append(args))
+    assert not calls
+    assert target.is_symlink()
+    assert destination.exists() is not dangling
