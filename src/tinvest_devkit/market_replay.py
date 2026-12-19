@@ -64,7 +64,7 @@ def replay_as_of(events: tuple[ReplayEvent, ...], *, as_of_ns: int) -> ReplaySli
         if (event.available_ns is not None and event.available_ns <= as_of_ns
                 and event.event_ns <= as_of_ns):
             visible.append(event)
-    visible.sort(key=lambda event: event.available_ns)
+    visible.sort(key=lambda event: max(event.event_ns, event.available_ns))
     digest = sha256()
     digest.update(f"replay-v1:{as_of_ns}\n".encode("ascii"))
     for event in visible:

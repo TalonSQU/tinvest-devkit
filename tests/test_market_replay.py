@@ -13,7 +13,8 @@ def test_replay_availability_and_stable_order():
     assert result.events == (first, gap, first)
     assert result == replay_as_of(events, as_of_ns=5)
     assert result.digest == replay_as_of((first, gap, first), as_of_ns=5).digest
-    assert replay_as_of(events, as_of_ns=9).events == (future, first, gap, first, late)
+    assert replay_as_of(events, as_of_ns=9).events[:3] == result.events
+    assert replay_as_of(events, as_of_ns=9).events == (first, gap, first, future, late)
 
 
 def test_replay_nanoseconds_and_digest():

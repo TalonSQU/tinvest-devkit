@@ -224,4 +224,4 @@ Optional stop comparison: comparable_prices and comparable_creation_time default
 
 ## Point-in-time replay
 
-`market_replay.replay_as_of` accepts immutable supplied events, integer UTC nanoseconds and explicit availability. Unknown availability and future events are excluded; equal availability retains input order. Explicit gaps are retained. Digest covers cutoff and visible sequence, not completeness or provenance. Local limits: 10,000 events and 16 MiB payload total. Historical candle timestamps alone do not establish availability. No strategy isolation, live execution or automatic archive conversion.
+`market_replay.replay_as_of` accepts immutable supplied events, integer UTC nanoseconds and explicit availability. Unknown availability and future events are excluded; ordering uses the maximum of event and availability time; ties retain input order. Explicit gaps are retained. Digest covers cutoff and visible sequence, not completeness or provenance. Local limits: 10,000 events and 16 MiB payload total. Historical candle timestamps alone do not establish availability. No strategy isolation, live execution or automatic archive conversion.
