@@ -220,3 +220,8 @@ Typed order reads validate request ID, UID, direction and lots against indexed c
 Stop snapshots preserve original nanos for three timestamps and the missing message-field ledger. Legacy payloads lacking all four additional fields restore with unknown precision/presence; partial schemas are rejected.
 
 Optional stop comparison: comparable_prices and comparable_creation_time default to false. Caller confirms equal units and time semantics; compare Decimal/currency and exact seconds/nanos. Unknown presence excludes the field. SDK orders.proto and stoporders.proto (5b3bcca6) do not guarantee identical semantics.
+
+
+## Point-in-time replay
+
+`market_replay.replay_as_of` accepts immutable supplied events, integer UTC nanoseconds and explicit availability. Unknown availability and future events are excluded; equal availability retains input order. Explicit gaps are retained. Digest covers cutoff and visible sequence, not completeness or provenance. Local limits: 10,000 events and 16 MiB payload total. Historical candle timestamps alone do not establish availability. No strategy isolation, live execution or automatic archive conversion.
