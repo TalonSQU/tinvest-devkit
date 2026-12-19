@@ -34,6 +34,8 @@ Bootstrap creates .venv, installs dependencies, local devkit and generated packa
 
 ## Git and accidental exposure
 
+Git and source distribution exclude `.db`, `.sqlite3` and their SQLite journal/WAL/SHM sidecars. This does not protect already tracked files or arbitrary database names.
+
 Inspect git status, diff and index before committing: exclude .env, databases, exports, diagnostic files and secrets. If a token is exposed, revoke it immediately, create a new token, remove the old one from working files and inspect Git history. Treat the old token as compromised even after removal from the latest commit. Do not republish it.
 
 ## Reporting issues

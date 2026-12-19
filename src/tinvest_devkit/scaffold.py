@@ -95,6 +95,12 @@ __pycache__/
 *.pyo
 *.sqlite3
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
 dist/
 build/
 *.egg-info/
