@@ -2,7 +2,7 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.2.13 — development** (published release: [0.2.0](https://github.com/TalonSQU/tinvest-devkit/releases/tag/v0.2.0))
+**Version 0.2.14 — development** (published release: [0.2.0](https://github.com/TalonSQU/tinvest-devkit/releases/tag/v0.2.0))
 
 The primary goal is a reusable developer toolkit for custom applications, platforms, integrations, analytics and automation using T-Invest. A trading terminal is one consumer, not the product itself. Prefer composable modules, stable public contracts and consumer examples. Offline execution and opt-in sandbox components exist; production execution is excluded. The existing client remains strictly read-only.
 
@@ -31,7 +31,7 @@ The package isolates application code from official SDK structures, providing ap
 - Offline comparison of supplied report and operation trades by exact IDs: differences, unknown fields, duplicates and unmatched rows without financial attestation.
 - Separate `report_tasks.request_broker_report` with explicit confirm=True: one generation attempt, account check, no automatic retry on unknown outcome.
 - Read existing broker reports by task_id: Decimal, UTC seconds/nanos, nested field presence, page and declared row totals; no report generation.
-- Read active orders, individual order state by exchange ID or request ID, and active stop orders via AccountReadScope; Decimal money and commissions. Not full order history or reconciliation.
+- Read active orders, individual order state by exchange ID or request ID, and active stop orders via AccountReadScope; Decimal money and commissions. Durable order and stop observations are supported; complete broker history and live reconciliation are not established.
 - Offline streaming readers for T-Invest archived trade/minute-candle CSVs and ZIPs, Decimal and exact UTC strings, local row and ZIP budgets; no network or disk extraction.
 - Explicit HTTPS annual minute-candle archive download via `history_download.download_minute_archive`: ZIP/CSV/UID validation, SHA-256 and row count, temporary stream without persistent writes; no automatic redirects or retries.
 - Anonymous trades in windows up to one hour, explicit source, Decimal quotations and lots; session closes for explicit UID batches with missing identities reported.
@@ -48,7 +48,7 @@ The package isolates application code from official SDK structures, providing ap
 - Validated account-bound read scope, bounded pagination and repeated-cursor detection.
 - Bounded retry for gRPC UNAVAILABLE.
 - doctor and new commands, project generation, virtual environment, dependency installation and optional Git initialization.
-- 79 tests in the original 0.1.1 snapshot; regression does not require a live broker.
+- Regression checks do not require a live broker; see GitHub Actions for current results.
 
 ## Safety
 
@@ -83,7 +83,7 @@ tinvest-devkit new MyInvestProject --no-bootstrap
 tinvest-devkit new MyInvestProject --no-git
 ~~~
 
-By default new generates files and .venv, installs the SDK, local devkit, pytest and generated package, initializes Git and runs pytest and compileall. --no-bootstrap generates files only; --no-git skips Git initialization. Existing directories are never overwritten; real credentials are not copied.
+By default new generates files and .venv, installs the SDK, local devkit, pytest and generated package, initializes Git and runs pytest and compileall. --no-bootstrap generates files only; --no-git skips Git initialization. Existing directories are never overwritten; real credentials are not copied. Names start with an ASCII letter and end with a letter or digit; normalized names must not be Python keywords, standard-library names, reserved Windows device names or devkit/SDK/pytest names. Bootstrap installs test dependencies from requirements-dev.txt.
 
 Starter structure: docs/ARCHITECTURE.md and docs/ARCHITECTURE.en.md, src/myinvestproject/{__init__.py,main.py}, tests/{__init__.py,test_smoke.py}, .env.example, .gitattributes, .gitignore, pyproject.toml, pytest.ini, README.md and README.en.md. Russian documentation is primary. The starter application discovers accounts; the smoke test checks imports.
 
@@ -176,7 +176,7 @@ The ordinary suite uses fake SDK services, temporary directories and fake comman
 - [Contents](docs/INDEX.en.md)
 - [Architecture](docs/ARCHITECTURE.en.md), [development](docs/DEVELOPMENT.en.md), [troubleshooting](docs/TROUBLESHOOTING.en.md), [security](docs/SECURITY.en.md).
 - [Engineering decisions](docs/ENGINEERING_DECISIONS.en.md), [API contract snapshot](docs/TINVEST_API_BASELINE.en.md), [Rust practices](docs/RUST_ENGINEERING_GUIDE.en.md).
-- [Changelog](CHANGELOG.en.md), [0.1.1 release report](docs/RELEASE_0_1_1.en.md), [daily report](docs/DAILY_REPORT_2026-12-14.en.md), [roadmap](docs/ROADMAP.en.md).
+- [Changelog](CHANGELOG.en.md), [0.2.0 release evidence](docs/RELEASE_0_2_0.en.md), [historical 0.1.1 report](docs/RELEASE_0_1_1.en.md), [daily report](docs/DAILY_REPORT_2026-12-14.en.md), [roadmap](docs/ROADMAP.en.md).
 
 Source is in src/tinvest_devkit, examples in examples, tests in tests. Licensed under [Apache-2.0](LICENSE). This independent tool is not an official T-Bank product and does not provide investment advice.
 

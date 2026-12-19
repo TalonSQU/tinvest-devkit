@@ -4,7 +4,7 @@
 
 The primary goal is a reusable developer toolkit for custom applications, platforms, integrations, analytics and automation using T-Invest. A trading terminal is one consumer, not the product itself. Prefer composable modules, stable public contracts and consumer examples. Offline execution and opt-in sandbox components exist; production execution is excluded.
 
-Snapshot on 2026-12-18. Reusable developer toolkit; existing client read-only. [Platform plan](TERMINAL_PLATFORM.en.md). Published release 0.2.0; development 0.2.13. [Release evidence](RELEASE_0_2_0.en.md).
+Snapshot on 2026-12-19. Reusable developer toolkit; existing client read-only. [Platform plan](TERMINAL_PLATFORM.en.md). Published release 0.2.0; development 0.2.14. [Release evidence](RELEASE_0_2_0.en.md).
 
 | ID | Priority | Task | Criterion |
 |---|---|---|---|
@@ -22,6 +22,7 @@ Snapshot on 2026-12-18. Reusable developer toolkit; existing client read-only. [
 | TDK-RPC-01 | P1 | REVIEW: deadlines and failures | Unary RPC deadline, gRPC retries disabled; loopback tests; PR #49 merged: 0.1.28, 389 tests on each of two CI platforms, main 5/5 PASS; retry validation and exhaustion tests; real RPC metrics separately |
 | TDK-ACCT-01 | P1 | BLOCKED: live multi-account acceptance | Authorized read-only token and response verification |
 | TDK-BOOT-01 | P2 | DONE: bootstrap reliability | PR #23; 140 tests per OS, fresh bootstrap and main CI/CodeQL PASS |
+| TDK-BOOT-03 | P1 | DONE: protect existing bootstrap targets | #158 merged; candidate 7f9d3d3, 5/5 workflows PASS; CI 50489693937 fresh bootstrap Windows/Linux PASS; owner-local acceptance separate |
 | TDK-PERF-01 | P2 | DONE: instrument lookup | PR #18, main CI/CodeQL PASS; 99 tests per platform; isolated microbenchmark in report |
 | TDK-INSTR-01 | P1 | DONE: actual InstrumentShort contract | PR #21; 115 tests per platform, CodeQL PASS, full card only for unique UID |
 | TDK-PERF-02 | P2 | PARTIAL: RPC metrics | PR #25, 159 tests; loopback P50/P95/P99, CPU and throughput verified; #43 concurrent-client loopback benchmark PASS; timed handler peak 1; PR #50 merged, 0.1.29 main 5/5 PASS; Windows/Linux process-residency measurements verified; PR #53 merged, main 0.1.32 5/5 PASS; bounded endurance (16008 RPCs including warmups on two OSes), private memory/open resources; PR #54 merged, main 0.1.33 5/5 PASS; four synthetic TLS controls on Windows/Linux; candidate 0.1.36 adds TLS RPC performance with two subchannel pools; long-duration soak, handshake/live, continuous peak and absence of leaks separate |
