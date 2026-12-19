@@ -230,7 +230,7 @@ def test_build_bootstrap_commands(
         host_python="C:/Python311/python.exe",
     )
 
-    assert len(commands) == 11
+    assert len(commands) == 10
 
     assert commands[0].args == (
         "C:/Python311/python.exe",
@@ -299,26 +299,16 @@ def test_build_bootstrap_commands(
         "--no-deps",
     )
 
-    assert commands[6].args == (
-        "git",
-        "init",
-    )
+    assert commands[6].args == ("git", "init", "--initial-branch=main")
 
-    assert commands[7].args == (
-        "git",
-        "branch",
-        "-M",
-        "main",
-    )
-
-    assert commands[8].args == (venv_python, "-m", "pip", "check")
-    assert commands[9].args == (
+    assert commands[7].args == (venv_python, "-m", "pip", "check")
+    assert commands[8].args == (
         venv_python,
         "-m",
         "pytest",
     )
 
-    assert commands[10].args == (
+    assert commands[9].args == (
         venv_python,
         "-m",
         "compileall",
@@ -362,18 +352,7 @@ def test_build_bootstrap_commands_without_git(
         for command in commands
     ]
 
-    assert (
-        "git",
-        "init",
-    ) not in args
-
-    assert (
-        "git",
-        "branch",
-        "-M",
-        "main",
-    ) not in args
-
+    assert ("git", "init", "--initial-branch=main") not in args
     assert len(commands) == 9
 
 
@@ -413,8 +392,8 @@ def test_bootstrap_project_executes_commands(
         runner=fake_runner,
     )
 
-    assert len(result.commands) == 11
-    assert len(calls) == 11
+    assert len(result.commands) == 10
+    assert len(calls) == 10
 
     assert result.project_path == (
         project.resolve()
@@ -482,3 +461,49 @@ def test_wrong_source_rejected(tmp_path, metadata):
     with pytest.raises(ValueError):
         bootstrap_project(project, devkit, runner=lambda *args: calls.append(args))
     assert not calls
+
+
+@pytest.mark.parametrize("name", [".git", ".venv"])
+@pytest.mark.parametrize("directory", [True, False])
+def test_existing_bootstrap_target_rejected(tmp_path, name, directory):
+    project = make_project(tmp_path)
+    devkit = make_devkit(tmp_path)
+    target = project / name
+    if directory:
+        target.mkdir()
+    else:
+        target.write_text("existing", encoding="utf-8")
+    calls = []
+    with pytest.raises(FileExistsError, match="fresh"):
+        bootstrap_project(project, devkit, runner=lambda *args: calls.append(args))
+    assert not calls
+    assert target.exists()
+
+
+def test_no_git_preserves_existing_repository(tmp_path):
+    project = make_project(tmp_path)
+    devkit = make_devkit(tmp_path)
+    (project / ".git").mkdir()
+    commands = build_bootstrap_commands(project, devkit, initialize_git=False)
+    assert all(c.args[0] != "git" for c in commands)
+
+
+@pytest.mark.parametrize("name", [".git", ".venv"])
+@pytest.mark.parametrize("dangling", [True, False])
+def test_bootstrap_rejects_symlink(tmp_path, name, dangling):
+    project = make_project(tmp_path)
+    devkit = make_devkit(tmp_path)
+    destination = tmp_path / "external-target"
+    if not dangling:
+        destination.mkdir()
+    target = project / name
+    try:
+        target.symlink_to(destination, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("directory symlinks unavailable")
+    calls = []
+    with pytest.raises(FileExistsError, match="fresh"):
+        bootstrap_project(project, devkit, runner=lambda *args: calls.append(args))
+    assert not calls
+    assert target.is_symlink()
+    assert destination.exists() is not dangling

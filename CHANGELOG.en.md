@@ -4,6 +4,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.2.13 — development
+
+- Protect existing Git repositories and virtual environments during bootstrap.
+
 ## 0.2.12 — development
 
 - Reject file/directory conflicts in distributions.

@@ -148,6 +148,11 @@ def build_bootstrap_commands(
         )
     )
 
+    for name in (('.venv', '.git') if initialize_git else ('.venv',)):
+        target = project / name
+        if target.exists() or target.is_symlink():
+            raise FileExistsError(f"bootstrap requires a fresh {name}: {target}")
+
     host_python_path = str(
         host_python
         if host_python is not None
@@ -234,26 +239,7 @@ def build_bootstrap_commands(
     ]
 
     if initialize_git:
-        commands.extend(
-            [
-                BootstrapCommand(
-                    args=(
-                        "git",
-                        "init",
-                    ),
-                    cwd=project,
-                ),
-                BootstrapCommand(
-                    args=(
-                        "git",
-                        "branch",
-                        "-M",
-                        "main",
-                    ),
-                    cwd=project,
-                ),
-            ]
-        )
+        commands.append(BootstrapCommand(args=("git", "init", "--initial-branch=main"), cwd=project))
 
     commands.extend(
         [
