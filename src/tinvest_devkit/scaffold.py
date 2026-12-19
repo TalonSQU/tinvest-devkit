@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import keyword
 import re
-import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -69,11 +68,8 @@ def _write_text(
         exist_ok=True,
     )
 
-    path.write_text(
-        content.strip() + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+        stream.write(content.strip() + "\n")
 
 
 def _project_files(
@@ -316,27 +312,10 @@ def scaffold_project(
 
     created_files: list[Path] = []
 
-    try:
-        for relative_path, content in files.items():
-            file_path = (
-                project_path
-                / relative_path
-            )
-
-            _write_text(
-                file_path,
-                content,
-            )
-
-            created_files.append(
-                file_path
-            )
-    except Exception:
-        shutil.rmtree(
-            project_path,
-            ignore_errors=True,
-        )
-        raise
+    for relative_path, content in files.items():
+        file_path = project_path / relative_path
+        _write_text(file_path, content)
+        created_files.append(file_path)
 
     return ScaffoldResult(
         project_name=project_name,

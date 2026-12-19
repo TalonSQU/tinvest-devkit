@@ -2,7 +2,7 @@
 
 [Русский — оригинал](README.md) | [English](README.en.md)
 
-**Version 0.2.17 — development** (published release: [0.2.0](https://github.com/TalonSQU/tinvest-devkit/releases/tag/v0.2.0))
+**Version 0.2.18 — development** (published release: [0.2.0](https://github.com/TalonSQU/tinvest-devkit/releases/tag/v0.2.0))
 
 The primary goal is a reusable developer toolkit for custom applications, platforms, integrations, analytics and automation using T-Invest. A trading terminal is one consumer, not the product itself. Prefer composable modules, stable public contracts and consumer examples. Offline execution and opt-in sandbox components exist; production execution is excluded. The existing client remains strictly read-only.
 
@@ -83,7 +83,7 @@ tinvest-devkit new MyInvestProject --no-bootstrap
 tinvest-devkit new MyInvestProject --no-git
 ~~~
 
-By default new generates files and .venv, installs the SDK, local devkit, pytest and generated package, initializes Git and runs pytest and compileall. --no-bootstrap generates files only; --no-git skips Git initialization. Existing directories are never overwritten; real credentials are not copied. Names start with an ASCII letter and end with a letter or digit; normalized names must not be Python keywords, standard-library names, reserved Windows device names or devkit/SDK/pytest names. Bootstrap installs test dependencies from requirements-dev.txt.
+By default new generates files and .venv, installs the SDK, local devkit, pytest and generated package, initializes Git and runs pytest and compileall. --no-bootstrap generates files only; --no-git skips Git initialization. Existing directories are never overwritten; real credentials are not copied. If generation fails, partial output is preserved; inspect it and choose a new target or move it manually before retrying. Names start with an ASCII letter and end with a letter or digit; normalized names must not be Python keywords, standard-library names, reserved Windows device names or devkit/SDK/pytest names. Bootstrap installs test dependencies from requirements-dev.txt.
 
 Starter structure: docs/ARCHITECTURE.md and docs/ARCHITECTURE.en.md, src/myinvestproject/{__init__.py,main.py}, tests/{__init__.py,test_smoke.py}, .env.example, .gitattributes, .gitignore, pyproject.toml, pytest.ini, README.md and README.en.md. Russian documentation is primary. The starter application discovers accounts; the smoke test checks imports.
 

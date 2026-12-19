@@ -497,3 +497,33 @@ def test_invalid_name_does_not_create_directory(tmp_path):
     with pytest.raises(ValueError, match="identifier"):
         scaffold_project("class", destination=tmp_path)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_scaffold_failure_preserves_partial_project(tmp_path, monkeypatch):
+    from tinvest_devkit import scaffold
+
+    original = scaffold._write_text
+    target = tmp_path / "PartialProject"
+    marker = target / "foreign.txt"
+
+    def fail(path, content):
+        if path.name == ".gitignore":
+            marker.write_bytes(b"keep")
+            raise OSError("injected write failure")
+        original(path, content)
+
+    monkeypatch.setattr(scaffold, "_write_text", fail)
+    with pytest.raises(OSError, match="injected write failure"):
+        scaffold_project("PartialProject", destination=tmp_path)
+    assert marker.read_bytes() == b"keep"
+    assert (target / ".env.example").is_file()
+
+
+def test_scaffold_writer_refuses_file_collision(tmp_path):
+    from tinvest_devkit.scaffold import _write_text
+
+    path = tmp_path / "existing.txt"
+    path.write_bytes(b"keep")
+    with pytest.raises(FileExistsError):
+        _write_text(path, "replacement")
+    assert path.read_bytes() == b"keep"
