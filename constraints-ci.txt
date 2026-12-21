@@ -25,4 +25,4 @@ six==1.17.0
 t-tech-investments==1.49.3
 types-protobuf==7.35.1.20261122
 typing-extensions==4.16.0
-urllib3==2.8.0
+urllib3==2.8.1
